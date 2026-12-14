@@ -33,6 +33,12 @@ const CAPTURE_TIMEOUT: Duration = Duration::from_secs(8);
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
     fn CGPreflightScreenCaptureAccess() -> bool;
+    fn CGPreflightPostEventAccess() -> bool;
+    fn CGRequestPostEventAccess() -> bool;
+    fn CGEventCreateScrollWheelEvent2(source: *const c_void, units: u32, wheels: u32, wheel1: i32, wheel2: i32, wheel3: i32) -> *mut c_void;
+    fn CGEventSetLocation(event: *mut c_void, at: CGPoint);
+    fn CGEventPost(tap: u32, event: *mut c_void);
+    fn CGWarpMouseCursorPosition(to: CGPoint) -> i32;
     fn CGMainDisplayID() -> u32;
     fn CGDisplayBounds(display: u32) -> CGRect;
     fn CGRequestScreenCaptureAccess() -> bool;
@@ -774,6 +780,47 @@ pub fn pointer_location() -> (f64, f64) {
         let p = CGEventGetLocation(event);
         CFRelease(event);
         (p.x, p.y)
+    }
+}
+
+/// Whether Glimp may send input to other apps (Privacy & Security › Accessibility), which
+/// scrolling a window for the user needs. When it isn't allowed yet this asks for it, which
+/// is what adds Glimp to that list (the system also shows its own prompt, the first time
+/// only), and opens the list, where it is switched on.
+pub fn can_post_events() -> bool {
+    // SAFETY: plain C calls with no arguments.
+    if unsafe { CGPreflightPostEventAccess() || CGRequestPostEventAccess() } {
+        return true;
+    }
+    open_accessibility_settings();
+    false
+}
+
+/// Opens System Settings at Privacy & Security › Accessibility.
+pub fn open_accessibility_settings() {
+    let _ = std::process::Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").spawn();
+}
+
+/// Puts the pointer at `at` (global points): a scroll goes to the window under the pointer.
+pub fn move_pointer(at: (f64, f64)) {
+    // SAFETY: a plain C call; a point off every display is clamped by the system.
+    unsafe { CGWarpMouseCursorPosition(CGPoint { x: at.0, y: at.1 }) };
+}
+
+/// Scrolls what is under `at` (global points) down by `points`, as a turn of the wheel would.
+/// The event carries its place, which puts the pointer there too: while these keep coming the
+/// pointer stays at `at`, and so over what is being scrolled.
+pub fn scroll_down(at: (f64, f64), points: i32) {
+    // SAFETY: a null source is documented; the event is released once posted. Units 0 are
+    // pixels (`kCGScrollEventUnitPixel`) and tap 0 is the HID tap, where real input arrives.
+    unsafe {
+        let event = CGEventCreateScrollWheelEvent2(std::ptr::null(), 0, 1, -points, 0, 0);
+        if event.is_null() {
+            return;
+        }
+        CGEventSetLocation(event, CGPoint { x: at.0, y: at.1 });
+        CGEventPost(0, event);
+        CFRelease(event);
     }
 }
 

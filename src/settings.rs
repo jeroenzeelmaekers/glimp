@@ -97,7 +97,7 @@ pub struct Root {
     pub permission: bool,
     pub pane: Pane,
     /// One recorder per capture mode, in `Mode::SHORTCUT_ORDER`.
-    pub recorders: [ShortcutRecorderState; 4],
+    pub recorders: [ShortcutRecorderState; 5],
     /// The file name prefix field.
     pub prefix: TextEdit,
     /// Whether the window is key: the sidebar's selection is the accent colour then, and grey

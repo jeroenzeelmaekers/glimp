@@ -43,6 +43,8 @@ This is an early version. What it does today:
 | Snapping: selections catch on window edges, display edges and lines inside apps (sidebars, toolbars, dividers); ⌘ to place freely | Built |
 | Capture window (click to pick, Space switches from area) | Built |
 | Capture fullscreen (the display under the pointer) | Built |
+| Capture scrolling: pick a region, press Start, scroll, press Done; the frames are joined into one tall image (bars stuck to the top or bottom are kept once; scrolling back up adds rows above) | Built |
+| Capture scrolling: Auto-Scroll scrolls for you and finishes where the content ends (needs Accessibility access) | Built, not yet tried on a real screen |
 | Quick access thumbnail: Copy, Save, drag out as a file, Annotate | Built |
 | Editor: arrow, line, rectangle, ellipse (outlined or filled), pen, highlighter, text, counter | Built |
 | Editor: pixelate, blur and spotlight | Built |
@@ -58,13 +60,32 @@ The interface, the editor, the export and the image pipeline are covered by test
 snapshots. The capture pipeline has been run end to end by script (`GLIMP_AUTO`, under
 Performance) on one non-Retina display: area, region and fullscreen captures, drags that reach
 the menu bar, and window capture through the self-test. **It has not been tried on a Retina
-display or with several displays**, and it needs the Screen Recording permission, which only you
+display or with several displays**. Capturing needs the Screen Recording permission, which only you
 can grant. Run the self-test below after granting it.
+
+A scrolling capture finds how far the content moved from the pixels alone, so it works in any
+app, with these limits: scroll no further at once than about nine tenths of the area's height
+(the bar says when it lost its place; scrolling back picks it up), select only the part that
+scrolls (a sidebar that stands still is ignored when following the scroll, but is repeated in
+the image), and a stretch of blank page taller than the area can't be followed. While it runs
+the keyboard stays with Glimp (Return is Done, Escape cancels), so scroll with the trackpad
+or the mouse. It stops by itself at 60,000 pixels tall or 150 megapixels.
+
+Auto-Scroll, on the capture's bar (or Space), does the scrolling: it holds the pointer in the
+middle of the area and scrolls down at about half the area's height a second. The pointer is
+not yours meanwhile, so it is stopped from the keyboard, as the bar says: Return ends the
+capture where it is, and Space only stops the scrolling, leaving the capture running to
+scroll on by hand or start again. Left alone, it finishes the capture
+once nothing has moved for a second (the end of the page; a page that loads more as it goes
+can end it early). Scrolling another app's
+window is sending it input, which needs Accessibility access: pressing Auto-Scroll without it
+opens System Settings › Privacy & Security › Accessibility (the access is the terminal's
+under `cargo run`).
 
 Not built yet, roughly in the order I would add them:
 
 - Screen recording (video and GIF), with click and keystroke overlays
-- Scrolling capture
+- Scrolling capture: a live preview of the joined image, sideways scrolling
 - Pin a screenshot to the screen
 - Editor: text styles (outline, background), arrow styles, combining images
 - Area picker: magnifier
@@ -173,6 +194,7 @@ to confirm capture works on your machine.
 | Capture window | ⌃⇧5 |
 | Capture fullscreen | ⌃⇧3 |
 | Capture region | ⌃⇧2 |
+| Capture scrolling | ⌃⇧6 |
 
 Change them in Settings › Shortcuts: click a shortcut and press the new keys; Delete clears it
 and Escape cancels. A shortcut another app already holds is refused, and the old one stays.
@@ -259,9 +281,10 @@ GLIMP_TRACE=1 target/release/glimp             # one line per step, with millise
 GLIMP_TRACE=1 GLIMP_AUTO=area,w1500,release,w1500,fullscreen target/release/glimp
 ```
 
-`GLIMP_AUTO` runs steps without a hand on the mouse, for tracing: `area`, `region`, `window`
-and `fullscreen` start a capture, `release` and `release-all` let go of a selection (a part of
-the main display, or all of it), `cancel` dismisses the picker, `confirm` is Return, `settings` and `quit` do
+`GLIMP_AUTO` runs steps without a hand on the mouse, for tracing: `area`, `region`, `window`,
+`fullscreen` and `scrolling` start a capture, `release` and `release-all` let go of a selection (a part of
+the main display, or all of it), `cancel` dismisses the picker, `confirm` is Return (which
+starts a scrolling capture, and a second time ends it), `auto` turns on its Auto-Scroll, `settings` and `quit` do
 what they say, and `w250` waits 250 ms. `drag:300:400:900:800:350` drags on the first
 display's picker from one point to another over 350 ms, through the picker's own pointer
 handling and without moving the real pointer. It captures for real: thumbnails appear, and the clipboard
@@ -295,6 +318,7 @@ it into `Assets.car` when Xcode's `actool` is installed, and always ships `AppIc
 | `src/watch.rs` | The live look at the displays while an area is picked |
 | `src/trace.rs`, `src/bench.rs` | `GLIMP_TRACE` timing marks and `--bench` |
 | `src/picker.rs` | The area and window picker overlay |
+| `src/scroll.rs` | Joining the frames of a scrolling capture into one image |
 | `src/quick.rs`, `src/toast.rs` | The floating thumbnail and the confirmation toast |
 | `src/editor.rs`, `src/annot.rs` | The editor and the annotation model and geometry |
 | `src/render.rs` | Full-resolution export with CoreGraphics and CoreText |

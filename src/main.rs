@@ -10,6 +10,7 @@ mod platform;
 mod prefs;
 mod quick;
 mod render;
+mod scroll;
 mod settings;
 mod shot;
 mod snap;
@@ -182,6 +183,11 @@ fn main() {
                             p.adjusting = true;
                             p.padding = 16.0;
                         }),
+                        ("scrolling", |p| {
+                            p.mode = Mode::Scrolling;
+                            p.sel = Some([180.0, 140.0, 520.0, 300.0]);
+                            p.scroll = Some(picker::Scrolling { height: 1840.0, lost: false, auto: true });
+                        }),
                         ("window", |p| {
                             p.mode = Mode::Window;
                             p.pointer = Some([500.0, 300.0]);
@@ -316,6 +322,7 @@ fn main() {
                             "region" => hub::start(Mode::Region),
                             "window" => hub::start(Mode::Window),
                             "fullscreen" => hub::start(Mode::Fullscreen),
+                            "scrolling" => hub::start(Mode::Scrolling),
                             "cancel" => hub::cancel_pick(),
                             // Let go of a drag, as the picker would.
                             "release" => hub::finish_pick([200.0, 150.0, 640.0, 420.0], Mode::Area),
@@ -323,6 +330,7 @@ fn main() {
                             "settings" => hub::open_settings(),
                             "quit" => hub::quit(),
                             "confirm" => hub::confirm_pick(),
+                            "auto" => hub::set_autoscroll(true),
                             other => {
                                 // `w250`: wait that many milliseconds.
                                 if let Some(ms) = other.strip_prefix('w').and_then(|ms| ms.parse().ok()) {

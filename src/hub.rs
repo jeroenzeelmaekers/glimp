@@ -2,12 +2,15 @@
 //!
 //! Start (shortcut or menu) → the pickers show → the picker reports a rectangle → a worker
 //! thread captures it → the result is saved, copied and shown in the quick-access overlay.
+//!
+//! A scrolling capture has one more step: its picker stays up while a worker joins the frames
+//! of the area as it scrolls (`scroll`), until Done or Cancel.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use rune::{AppHandle, OverlayHandle, Shortcut, ShortcutError, ShortcutId};
+use rune::{AppHandle, OverlayHandle, OverlayInput, Shortcut, ShortcutError, ShortcutId};
 
 use crate::editor::{self, Editor};
 use crate::picker::Picker;
@@ -29,6 +32,9 @@ pub enum Mode {
     Window,
     /// Capture the whole display under the pointer.
     Fullscreen,
+    /// Pick a region as `Region` does, then capture it as it is scrolled, joined into one
+    /// tall image.
+    Scrolling,
 }
 
 pub struct Hub {
@@ -46,7 +52,7 @@ pub struct Hub {
 
 impl Mode {
     /// The modes that have a global shortcut, in the order Settings lists them.
-    pub const SHORTCUT_ORDER: [Mode; 4] = [Mode::Area, Mode::Region, Mode::Window, Mode::Fullscreen];
+    pub const SHORTCUT_ORDER: [Mode; 5] = [Mode::Area, Mode::Region, Mode::Window, Mode::Fullscreen, Mode::Scrolling];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -54,6 +60,7 @@ impl Mode {
             Mode::Region => "Capture region",
             Mode::Window => "Capture window",
             Mode::Fullscreen => "Capture fullscreen",
+            Mode::Scrolling => "Capture scrolling",
         }
     }
 }
@@ -103,6 +110,28 @@ static SESSION: AtomicU64 = AtomicU64::new(0);
 /// Whether the pickers are up, and whether they are picking a window rather than an area.
 static PICKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static PICKING_WINDOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Whether the pick is for a scrolling capture, which has no window to switch to.
+static PICKING_SCROLL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The pick whose scrolling capture is running; zero when none is.
+static SCROLL: AtomicU64 = AtomicU64::new(0);
+/// What the running scrolling capture has been asked to do: one of the three below.
+static SCROLL_ASKED: AtomicU8 = AtomicU8::new(SCROLL_RUN);
+const SCROLL_RUN: u8 = 0;
+const SCROLL_FINISH: u8 = 1;
+const SCROLL_CANCEL: u8 = 2;
+/// How often a scrolling capture looks for a new frame while the screen is still.
+const SCROLL_POLL: Duration = Duration::from_millis(4);
+/// How often the picker is told how tall the capture has grown.
+const SCROLL_REPORT: Duration = Duration::from_millis(80);
+/// Whether the running scrolling capture is doing the scrolling itself.
+static SCROLL_AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How often it scrolls then, and how far each time as a share of the area's height (kept
+/// between 2 and 12 points): about half a height a second, slow enough to read along and
+/// stop at a chosen line, in steps small enough to look smooth.
+const AUTO_EVERY: Duration = Duration::from_millis(16);
+const AUTO_STEP: f64 = 0.008;
+/// Scrolled for this long with nothing moving, the content is at its end, and so is the capture.
+const AUTO_END: Duration = Duration::from_millis(900);
 
 pub fn install(hub: Hub) {
     HUB.set(hub).ok();
@@ -129,6 +158,10 @@ pub fn start(mode: Mode) {
         }
         return;
     }
+    // A scrolling capture still running is dropped: its picker is needed, or in the way.
+    if SCROLL.load(Ordering::Relaxed) != 0 {
+        cancel_pick();
+    }
     match mode {
         Mode::Fullscreen => {
             let point = platform::pointer_location();
@@ -142,17 +175,18 @@ pub fn start(mode: Mode) {
                 capture(display, mode);
             }
         }
-        Mode::Area | Mode::Region | Mode::Window => {
+        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling => {
             // Read once per capture: the pickers hit-test against this snapshot, so what is
             // highlighted is what was on screen when the capture began.
             let windows = platform::window_list();
             // Area captures on release, exactly where dragged; Region snaps, then waits to be
-            // adjusted.
-            let region = mode == Mode::Region;
+            // adjusted, and so does the area of a scrolling capture.
+            let region = matches!(mode, Mode::Region | Mode::Scrolling);
             let (snap, adjust, padding) = { let p = prefs(); (region && p.snap_area, region, p.area_padding) };
             let session = SESSION.fetch_add(1, Ordering::Relaxed) + 1;
             PICKING.store(true, Ordering::Relaxed);
             PICKING_WINDOW.store(mode == Mode::Window, Ordering::Relaxed);
+            PICKING_SCROLL.store(mode == Mode::Scrolling, Ordering::Relaxed);
             for (picker, display) in hub.pickers.iter().zip(&hub.displays) {
                 let local = crate::picker::windows_on(&windows, *display);
                 // Urgent: the picker's first frame is drawn now, not at the display's next turn.
@@ -189,8 +223,13 @@ pub fn start(mode: Mode) {
 /// pickers the lines on its display.
 fn watch_pick(session: u64, snapping: Vec<(OverlayHandle<Picker>, [f64; 4])>) {
     // A picker left open (a region waiting to be adjusted, say) shouldn't keep the screen
-    // streaming: after a while its capture is a screenshot again.
-    let _ = rune::task::spawn_after("glimp.watch-limit", WATCH_LIMIT, move || crate::watch::end(session));
+    // streaming: after a while its capture is a screenshot again. A scrolling capture lives
+    // off the stream, and ends it itself.
+    let _ = rune::task::spawn_after("glimp.watch-limit", WATCH_LIMIT, move || {
+        if SCROLL.load(Ordering::Relaxed) != session {
+            crate::watch::end(session);
+        }
+    });
     worker("glimp.pick", move || {
         crate::watch::begin(session);
         for (picker, display) in snapping {
@@ -227,11 +266,15 @@ fn hide_pickers() {
         // Clear it before it hides: a hidden picker keeps its last frame and shows it for a
         // moment when it's next revealed, so that frame must not hold the old selection.
         picker.update(|p, _| p.reset());
+        // A scrolling capture had it let presses through.
+        picker.set_input(OverlayInput::All);
         picker.hide();
     }
 }
 
 pub fn cancel_pick() {
+    // A scrolling capture under way ends with the pick, and delivers nothing.
+    SCROLL_ASKED.store(SCROLL_CANCEL, Ordering::Relaxed);
     hide_pickers();
     crate::watch::end_any();
 }
@@ -275,6 +318,11 @@ pub fn nudge_pick(d: [f32; 2]) {
 /// Switch every picker between dragging an area and clicking a window (Space, as in macOS).
 pub fn toggle_window_mode() {
     let Some(hub) = get() else { return };
+    // A scrolling capture has no window to switch to: there Space stops and starts its
+    // scrolling by itself, once it runs.
+    if PICKING_SCROLL.load(Ordering::Relaxed) {
+        return set_autoscroll(!SCROLL_AUTO.load(Ordering::Relaxed));
+    }
     for picker in &hub.pickers {
         picker.update(|p, _| p.toggle_window_mode());
     }
@@ -335,6 +383,183 @@ fn capture(area: [f64; 4], mode: Mode) {
             Err(err) => capture_failed(format!("Couldn't capture: {err}")),
         }
     });
+}
+
+/// The picker on `display` has an area to capture as it scrolls: `area`, in global points.
+/// That picker stays up to mark the area and hold Done and Cancel, and from here on takes the
+/// pointer only on its bar, so scrolling reaches what is under it. The others go.
+pub fn begin_scroll(area: [f64; 4], display: [f64; 4]) {
+    let Some(hub) = get() else { return };
+    let session = SESSION.load(Ordering::Relaxed);
+    let mut marking = None;
+    for (picker, d) in hub.pickers.iter().zip(&hub.displays) {
+        if *d == display && marking.is_none() {
+            picker.set_input(OverlayInput::Regions);
+            marking = Some(picker.clone());
+        } else {
+            picker.update(|p, _| p.reset());
+            picker.hide();
+        }
+    }
+    let Some(picker) = marking else { return cancel_pick() };
+    SCROLL_ASKED.store(SCROLL_RUN, Ordering::Relaxed);
+    SCROLL_AUTO.store(false, Ordering::Relaxed);
+    SCROLL.store(session, Ordering::Relaxed);
+    crate::trace::mark("scrolling capture begins");
+    worker("glimp.scroll", move || scroll(session, area, picker));
+}
+
+/// Turns on or off the running scrolling capture doing the scrolling itself. Scrolling another
+/// app's window is sending it input, which macOS allows only to apps given Accessibility
+/// access; without it this asks for it and stays off.
+pub fn set_autoscroll(on: bool) {
+    let Some(hub) = get() else { return };
+    if SCROLL.load(Ordering::Relaxed) == 0 {
+        return;
+    }
+    let wanted = on;
+    let on = wanted && platform::can_post_events();
+    if wanted && !on {
+        toast::show(toast::Kind::Error, "Allow Glimp under Accessibility in System Settings to scroll for you".into());
+    }
+    SCROLL_AUTO.store(on, Ordering::Relaxed);
+    for picker in &hub.pickers {
+        picker.update(move |p, _| {
+            if let Some(scroll) = &mut p.scroll {
+                scroll.auto = on;
+            }
+        });
+    }
+}
+
+/// Done: the scrolling capture ends, and what it has is delivered.
+pub fn finish_scroll() {
+    SCROLL_ASKED.store(SCROLL_FINISH, Ordering::Relaxed);
+}
+
+/// Runs the scrolling capture of pick `session`: reads `area` frame by frame for as long as it
+/// is wanted, joining each frame to the rest, and delivers the result. Runs on a worker.
+fn scroll(session: u64, area: [f64; 4], picker: OverlayHandle<Picker>) {
+    // The pick has usually been watching the displays; one left waiting a long time hasn't.
+    if !crate::watch::active() {
+        crate::watch::begin(session);
+        // Not with a menu bar in the area, where the stream's own indicator would show.
+        crate::watch::selection(area);
+    }
+    let mut stitcher: Option<crate::scroll::Stitcher> = None;
+    let (mut seen, mut failed) = (0, 0);
+    let mut settled = false;
+    // What the picker was last told, and when.
+    let mut told = (0.0, false, Instant::now());
+    // Scrolling automatically: where, how far a time, when it last did, and when anything
+    // last moved.
+    let centre = (area[0] + area[2] / 2.0, area[1] + area[3] / 2.0);
+    let step = (area[3] * AUTO_STEP).round().clamp(2.0, 12.0) as i32;
+    let (mut auto, mut scrolled, mut moved) = (false, Instant::now(), Instant::now());
+    let asked = loop {
+        if SESSION.load(Ordering::Relaxed) != session {
+            break SCROLL_CANCEL;
+        }
+        match SCROLL_ASKED.load(Ordering::Relaxed) {
+            SCROLL_RUN => {}
+            asked => break asked,
+        }
+        if SCROLL_AUTO.load(Ordering::Relaxed) {
+            if !std::mem::replace(&mut auto, true) {
+                // A scroll goes to what is under the pointer, which was last on the bar.
+                platform::move_pointer(centre);
+                moved = Instant::now();
+            }
+            if moved.elapsed() >= AUTO_END {
+                break SCROLL_FINISH;
+            }
+            if scrolled.elapsed() >= AUTO_EVERY {
+                scrolled = Instant::now();
+                platform::scroll_down(centre, step);
+            }
+        } else {
+            auto = false;
+        }
+        let frame = match crate::watch::fresh(area, &mut seen) {
+            crate::watch::Fresh::New(shot) => shot,
+            crate::watch::Fresh::Same => {
+                std::thread::sleep(SCROLL_POLL);
+                continue;
+            }
+            // No stream to read (the area takes in a menu bar, or the stream stopped):
+            // screenshots, one after another. Slower, and the same result.
+            crate::watch::Fresh::Gone => {
+                if !std::mem::replace(&mut settled, true) {
+                    crate::watch::end_any();
+                    crate::watch::settle(area);
+                }
+                match platform::pooled(|| platform::capture_rect(area)) {
+                    Ok(shot) => {
+                        failed = 0;
+                        shot
+                    }
+                    Err(err) => {
+                        failed += 1;
+                        if failed >= 5 {
+                            SCROLL.store(0, Ordering::Relaxed);
+                            if SESSION.load(Ordering::Relaxed) == session {
+                                hide_pickers();
+                            }
+                            return capture_failed(format!("Couldn't capture: {err}"));
+                        }
+                        std::thread::sleep(Duration::from_millis(50));
+                        continue;
+                    }
+                }
+            }
+        };
+        let step = match &mut stitcher {
+            Some(stitcher) => stitcher.push(&frame),
+            None => {
+                stitcher = Some(crate::scroll::Stitcher::new(&frame));
+                crate::scroll::Step::Grew
+            }
+        };
+        drop(frame);
+        if step != crate::scroll::Step::Same {
+            moved = Instant::now();
+        }
+        if step == crate::scroll::Step::Full {
+            break SCROLL_FINISH;
+        }
+        // Tell the picker how far it has got: at once when it loses or finds its place, and
+        // a few times a second as it grows.
+        let height = stitcher.as_ref().map_or(0.0, crate::scroll::Stitcher::point_height);
+        let lost = match step {
+            crate::scroll::Step::Lost => true,
+            crate::scroll::Step::Same => told.1,
+            _ => false,
+        };
+        if lost != told.1 || (height != told.0 && told.2.elapsed() >= SCROLL_REPORT) {
+            told = (height, lost, Instant::now());
+            picker.update(move |p, _| {
+                if let Some(scroll) = p.scroll.as_mut().filter(|_| p.session == session) {
+                    (scroll.height, scroll.lost) = (height, lost);
+                }
+            });
+        }
+    };
+    SCROLL.store(0, Ordering::Relaxed);
+    crate::watch::end_any();
+    if asked != SCROLL_FINISH {
+        return;
+    }
+    // Unless another pick has begun since, and has the pickers.
+    if SESSION.load(Ordering::Relaxed) == session {
+        hide_pickers();
+    }
+    match stitcher {
+        Some(stitcher) => {
+            crate::trace::mark_with(|| format!("scrolling capture ends at {} rows", stitcher.rows()));
+            deliver(stitcher.finish());
+        }
+        None => capture_failed("Couldn't capture: no frame arrived".into()),
+    }
 }
 
 /// Runs `work` off the app thread, on one of Rune's task threads: they are kept between

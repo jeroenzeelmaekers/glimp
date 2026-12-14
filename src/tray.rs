@@ -25,11 +25,12 @@ fn glyph() -> TrayIcon {
 /// articles, and an ellipsis where the command asks for more before it acts. macOS 26 and later
 /// show a symbol beside each item: one per item, never repeated, and every item of a group has
 /// one. Settings and Quit use the symbols AppKit gives the standard Settings and Quit items.
-const ITEMS: [(&str, &str, &str); 6] = [
+const ITEMS: [(&str, &str, &str); 7] = [
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
     ("fullscreen", "Capture Fullscreen", "display"),
+    ("scrolling", "Capture Scrolling", "arrow.up.and.down.square"),
     ("settings", "Settings…", "gear"),
     ("quit", "Quit Glimp", "xmark.interface.window"),
 ];
@@ -57,6 +58,7 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("region", &prefs.shortcut_region),
         item("window", &prefs.shortcut_window),
         item("fullscreen", &prefs.shortcut_fullscreen),
+        item("scrolling", &prefs.shortcut_scrolling),
         TrayItem::Separator,
         item("settings", "cmd+,"),
         TrayItem::Separator,
@@ -86,6 +88,7 @@ pub fn install(prefs: &Prefs) {
                 "window" => hub::start(Mode::Window),
                 "fullscreen" => hub::start(Mode::Fullscreen),
                 "region" => hub::start(Mode::Region),
+                "scrolling" => hub::start(Mode::Scrolling),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
                 _ => {}

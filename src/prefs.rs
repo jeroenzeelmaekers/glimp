@@ -33,6 +33,7 @@ pub struct Prefs {
     pub shortcut_window: String,
     pub shortcut_fullscreen: String,
     pub shortcut_region: String,
+    pub shortcut_scrolling: String,
     /// The Settings pane that was showing last, to reopen on.
     pub settings_pane: String,
 }
@@ -53,6 +54,7 @@ impl Default for Prefs {
             shortcut_window: "ctrl+shift+5".into(),
             shortcut_fullscreen: "ctrl+shift+3".into(),
             shortcut_region: "ctrl+shift+2".into(),
+            shortcut_scrolling: "ctrl+shift+6".into(),
             settings_pane: "general".into(),
         }
     }
@@ -69,6 +71,7 @@ impl Prefs {
             Mode::Window => &self.shortcut_window,
             Mode::Fullscreen => &self.shortcut_fullscreen,
             Mode::Region => &self.shortcut_region,
+            Mode::Scrolling => &self.shortcut_scrolling,
         }
     }
 
@@ -79,6 +82,7 @@ impl Prefs {
             Mode::Window => &mut self.shortcut_window,
             Mode::Fullscreen => &mut self.shortcut_fullscreen,
             Mode::Region => &mut self.shortcut_region,
+            Mode::Scrolling => &mut self.shortcut_scrolling,
         }
     }
 
@@ -122,6 +126,7 @@ impl Prefs {
                 "shortcut_window" => p.shortcut_window = value.into(),
                 "shortcut_fullscreen" => p.shortcut_fullscreen = value.into(),
                 "shortcut_region" => p.shortcut_region = value.into(),
+                "shortcut_scrolling" => p.shortcut_scrolling = value.into(),
                 "settings_pane" if !value.is_empty() => p.settings_pane = value.into(),
                 _ => {}
             }
@@ -131,7 +136,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nsettings_pane = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -144,6 +149,7 @@ impl Prefs {
             self.shortcut_window,
             self.shortcut_fullscreen,
             self.shortcut_region,
+            self.shortcut_scrolling,
             self.settings_pane,
         )
     }
@@ -168,6 +174,7 @@ mod tests {
             shortcut_window: "f6".into(),
             shortcut_fullscreen: "".into(),
             shortcut_region: "alt+r".into(),
+            shortcut_scrolling: "alt+s".into(),
             settings_pane: "shortcuts".into(),
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);

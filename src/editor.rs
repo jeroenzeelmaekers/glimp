@@ -83,6 +83,8 @@ enum Action {
     Resize { grab: Grab, changed: bool },
     CropNew { anchor: [f32; 2] },
     CropMove { last: [f32; 2] },
+    /// Dragging one edge of the crop: 0 left, 1 right, 2 top, 3 bottom.
+    CropEdge { edge: usize },
 }
 
 pub struct Editor {
@@ -714,7 +716,7 @@ fn selection_chrome(a: &Annotation, m: Map, t: &Theme) -> Vec<El> {
 }
 
 /// The crop rectangle: everything outside it under a scrim, a white hairline with a dark one
-/// outside it so the edge shows on any image, and a handle on each corner.
+/// outside it so the edge shows on any image, and a handle on each corner and each edge.
 fn crop_chrome(draft: [f32; 4], m: Map, stage: (f32, f32), scale: f32, t: &Theme) -> Vec<El> {
     let [x, y, w, h] = m.rect(draft);
     // A content-layer scrim, not glass: plain black, a little past Apple's 35 % dimming so the
@@ -731,6 +733,9 @@ fn crop_chrome(draft: [f32; 4], m: Map, stage: (f32, f32), scale: f32, t: &Theme
     ];
     let corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
     out.extend(corners.into_iter().enumerate().map(|(i, p)| handle(format!("crop-handle-{i}"), p, t, false)));
+    // The whole of an edge can be dragged; the handle at its middle says so.
+    let edges = [[x, y + h / 2.0], [x + w, y + h / 2.0], [x + w / 2.0, y], [x + w / 2.0, y + h]];
+    out.extend(edges.into_iter().enumerate().map(|(i, p)| handle(format!("crop-edge-{i}"), p, t, false)));
     // The size it will export at, in pixels, just inside the bottom edge: a readout floating
     // over the image, so a small capsule of glass (it holds text, so regular glass) with
     // tabular digits.
@@ -836,6 +841,18 @@ fn drag_select(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool,
     }
 }
 
+/// The edge of `rect` within `reach` of `p`: 0 left, 1 right, 2 top, 3 bottom. The nearest,
+/// when a small rectangle has several in reach.
+fn crop_edge_at([x, y, w, h]: [f32; 4], p: [f32; 2], reach: f32) -> Option<usize> {
+    let (along_x, along_y) = (p[0] >= x - reach && p[0] <= x + w + reach, p[1] >= y - reach && p[1] <= y + h + reach);
+    [(p[0] - x, along_y), (p[0] - x - w, along_y), (p[1] - y, along_x), (p[1] - y - h, along_x)]
+        .into_iter()
+        .enumerate()
+        .filter(|(_, (off, along))| *along && off.abs() <= reach)
+        .min_by(|a, b| a.1.0.abs().total_cmp(&b.1.0.abs()))
+        .map(|(edge, _)| edge)
+}
+
 fn drag_crop(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool) {
     let full = s.full();
     let draft = s.crop_draft.unwrap_or(full);
@@ -844,6 +861,8 @@ fn drag_crop(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool) {
             let corners = corners_of(draft);
             s.action = if let Some(i) = nearest(&corners, p, HANDLE_REACH / k) {
                 Action::CropNew { anchor: corners[(i + 2) % 4] }
+            } else if let Some(edge) = crop_edge_at(draft, p, HANDLE_REACH / k) {
+                Action::CropEdge { edge }
             } else if draft != full && p[0] > draft[0] && p[0] < draft[0] + draft[2] && p[1] > draft[1] && p[1] < draft[1] + draft[3] {
                 Action::CropMove { last: p }
             } else {
@@ -855,6 +874,18 @@ fn drag_crop(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool) {
                 let to = if shift { annot::constrain(Tool::Rect, anchor, p) } else { p };
                 let to = [to[0].clamp(0.0, full[2]), to[1].clamp(0.0, full[3])];
                 s.crop_draft = Some(annot::rect_of(anchor, to));
+            }
+            Action::CropEdge { edge } => {
+                // The edge follows the pointer, as far as the image's own edge one way and
+                // the smallest crop the other.
+                let (x0, y0, x1, y1) = (draft[0], draft[1], draft[0] + draft[2], draft[1] + draft[3]);
+                let (x0, y0, x1, y1) = match edge {
+                    0 => (p[0].clamp(0.0, x1 - MIN_CROP), y0, x1, y1),
+                    1 => (x0, y0, p[0].clamp(x0 + MIN_CROP, full[2]), y1),
+                    2 => (x0, p[1].clamp(0.0, y1 - MIN_CROP), x1, y1),
+                    _ => (x0, y0, x1, p[1].clamp(y0 + MIN_CROP, full[3])),
+                };
+                s.crop_draft = Some([x0, y0, x1 - x0, y1 - y0]);
             }
             Action::CropMove { last } => {
                 let x = (draft[0] + p[0] - last[0]).clamp(0.0, full[2] - draft[2]);
@@ -1809,6 +1840,31 @@ mod tests {
         rt.state.undo();
         rt.state.undo();
         assert_eq!(rt.state.doc.crop, None);
+    }
+
+    #[test]
+    fn a_crop_edge_is_dragged_by_itself() {
+        let mut e = loaded();
+        e.set_tool(Tool::Crop);
+        let mut rt = runtime(e);
+        // Straight from the whole image: the right edge in, then the top edge down.
+        drag(&mut rt, [398.0, 150.0], [300.0, 180.0]);
+        let d = rt.state.crop_draft.unwrap();
+        assert!(d[0] == 0.0 && d[1] == 0.0 && (d[2] - 300.0).abs() < 1.0 && d[3] == 300.0, "only the right edge moved: {d:?}");
+        drag(&mut rt, [150.0, 2.0], [170.0, 60.0]);
+        let d = rt.state.crop_draft.unwrap();
+        assert!(d[0] == 0.0 && (d[1] - 60.0).abs() < 1.0 && (d[2] - 300.0).abs() < 1.0 && (d[3] - 240.0).abs() < 1.0, "then only the top: {d:?}");
+        // An edge stops short of the one opposite, and at the image's own.
+        drag(&mut rt, [0.0, 150.0], [390.0, 150.0]);
+        let d = rt.state.crop_draft.unwrap();
+        assert!((d[2] - MIN_CROP).abs() < 1.0 && (d[0] + d[2] - 300.0).abs() < 1.0, "{d:?}");
+        drag(&mut rt, [d[0], 150.0], [-50.0, 150.0]);
+        assert!(rt.state.crop_draft.unwrap()[0] == 0.0);
+        assert!(rt.find("crop-edge-0").is_some() && rt.find("crop-edge-3").is_some(), "each edge has its handle");
+        // Corners still move two edges, and the middle still moves the crop.
+        assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [200.0, 150.0], 8.0), None);
+        assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [296.0, 150.0], 8.0), Some(1));
+        assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [200.0, 204.0], 8.0), Some(3));
     }
 
     #[test]

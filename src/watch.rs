@@ -23,7 +23,7 @@
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -113,6 +113,8 @@ impl Drop for Frame {
 #[derive(Default)]
 struct Latest {
     frame: Mutex<Option<Frame>>,
+    /// How many frames have been kept: a scrolling capture reads each one once.
+    count: AtomicU64,
     /// The stream ended by itself or never started: its last frame may no longer be the screen.
     stopped: AtomicBool,
 }
@@ -155,7 +157,9 @@ define_class!(
                 }
                 let first = {
                     let mut frame = self.ivars().frame.lock().unwrap_or_else(|e| e.into_inner());
-                    frame.replace(Frame::retain(buffer)).is_none()
+                    let first = frame.replace(Frame::retain(buffer)).is_none();
+                    self.ivars().count.fetch_add(1, Ordering::Relaxed);
+                    first
                 };
                 if first {
                     crate::trace::mark("  live frame arriving");
@@ -378,16 +382,21 @@ fn stop(eyes: Option<Vec<Eye>>) {
     }
 }
 
-/// The eye on the display that holds most of `area`, with its newest frame, when that frame
-/// can stand for the screen as it is now.
-fn frame_for(watch: &Watch, area: [f64; 4]) -> Option<(&Eye, Frame)> {
+/// The eye on the display that holds most of `area`.
+fn eye_for(watch: &Watch, area: [f64; 4]) -> Option<&Eye> {
     let overlap = |eye: &Eye| {
         let f = eye.frame;
         let w = (area[0] + area[2]).min(f[0] + f[2]) - area[0].max(f[0]);
         let h = (area[1] + area[3]).min(f[1] + f[3]) - area[1].max(f[1]);
         w.max(0.0) * h.max(0.0)
     };
-    let eye = watch.eyes.iter().max_by(|a, b| overlap(a).total_cmp(&overlap(b))).filter(|eye| overlap(eye) > 0.0)?;
+    watch.eyes.iter().max_by(|a, b| overlap(a).total_cmp(&overlap(b))).filter(|eye| overlap(eye) > 0.0)
+}
+
+/// The eye on the display that holds most of `area`, with its newest frame, when that frame
+/// can stand for the screen as it is now.
+fn frame_for(watch: &Watch, area: [f64; 4]) -> Option<(&Eye, Frame)> {
+    let eye = eye_for(watch, area)?;
     // The display is where it was, and every overlay now on screen is one the stream leaves out.
     if platform::display_bounds(eye.display) != eye.frame || !platform::census().own.iter().all(|id| eye.excluded.contains(id)) {
         crate::trace::mark("  the live frame can't be used");
@@ -421,8 +430,53 @@ pub fn grab(area: [f64; 4]) -> Option<Shot> {
     selection(area);
     let guard = watch();
     let (eye, frame) = frame_for(guard.as_ref()?, area)?;
-    let f = eye.frame;
-    with_pixels(&frame, |base, stride, w, h| {
+    cut(eye.frame, &frame, area)
+}
+
+/// Whether the displays are being watched.
+pub fn active() -> bool {
+    watch().as_ref().is_some_and(|w| !w.eyes.is_empty())
+}
+
+/// What `fresh` found.
+pub enum Fresh {
+    /// A frame that hadn't been read yet.
+    New(Shot),
+    /// The screen hasn't changed since the last one.
+    Same,
+    /// There is no frame to use: take a screenshot instead.
+    Gone,
+}
+
+/// `area` out of its display's newest frame, when that is a later frame than the one `seen`
+/// counts up to: a scrolling capture reads the screen frame by frame through this. Cheap when
+/// nothing changed.
+pub fn fresh(area: [f64; 4], seen: &mut u64) -> Fresh {
+    let guard = watch();
+    let Some(eye) = guard.as_ref().and_then(|w| eye_for(w, area)) else { return Fresh::Gone };
+    if eye.latest.stopped.load(Ordering::Relaxed) {
+        return Fresh::Gone;
+    }
+    // Read before the frame, so a frame that lands in between is read again rather than missed.
+    let count = eye.latest.count.load(Ordering::Relaxed);
+    if count == *seen {
+        return Fresh::Same;
+    }
+    let Some((eye, frame)) = guard.as_ref().and_then(|w| frame_for(w, area)) else { return Fresh::Gone };
+    let bounds = eye.frame;
+    drop(guard);
+    match cut(bounds, &frame, area) {
+        Some(shot) => {
+            *seen = count;
+            Fresh::New(shot)
+        }
+        None => Fresh::Gone,
+    }
+}
+
+/// `area` (global points) out of `frame`, a frame of the display at `f`.
+fn cut(f: [f64; 4], frame: &Frame, area: [f64; 4]) -> Option<Shot> {
+    with_pixels(frame, |base, stride, w, h| {
         let scale = w as f64 / f[2];
         // Clamp to the display, then snap to whole device pixels, as a screenshot does.
         let x0 = ((area[0].max(f[0]) - f[0]) * scale).round();

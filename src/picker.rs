@@ -8,6 +8,10 @@
 //! Letting go leaves the selection on screen to adjust: drag an edge or corner handle to
 //! realign it, drag inside it to move it (both still snap), nudge it with the arrow keys, then
 //! capture with Return, a double-click or the Capture button. A press outside starts afresh.
+//!
+//! A scrolling capture picks its area the same way. Once it starts, the picker stays up around
+//! the area but lets every press and scroll through to what is under it, apart from its own
+//! bar: Done (or Return) ends the capture and Cancel (or Escape) drops it.
 
 use rune::{Color, Cursor, Cx, El, Key, KeyEvent, Phase, PopupItem, PopupMenu, Shadow, Spring, SpringPair, TextStyle, Transition, Tx, el, icon, row, text};
 
@@ -104,6 +108,17 @@ fn moved([x, y, w, h]: [f32; 4], d: [f32; 2], bounds: (f32, f32)) -> [f32; 4] {
     [(x + d[0]).clamp(0.0, (bounds.0 - w).max(0.0)).round(), (y + d[1]).clamp(0.0, (bounds.1 - h).max(0.0)).round(), w, h]
 }
 
+/// A scrolling capture under way in the selection.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Scrolling {
+    /// How tall the capture is so far, in points; zero until its first frame.
+    pub height: f32,
+    /// The last frame couldn't be joined to the rest: it scrolled too far at once.
+    pub lost: bool,
+    /// Glimp is doing the scrolling, until the content stops moving.
+    pub auto: bool,
+}
+
 pub struct Picker {
     /// The display's rectangle in global points (top-left origin), as `CGDisplayBounds`.
     pub display: [f64; 4],
@@ -142,6 +157,8 @@ pub struct Picker {
     pub padding: f32,
     /// Area or Region: what Space returns to from picking a window.
     pub pick_mode: Mode,
+    /// The scrolling capture the selection is being used for, once it has started.
+    pub scroll: Option<Scrolling>,
 }
 
 /// The parts of `windows` that are on `display`, in the display's own points.
@@ -187,6 +204,7 @@ impl Picker {
             hover: None,
             padding: 0.0,
             pick_mode: Mode::Area,
+            scroll: None,
         }
     }
 
@@ -209,6 +227,7 @@ impl Picker {
         self.gesture = Gesture::None;
         self.lit = [false; 4];
         self.hover = None;
+        self.scroll = None;
     }
 
     /// Back to a blank picker: no selection, pointer, highlight or screen read. Done as a
@@ -236,10 +255,22 @@ impl Picker {
         [x0, y0, x1 - x0, y1 - y0]
     }
 
-    /// Capture the waiting selection.
+    /// Capture the waiting selection. For a scrolling capture that starts it, and a second
+    /// time ends it.
     pub fn confirm(&mut self) {
-        if let (true, Some(rect)) = (self.adjusting, self.sel) {
-            hub::finish_pick(self.global(self.padded(rect)), self.mode);
+        if self.scroll.is_some() {
+            hub::finish_scroll();
+        } else if let (true, Some(rect)) = (self.adjusting, self.sel) {
+            let area = self.global(self.padded(rect));
+            if self.mode == Mode::Scrolling {
+                self.adjusting = false;
+                self.gesture = Gesture::None;
+                self.lit = [false; 4];
+                self.scroll = Some(Scrolling::default());
+                hub::begin_scroll(area, self.display);
+            } else {
+                hub::finish_pick(area, self.mode);
+            }
         }
     }
 
@@ -637,13 +668,6 @@ const BAR_MARGIN: f32 = 8.0;
 fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El {
     let [x, y, w, h] = s.padded(sel);
     let bar_h = metric::BAR_H;
-    let top = if y + h + BAR_OFFSET + bar_h <= sh - BAR_MARGIN {
-        y + h + BAR_OFFSET
-    } else if y - BAR_OFFSET - bar_h >= BAR_MARGIN {
-        y - BAR_OFFSET - bar_h
-    } else {
-        (y + h - BAR_OFFSET - bar_h).clamp(BAR_MARGIN, (sh - bar_h - BAR_MARGIN).max(BAR_MARGIN))
-    };
     let item_radius = metric::concentric(bar_h / 2.0, metric::BAR_INSET);
     let size = format!("{} × {}", w as i32, h as i32);
     let padding_text = padding_label(s.padding);
@@ -686,10 +710,11 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
     );
     // Tinted Liquid Glass: the system glass, stained with the accent where the native glass
     // can't take a tint itself.
+    let (verb, help) = if s.mode == Mode::Scrolling { ("Start", "Start Scrolling Capture (Return)") } else { ("Capture", "Capture (Return)") };
     let capture = surface(el().key("adjust-capture-glass").h(bar_h), bar_h / 2.0, t)
         .hit()
         .cursor(Cursor::Default)
-        .child(ui::bar_prominent("adjust-capture", "Capture", t).help("Capture (Return)").on_press(|s: &mut Picker| s.confirm()));
+        .child(ui::bar_prominent("adjust-capture", verb, t).help(help).on_press(|s: &mut Picker| s.confirm()));
 
     // Centred under the selection where it fits, else held to the display's nearer side. Only
     // which of those it is comes from this estimate of its width (generous on purpose); the
@@ -700,9 +725,25 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
         + 14.0 + 9.0 + 10.0 + 20.0 + 14.0
         + 70.0
         + 7.6 * 7.0 + 36.0;
+    place_bar("adjust-bar", "Selection", est, [x, y, w, h], (sw, sh), t).child(selection).child(cancel).child(capture)
+}
+
+/// An empty bar for the captured area `[x, y, w, h]`, where a bar goes: outside the area, so
+/// it never covers it (below, else above, and only inside, along the bottom, when the area
+/// fills the display), and centred on it where a bar about `est` wide fits, else held to the
+/// display's nearer side.
+fn place_bar(key: &'static str, label: &'static str, est: f32, [x, y, w, h]: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El {
+    let bar_h = metric::BAR_H;
+    let top = if y + h + BAR_OFFSET + bar_h <= sh - BAR_MARGIN {
+        y + h + BAR_OFFSET
+    } else if y - BAR_OFFSET - bar_h >= BAR_MARGIN {
+        y - BAR_OFFSET - bar_h
+    } else {
+        (y + h - BAR_OFFSET - bar_h).clamp(BAR_MARGIN, (sh - bar_h - BAR_MARGIN).max(BAR_MARGIN))
+    };
     let mid = x + w / 2.0;
     let half = (mid - BAR_MARGIN).min(sw - BAR_MARGIN - mid).max(0.0);
-    let bar = row().key("adjust-bar").role("toolbar").label("Selection").gap(metric::BAR_GAP).items_center().h(bar_h);
+    let bar = row().key(key).role("toolbar").label(label).gap(metric::BAR_GAP).items_center().h(bar_h);
     let bar = if est <= 2.0 * half {
         bar.absolute(mid - half, top).w(2.0 * half).justify_center()
     } else if mid < sw / 2.0 {
@@ -717,7 +758,73 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
     } else {
         Transition::scale(0.96).springs(SpringPair::new(Spring::new(0.35, 0.12), Spring::new(0.2, 0.0)))
     };
-    bar.transition(appear).enter_in_instant().child(selection).child(cancel).child(capture)
+    bar.transition(appear).enter_in_instant()
+}
+
+/// The bar of a scrolling capture under way, in the capture bar's place and its shape: what
+/// has been captured so far (or what to do), Cancel, and Done, the one Return takes.
+fn scroll_bar(scroll: Scrolling, area: [f32; 4], stage: (f32, f32), t: &Theme) -> El {
+    let bar_h = metric::BAR_H;
+    let item_radius = metric::concentric(bar_h / 2.0, metric::BAR_INSET);
+    // Until it has grown past the area itself there is nothing to report but what to do.
+    // While Glimp scrolls the pointer is held in the area, so the way to stop is a key, and
+    // the bar says which.
+    let grown = scroll.height > area[3] + 0.5;
+    let size = format!("{} × {}", area[2] as i32, scroll.height.round() as i32);
+    let status = match (scroll.auto, scroll.lost, grown) {
+        (true, _, true) => format!("{size}  ·  Press Return to stop"),
+        (true, _, false) => "Press Return to stop".to_string(),
+        (false, true, _) => "Too fast: scroll back a little".to_string(),
+        (false, false, false) => "Scroll to capture".to_string(),
+        (false, false, true) => size,
+    };
+    let piece = |key: &'static str| surface(row().key(key).h(bar_h).px(metric::BAR_INSET).items_center(), bar_h / 2.0, t).hit().cursor(Cursor::Default);
+    // Lit, and named for what a press does, while Glimp scrolls. Stopping it leaves the
+    // capture running where it is, to scroll on by hand or to end with Done; left alone it
+    // ends the capture where the content does.
+    let (auto_label, auto_help) = if scroll.auto { ("Stop Scrolling", "Stop Scrolling Here (Space)") } else { ("Auto-Scroll", "Scroll Automatically (Space)") };
+    let est = 2.0 * metric::BAR_INSET * 3.0 + 2.0 * metric::BAR_GAP + 7.6 * (status.chars().count() + auto_label.len()) as f32 + 24.0 + 24.0 + 70.0 + 7.6 * 4.0 + 36.0;
+    let auto = ui::bar_slot("scroll-auto", auto_help.into(), scroll.auto, t)
+        .label(auto_label)
+        .w_fit()
+        .px(12.0)
+        .radius(item_radius)
+        .on_press(|s: &mut Picker| hub::set_autoscroll(!s.scroll.is_some_and(|scroll| scroll.auto)))
+        .child(text(auto_label).font(type_::BODY).color(t.label));
+    let progress = piece("scroll-status-group")
+        .child(text(status).key("scroll-status").role("status").font(type_::BODY.features("'tnum' 1")).color(if scroll.lost || scroll.auto { t.label } else { t.secondary }).pl(10.0).pr(8.0))
+        .child(auto);
+    let cancel = piece("scroll-cancel-group").child(
+        ui::bar_slot("scroll-cancel", "Cancel (Escape)".into(), false, t)
+            .label("Cancel")
+            .w_fit()
+            .px(12.0)
+            .radius(item_radius)
+            .on_press(|_: &mut Picker| hub::cancel_pick())
+            .child(text("Cancel").font(type_::BODY).color(t.label)),
+    );
+    let done = surface(el().key("scroll-done-glass").h(bar_h), bar_h / 2.0, t)
+        .hit()
+        .cursor(Cursor::Default)
+        .child(ui::bar_prominent("scroll-done", "Done", t).help("Finish Capture (Return)").on_press(|s: &mut Picker| s.confirm()));
+    place_bar("scroll-bar", "Scrolling capture", est, area, stage, t).child(progress).child(cancel).child(done)
+}
+
+/// The picker while a scrolling capture runs: the area at full brightness in the dimmed
+/// screen, and its bar. Nothing here but the bar takes the pointer, so scrolling and clicks
+/// reach what is being captured (the overlay's input is its hit regions meanwhile; see `hub`).
+fn scrolling_view(scroll: Scrolling, [x, y, w, h]: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El {
+    let ink = Ink::of(t);
+    el().key("picker")
+        .w_full()
+        .h_full()
+        .child(dim(0.0, 0.0, sw, y, t))
+        .child(dim(0.0, y + h, sw, sh - y - h, t))
+        .child(dim(0.0, y, x, h, t))
+        .child(dim(x + w, y, sw - x - w, h, t))
+        // Just outside the area, though no overlay is ever in a capture.
+        .child(el().key("selection").absolute(x - 1.0, y - 1.0).size(w + 2.0, h + 2.0).border(1.0, ink.light).outline(ink.dark_w, 0.0, ink.dark).inert())
+        .child(scroll_bar(scroll, [x, y, w, h], (sw, sh), t))
 }
 
 pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
@@ -725,6 +832,9 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
     // the layout right if the display's resolution changes while the app runs.
     let (sw, sh) = cx.window_size();
     let t = Theme::of(cx);
+    if let (Some(scroll), Some(sel)) = (s.scroll, s.sel) {
+        return scrolling_view(scroll, s.padded(sel), (sw, sh), &t);
+    }
     let ink = Ink::of(&t);
     let mut root = el()
         .key("picker")
@@ -1070,6 +1180,33 @@ mod tests {
         rt.frame(0.0);
         drag(&mut rt, (100.0, 100.0), (300.0, 250.0));
         assert_eq!((rt.state.sel, rt.state.adjusting), (None, false), "handed off on release");
+    }
+
+    #[test]
+    fn a_scrolling_capture_starts_from_the_selection_and_shows_how_far_it_got() {
+        let mut rt = waiting();
+        rt.update(|p, _| p.mode = Mode::Scrolling);
+        rt.frame(0.0);
+        assert!(rt.find("adjust-capture").is_some(), "the selection waits to be started");
+        rt.update(|p, _| p.confirm());
+        rt.frame(0.0);
+        assert_eq!(rt.state.scroll, Some(Scrolling::default()), "Return starts it");
+        assert!(!rt.state.adjusting && rt.state.sel.is_some(), "the area stays marked");
+        assert!(rt.find("handle-0").is_none(), "but can no longer be adjusted");
+        for key in ["scroll-status", "scroll-cancel", "scroll-done"] {
+            let (x, y) = rt.find(key).unwrap_or_else(|| panic!("{key} is shown"));
+            assert!(y > 350.0 && (0.0..=800.0).contains(&x), "{key} is below the area");
+        }
+        // A drag across the area does nothing: it is the app underneath's to take.
+        drag(&mut rt, (250.0, 200.0), (400.0, 300.0));
+        assert_eq!(rt.state.sel, Some([200.0, 150.0, 300.0, 200.0]));
+        rt.update(|p, _| p.scroll = Some(Scrolling { height: 1240.0, lost: true, auto: true }));
+        rt.frame(0.0);
+        assert!(rt.find("scroll-status").is_some() && rt.find("scroll-done").is_some(), "the bar stays while it reports");
+        let (x, y) = rt.find("scroll-auto").expect("with the switch for scrolling automatically");
+        assert!(y > 350.0 && (0.0..=800.0).contains(&x));
+        rt.state.reset();
+        assert_eq!((rt.state.scroll, rt.state.sel), (None, None), "ending it clears the picker");
     }
 
     #[test]
