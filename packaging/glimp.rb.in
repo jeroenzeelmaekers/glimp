@@ -1,0 +1,26 @@
+cask "glimp" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/jeroenzeelmaekers/glimp/releases/download/v#{version}/Glimp-#{version}.zip"
+  name "Glimp"
+  desc "Menu bar screenshot, annotation and text capture tool"
+  homepage "https://github.com/jeroenzeelmaekers/glimp"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on arch: :arm64
+  depends_on macos: ">= :sonoma"
+
+  app "Glimp.app"
+
+  uninstall quit: "io.github.jeroenzeelmaekers.glimp"
+
+  zap trash: [
+    "~/Library/Application Support/Glimp",
+    "~/Library/Caches/Glimp",
+  ]
+end
