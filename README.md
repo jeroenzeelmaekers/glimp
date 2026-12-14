@@ -94,64 +94,11 @@ In the editor:
 | ⌘C, ⌘S, ⇧⌘S | Copy, save and close, save as |
 | ⌘+, ⌘−, ⌘0, ⌘9 | Zoom in, zoom out, actual size, zoom to fit |
 
-## Performance
+## More
 
-Measured on an M2 MacBook Air driving one 1920 × 1200 display. At rest Glimp uses 0 % CPU and
-about 27 MB.
-
-| | Time |
-| --- | --- |
-| Shortcut to the capture starting | under 0.1 ms |
-| Area capture: release to pixels in hand | 2–13 ms |
-| Fullscreen: shortcut to thumbnail on screen | 60–90 ms |
-| Export, flattening the annotations | 3.0 ms |
-
-```sh
-cargo run --release -- --bench             # each step of the pipeline, on a real capture
-cargo run --release -- --bench shot.png    # the same, on an image (no permission needed)
-GLIMP_TRACE=1 target/release/glimp         # one line per step, with milliseconds since launch
-```
-
-## Development
-
-```sh
-cargo run                                  # debug build, runs from the terminal
-cargo test                                 # unit tests
-./scripts/bundle.sh                        # release build as target/Glimp.app
-cargo run -- --list-windows                # settings, editor, picker-N, quick, toast
-cargo run -- --window editor --scene demo --snap /tmp/editor.png   # headless snapshot
-```
-
-| Path | What it holds |
-| --- | --- |
-| `src/main.rs` | Start-up: the windows, overlays, shortcuts and menu bar item |
-| `src/hub.rs` | Runs a capture from the shortcut to the thumbnail |
-| `src/platform/` | Everything that calls macOS directly |
-| `src/capture/` | Capture modes, the captured image, encoding, the live watch and scroll joining |
-| `src/picker/` | The area and window picker overlay, and its snapping |
-| `src/editor/` | The editor, its annotation model, text and full-resolution export |
-| `src/surfaces/` | The menu bar item, the floating thumbnail and the toast |
-| `src/ui/` | Controls, theme and icons |
-| `src/diag/` | `GLIMP_TRACE` timing marks and `--bench` |
-
-`platform` and `capture` know nothing of the interface, and `ui` knows only `platform`. Rune is
-pre-release and pinned to one revision in `Cargo.toml`; its `[patch.crates-io]` entries must
-stay on the same revision.
-
-## Releasing
-
-```sh
-./scripts/make-icon.sh   # only when the icon's design changes: writes assets/AppIcon.icns
-./scripts/release.sh     # dist/Glimp-<version>.zip and dist/glimp.rb, the Homebrew cask
-```
-
-Attach the zip to a GitHub release tagged `v<version>` and copy `dist/glimp.rb` into
-`jeroenzeelmaekers/homebrew-tap` as `Casks/glimp.rb`. Set `GLIMP_SIGN_IDENTITY` and
-`GLIMP_NOTARY_PROFILE` to sign and notarize. An unsigned release needs clearing by hand:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Glimp.app
-```
+- [Performance](docs/performance.md): what keeps Glimp fast and small, and how to measure it.
+- [Development](docs/development.md): building, testing, headless snapshots and the source layout.
+- [Releasing](docs/releasing.md): building a release, the Homebrew cask, signing and notarization.
 
 ## License
 
