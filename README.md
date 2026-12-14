@@ -226,7 +226,7 @@ M2 MacBook Air driving one 1920 × 1200 display.
 
 - **Area and region captures come out of a frame already in hand.** A one-off screenshot from
   ScreenCaptureKit costs 30 ms straight after another and about 75 ms otherwise. While the
-  picker is up, Glimp watches each display (`src/watch.rs`), and letting go of the selection
+  picker is up, Glimp watches each display (`src/capture/watch.rs`), and letting go of the selection
   copies its pixels out of the newest frame: 2 to 13 ms. Fullscreen and window captures have no
   pick to prepare during, and take the one-off screenshot.
 - **The live look never shows in a capture.** While a stream runs, macOS puts its
@@ -310,20 +310,23 @@ default size can cut off the bottom; take its height from `--tree` and pass `--s
 The app icon has an Icon Composer source in `assets/AppIcon.icon`. `scripts/bundle.sh` compiles
 it into `Assets.car` when Xcode's `actool` is installed, and always ships `AppIcon.icns` as well.
 
-| File | What it holds |
+| Path | What it holds |
 | --- | --- |
 | `src/main.rs` | Start-up: the windows, overlays, shortcuts and menu bar item |
 | `src/hub.rs` | Runs a capture from the shortcut to the thumbnail |
-| `src/platform.rs` | Everything that calls macOS directly |
-| `src/watch.rs` | The live look at the displays while an area is picked |
-| `src/trace.rs`, `src/bench.rs` | `GLIMP_TRACE` timing marks and `--bench` |
-| `src/picker.rs` | The area and window picker overlay |
-| `src/scroll.rs` | Joining the frames of a scrolling capture into one image |
-| `src/quick.rs`, `src/toast.rs` | The floating thumbnail and the confirmation toast |
-| `src/editor.rs`, `src/annot.rs` | The editor and the annotation model and geometry |
-| `src/render.rs` | Full-resolution export with CoreGraphics and CoreText |
-| `src/settings.rs`, `src/prefs.rs` | The Settings window and the preferences file |
-| `src/theme.rs`, `src/ui.rs`, `src/icons.rs` | HIG colours, type and metrics; controls; icons |
+| `src/prefs.rs` | The preferences file |
+| `src/settings.rs` | The Settings window |
+| `src/platform/` | Everything that calls macOS directly, one file per thing asked of it: `screen.rs` (ScreenCaptureKit, displays, windows), `permission.rs`, `image.rs` (ImageIO), `pointer.rs`, `appearance.rs` (system colours, menu symbols), `paths.rs`; `ffi.rs` holds the C declarations they share |
+| `src/capture/` | The capture `Mode`; `shot.rs`, the captured image; `file.rs`, encoding, naming and writing it; `watch.rs`, the live look at the displays while an area is picked; `scroll.rs`, joining the frames of a scrolling capture into one image |
+| `src/picker/` | The area and window picker overlay: its state and gestures (`mod.rs`), `geometry.rs`, `view.rs`, and `snap.rs`, its snapping to edges |
+| `src/editor/` | The editor: its state and commands (`mod.rs`), `stage.rs`, `gestures.rs`, `toolbar.rs`, `demo.rs`; `annot.rs`, the annotation model and geometry; `typeset.rs`, measuring and drawing text with CoreText; `render.rs`, full-resolution export with CoreGraphics |
+| `src/surfaces/` | `tray.rs`, the menu bar item; `quick.rs`, the floating thumbnail; `toast.rs`, the confirmation toast |
+| `src/ui/` | Controls; `theme.rs`, HIG colours, type and metrics; `icons.rs` |
+| `src/diag/` | `trace.rs`, `GLIMP_TRACE` timing marks; `bench.rs`, `--bench` |
+
+Dependencies point one way: `platform` and `capture` know nothing of the interface, and `ui`
+knows only `platform`. The picker, editor, settings and surfaces build on those, and ask `hub`
+for anything that spans more than one of them.
 
 Rune is pre-release and pinned to one revision in `Cargo.toml`. Its `[patch.crates-io]` entries
 must stay on the same revision as the `rune` dependency: change them together. Rune is built

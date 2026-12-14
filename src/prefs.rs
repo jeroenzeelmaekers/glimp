@@ -20,7 +20,7 @@ pub struct Prefs {
     /// File name prefix: `Glimp 2026-12-14 at 15.42.10.png`. Empty for none.
     pub file_prefix: String,
     /// The format captures are saved in.
-    pub format: crate::shot::Format,
+    pub format: crate::capture::shot::Format,
     pub copy_after_capture: bool,
     pub save_after_capture: bool,
     /// Show the floating thumbnail after a capture.
@@ -41,9 +41,9 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Prefs {
         Prefs {
-            save_dir: platform::desktop_dir(),
+            save_dir: platform::paths::desktop_dir(),
             file_prefix: "Glimp".into(),
-            format: crate::shot::Format::Png,
+            format: crate::capture::shot::Format::Png,
             copy_after_capture: true,
             save_after_capture: false,
             show_quick_access: true,
@@ -64,8 +64,8 @@ impl Default for Prefs {
 #[cfg_attr(test, allow(dead_code))]
 impl Prefs {
     /// The shortcut string for a capture mode (`ctrl+shift+4`; empty for none).
-    pub fn shortcut(&self, mode: crate::hub::Mode) -> &str {
-        use crate::hub::Mode;
+    pub fn shortcut(&self, mode: crate::capture::Mode) -> &str {
+        use crate::capture::Mode;
         match mode {
             Mode::Area => &self.shortcut_area,
             Mode::Window => &self.shortcut_window,
@@ -75,8 +75,8 @@ impl Prefs {
         }
     }
 
-    pub fn shortcut_mut(&mut self, mode: crate::hub::Mode) -> &mut String {
-        use crate::hub::Mode;
+    pub fn shortcut_mut(&mut self, mode: crate::capture::Mode) -> &mut String {
+        use crate::capture::Mode;
         match mode {
             Mode::Area => &mut self.shortcut_area,
             Mode::Window => &mut self.shortcut_window,
@@ -87,7 +87,7 @@ impl Prefs {
     }
 
     pub fn path() -> PathBuf {
-        platform::support_dir().join("prefs.conf")
+        platform::paths::support_dir().join("prefs.conf")
     }
 
     pub fn load() -> Prefs {
@@ -116,7 +116,7 @@ impl Prefs {
                 "save_dir" if !value.is_empty() => p.save_dir = PathBuf::from(value),
                 // An empty prefix is a choice: no prefix.
                 "file_prefix" => p.file_prefix = value.into(),
-                "format" => p.format = crate::shot::Format::from_id(value),
+                "format" => p.format = crate::capture::shot::Format::from_id(value),
                 "copy_after_capture" => p.copy_after_capture = flag(),
                 "save_after_capture" => p.save_after_capture = flag(),
                 "show_quick_access" => p.show_quick_access = flag(),
@@ -164,7 +164,7 @@ mod tests {
         let p = Prefs {
             save_dir: PathBuf::from("/tmp/shots with spaces"),
             file_prefix: "".into(),
-            format: crate::shot::Format::Heic,
+            format: crate::capture::shot::Format::Heic,
             copy_after_capture: false,
             save_after_capture: true,
             show_quick_access: false,

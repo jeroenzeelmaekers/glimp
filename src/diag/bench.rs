@@ -4,10 +4,11 @@
 
 use std::time::Instant;
 
-use crate::annot::{self, Annotation, Tool};
-use crate::shot::Format;
-use crate::snap::{EdgeMap, Snapper};
-use crate::{platform, render};
+use crate::editor::annot::{self, Annotation, Tool};
+use crate::capture::shot::Format;
+use crate::picker::snap::{EdgeMap, Snapper};
+use crate::editor::render;
+use crate::platform;
 
 fn median(mut v: Vec<f64>) -> f64 {
     v.sort_by(f64::total_cmp);
@@ -33,7 +34,7 @@ fn row(name: &str, ms: f64, note: &str) {
 
 pub fn run(image: Option<&str>) -> i32 {
     let shot = match image {
-        Some(path) => match std::fs::read(path).map_err(|e| e.to_string()).and_then(|b| platform::decode_image(&b)) {
+        Some(path) => match std::fs::read(path).map_err(|e| e.to_string()).and_then(|b| platform::image::decode_image(&b)) {
             Ok(mut shot) => {
                 shot.scale = 2.0;
                 shot
@@ -44,22 +45,22 @@ pub fn run(image: Option<&str>) -> i32 {
             }
         },
         None => {
-            if !platform::has_capture_permission() {
+            if !platform::permission::has_capture_permission() {
                 eprintln!("glimp: no Screen Recording permission; pass an image to benchmark on instead");
                 return 2;
             }
             // The whole main display, the largest thing a capture can be.
-            let bounds = platform::main_display_bounds();
-            let (cold, first) = time(1, || platform::capture_rect(bounds));
+            let bounds = platform::screen::main_display_bounds();
+            let (cold, first) = time(1, || platform::screen::capture_rect(bounds));
             row("capture display (first call)", cold, "");
             let (relisted, _) = time(7, || {
-                platform::bench_forget_listing();
-                platform::capture_rect(bounds)
+                platform::screen::bench_forget_listing();
+                platform::screen::capture_rect(bounds)
             });
             row("capture display (listing each time)", relisted, "");
-            let (warm, shot) = time(7, || platform::capture_rect(bounds));
+            let (warm, shot) = time(7, || platform::screen::capture_rect(bounds));
             row("capture display (warm)", warm, "");
-            let (query, _) = time(7, platform::bench_content_query);
+            let (query, _) = time(7, platform::screen::bench_content_query);
             row("  of which: what-can-be-captured", query, "");
             // How long the system's capture service stays quick after a capture, and whether a
             // throwaway capture of a few pixels wakes it for the real one.
@@ -67,7 +68,7 @@ pub fn run(image: Option<&str>) -> i32 {
                 let mut times = Vec::new();
                 for _ in 0..3 {
                     std::thread::sleep(std::time::Duration::from_millis(idle));
-                    times.push(time(1, || platform::capture_rect(bounds)).0);
+                    times.push(time(1, || platform::screen::capture_rect(bounds)).0);
                 }
                 row(&format!("capture display after {idle} ms idle"), median(times), "");
             }
@@ -75,13 +76,13 @@ pub fn run(image: Option<&str>) -> i32 {
                 let mut times = Vec::new();
                 for _ in 0..3 {
                     std::thread::sleep(std::time::Duration::from_millis(2000));
-                    let _ = platform::capture_rect([bounds[0], bounds[1], 8.0, 8.0]);
+                    let _ = platform::screen::capture_rect([bounds[0], bounds[1], 8.0, 8.0]);
                     std::thread::sleep(std::time::Duration::from_millis(gap));
-                    times.push(time(1, || platform::capture_rect(bounds)).0);
+                    times.push(time(1, || platform::screen::capture_rect(bounds)).0);
                 }
                 row(&format!("  woken by 8×8 capture {gap} ms before"), median(times), "");
             }
-            let (small, _) = time(7, || platform::capture_rect([bounds[0] + 100.0, bounds[1] + 100.0, 400.0, 300.0]));
+            let (small, _) = time(7, || platform::screen::capture_rect([bounds[0] + 100.0, bounds[1] + 100.0, 400.0, 300.0]));
             row("capture 400×300 pt (warm)", small, "");
             drop(first);
             match shot {
@@ -97,13 +98,13 @@ pub fn run(image: Option<&str>) -> i32 {
 
     let (ms, png) = time(5, || shot.png().expect("png"));
     row("encode PNG", ms, &format!("{:.2} MB", png.len() as f64 / 1e6));
-    let (ms, _) = time(7, || shot.thumbnail(crate::quick::THUMB_PX.0, crate::quick::THUMB_PX.1));
+    let (ms, _) = time(7, || shot.thumbnail(crate::surfaces::quick::THUMB_PX.0, crate::surfaces::quick::THUMB_PX.1));
     row("thumbnail", ms, "");
     for format in [Format::Jpeg, Format::Heic, Format::Webp] {
         let (ms, out) = time(1, || shot.encode(format));
         row(&format!("encode {}", format.label()), ms, &out.map_or_else(|e| e, |b| format!("{:.2} MB", b.len() as f64 / 1e6)));
     }
-    let (ms, _) = time(5, || platform::decode_image(&png).expect("decode"));
+    let (ms, _) = time(5, || platform::image::decode_image(&png).expect("decode"));
     row("decode PNG", ms, "");
 
     let (ms, map) = time(5, || EdgeMap::from_shot(&shot));

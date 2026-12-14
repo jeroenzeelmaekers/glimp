@@ -8,9 +8,12 @@
 //! action; and every glass surface answers to Reduce Transparency, Increase Contrast and Reduce
 //! Motion through the `Theme`.
 
+pub mod icons;
+pub mod theme;
+
 use rune::{BackdropBlur, Color, El, Icon, Shadow, Spring, SystemMaterial, col, el, icon, text};
 
-use crate::theme::{Theme, metric, type_};
+use crate::ui::theme::{Theme, metric, type_};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ButtonKind {

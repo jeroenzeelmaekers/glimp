@@ -4,7 +4,7 @@
 //!
 //! Everything here is in one display's points, top-left origin, as the picker works.
 
-use crate::shot::Shot;
+use crate::capture::shot::{Shot, luma};
 
 /// How far, in points, a point is pulled to an edge.
 pub const RADIUS: f32 = 8.0;
@@ -45,12 +45,6 @@ pub struct EdgeMap {
     h: usize,
     scale: f32,
     luma: Vec<u8>,
-}
-
-/// A pixel's luminance, out of 255: Rec. 709 weights in eighths of a byte.
-#[inline]
-pub fn luma(r: u8, g: u8, b: u8) -> u8 {
-    ((r as u32 * 54 + g as u32 * 183 + b as u32 * 19) >> 8) as u8
 }
 
 impl EdgeMap {
@@ -497,7 +491,7 @@ mod tests {
         let path = std::env::var("GLIMP_PROBE_IMAGE").expect("GLIMP_PROBE_IMAGE");
         let scale: f32 = std::env::var("GLIMP_PROBE_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
         let x: f32 = std::env::var("GLIMP_PROBE_X").ok().and_then(|v| v.parse().ok()).unwrap_or(100.0);
-        let mut shot = crate::platform::decode_image(&std::fs::read(path).unwrap()).unwrap();
+        let mut shot = crate::platform::image::decode_image(&std::fs::read(path).unwrap()).unwrap();
         shot.scale = scale;
         let map = EdgeMap::from_shot(&shot);
         let (w, h) = shot.point_size();

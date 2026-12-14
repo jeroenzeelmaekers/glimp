@@ -28,7 +28,7 @@
 //! changed) is skipped, and the next one is compared with the same placed frame: scrolling back
 //! picks the capture up again.
 
-use crate::shot::Shot;
+use crate::capture::shot::Shot;
 
 /// How many samples across a row its signature keeps.
 const COLS: usize = 64;

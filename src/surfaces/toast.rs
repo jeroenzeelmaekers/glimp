@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use rune::{Anim, Cx, El, Spring, SpringPair, Transition, col, icon, row, text};
 
-use crate::theme::{Theme, metric, type_};
-use crate::{hub, icons, ui};
+use crate::ui::theme::{Theme, metric, type_};
+use crate::hub;
+use crate::ui::{self, icons};
 
 pub const SIZE: (f32, f32) = (460.0, 76.0);
 const SHOWN_FOR: Duration = Duration::from_millis(1800);

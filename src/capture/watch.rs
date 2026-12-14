@@ -40,7 +40,7 @@ use objc2_screen_capture_kit::{
 };
 
 use crate::platform::{self, SendPtr};
-use crate::shot::Shot;
+use crate::capture::shot::Shot;
 
 #[link(name = "CoreMedia", kind = "framework")]
 unsafe extern "C" {
@@ -162,7 +162,7 @@ define_class!(
                     first
                 };
                 if first {
-                    crate::trace::mark("  live frame arriving");
+                    crate::diag::trace::mark("  live frame arriving");
                 }
             }
         }
@@ -244,9 +244,9 @@ fn watch() -> std::sync::MutexGuard<'static, Option<Watch>> {
 /// streams start in the background; frames follow in 50 to 150 ms.
 pub fn begin(session: u64) {
     let pid = std::process::id() as i32;
-    let census = platform::census();
+    let census = platform::screen::census();
     let on_screen = census.own;
-    let Ok(mut content) = platform::listing_with(&on_screen) else { return };
+    let Ok(mut content) = platform::screen::listing_with(&on_screen) else { return };
     // Every overlay of this app's that exists, on screen or not: the pickers are told to show
     // as this runs and may not be up yet, and they must never be in a frame. One on screen now
     // is known by its id; the listing's own idea of a window's layer can be from before the
@@ -265,7 +265,7 @@ pub fn begin(session: u64) {
     // None at all means the listing is from before the pickers were made (it is first asked
     // for as the app starts): ask again.
     if own.is_empty() {
-        let Ok(fresh) = platform::listing_again() else { return };
+        let Ok(fresh) = platform::screen::listing_again() else { return };
         content = fresh;
         own = overlays(&content);
     }
@@ -319,7 +319,7 @@ pub fn begin(session: u64) {
             _sink: SendPtr(sink),
         });
     }
-    crate::trace::mark_with(|| format!("  watching {} display(s), leaving out {} overlay(s)", eyes.len(), excluded_ids.len()));
+    crate::diag::trace::mark_with(|| format!("  watching {} display(s), leaving out {} overlay(s)", eyes.len(), excluded_ids.len()));
     let previous = watch().replace(Watch { session, eyes, menu_bars: census.menu_bars });
     stop(previous.map(|w| w.eyes));
 }
@@ -347,11 +347,11 @@ pub fn selection(area: [f64; 4]) {
     let eyes = {
         let mut watch = watch();
         match watch.as_mut() {
-            Some(w) if !w.eyes.is_empty() && w.menu_bars.iter().any(|bar| platform::overlaps(*bar, area)) => std::mem::take(&mut w.eyes),
+            Some(w) if !w.eyes.is_empty() && w.menu_bars.iter().any(|bar| platform::screen::overlaps(*bar, area)) => std::mem::take(&mut w.eyes),
             _ => return,
         }
     };
-    crate::trace::mark("  the selection reached a menu bar: no longer watching");
+    crate::diag::trace::mark("  the selection reached a menu bar: no longer watching");
     stop(Some(eyes));
 }
 
@@ -361,8 +361,8 @@ pub fn selection(area: [f64; 4]) {
 pub fn settle(area: [f64; 4]) {
     let stopped = *STOPPED.lock().unwrap_or_else(|e| e.into_inner());
     let Some(left) = stopped.and_then(|at| INDICATOR_CLEARS.checked_sub(at.elapsed())) else { return };
-    if platform::census().menu_bars.iter().any(|bar| platform::overlaps(*bar, area)) {
-        crate::trace::mark_with(|| format!("  waiting {} ms for the recording indicator to go", left.as_millis()));
+    if platform::screen::census().menu_bars.iter().any(|bar| platform::screen::overlaps(*bar, area)) {
+        crate::diag::trace::mark_with(|| format!("  waiting {} ms for the recording indicator to go", left.as_millis()));
         std::thread::sleep(left);
     }
 }
@@ -398,8 +398,8 @@ fn eye_for(watch: &Watch, area: [f64; 4]) -> Option<&Eye> {
 fn frame_for(watch: &Watch, area: [f64; 4]) -> Option<(&Eye, Frame)> {
     let eye = eye_for(watch, area)?;
     // The display is where it was, and every overlay now on screen is one the stream leaves out.
-    if platform::display_bounds(eye.display) != eye.frame || !platform::census().own.iter().all(|id| eye.excluded.contains(id)) {
-        crate::trace::mark("  the live frame can't be used");
+    if platform::screen::display_bounds(eye.display) != eye.frame || !platform::screen::census().own.iter().all(|id| eye.excluded.contains(id)) {
+        crate::diag::trace::mark("  the live frame can't be used");
         return None;
     }
     Some((eye, eye.latest.frame()?))
@@ -513,7 +513,7 @@ pub fn luma(display: [f64; 4], wait: Duration) -> Option<(usize, usize, f32, Vec
                     for row in 0..h {
                         // SAFETY: the row lies inside the locked buffer, as in `grab`.
                         let line = unsafe { std::slice::from_raw_parts(base.add(row * stride), w * 4) };
-                        luma.extend(line.chunks_exact(4).map(|px| crate::snap::luma(px[2], px[1], px[0])));
+                        luma.extend(line.chunks_exact(4).map(|px| crate::capture::shot::luma(px[2], px[1], px[0])));
                     }
                     Some((w, h, (w as f64 / points) as f32, luma))
                 });

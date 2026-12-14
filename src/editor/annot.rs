@@ -3,7 +3,7 @@
 //!
 //! All coordinates are image points (pixels divided by the capture's scale), top-left origin.
 
-use crate::shot::Shot;
+use crate::capture::shot::Shot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
@@ -196,7 +196,7 @@ impl Annotation {
                 if self.points.is_empty() { [self.a[0], self.a[1], 0.0, 0.0] } else { [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]] }
             }
             Tool::Text => {
-                let (w, h) = crate::render::text_size(&self.text, self.font_size());
+                let (w, h) = super::typeset::text_size(&self.text, self.font_size());
                 [self.a[0], self.a[1], w, h]
             }
             Tool::Counter => {

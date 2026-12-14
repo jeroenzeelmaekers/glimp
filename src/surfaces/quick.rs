@@ -9,9 +9,10 @@ use std::sync::Arc;
 
 use rune::{Color, Cx, DragItem, El, Pixels, Shadow, Spring, SpringPair, SurfaceFit, Transition, col, el, icon, row, text};
 
-use crate::shot::Shot;
-use crate::theme::{Access, Theme, metric, type_};
-use crate::{hub, icons, platform, toast, ui};
+use crate::capture::shot::Shot;
+use crate::ui::theme::{Access, Theme, metric, type_};
+use crate::ui::{self, icons};
+use crate::{hub, platform};
 
 /// A card, in points, and its thumbnail at 2×.
 pub const CARD: (f32, f32) = (216.0, 136.0);
@@ -66,7 +67,7 @@ impl Item {
     fn into_shot(self) -> Result<Shot, String> {
         match (self.shot, self.png) {
             (Some(shot), _) => Ok(shot),
-            (None, Some(png)) => platform::decode_image(&png).map(|shot| Shot { scale: self.scale, ..shot }),
+            (None, Some(png)) => platform::image::decode_image(&png).map(|shot| Shot { scale: self.scale, ..shot }),
             (None, None) => Err("the capture is gone".into()),
         }
     }
@@ -107,7 +108,7 @@ impl Quick {
         if let Some(item) = self.items.iter_mut().find(|i| i.id == id && i.png.is_some()) {
             item.shot = None;
         }
-        crate::trace::mark_with(|| format!("card {id}: pixels let go; {} card(s) still hold theirs", self.items.iter().filter(|i| i.shot.is_some()).count()));
+        crate::diag::trace::mark_with(|| format!("card {id}: pixels let go; {} card(s) still hold theirs", self.items.iter().filter(|i| i.shot.is_some()).count()));
     }
 
     fn take(&mut self, id: u64) -> Option<Item> {
@@ -138,7 +139,7 @@ fn copy(s: &mut Quick, id: u64) {
         // Pressed before the encoder got to it (it takes milliseconds): encode here.
         let png = item.png.clone().ok_or(()).or_else(|()| item.shot.as_ref().ok_or(()).and_then(|shot| shot.png().map(Arc::new).map_err(|_| ())));
         let ok = png.is_ok_and(|png| platform::copy_png(&png));
-        toast::show(if ok { toast::Kind::Done } else { toast::Kind::Error }, if ok { "Copied to clipboard" } else { "Couldn't copy" }.into());
+        if ok { hub::toast_done("Copied to clipboard".into()) } else { hub::toast_error("Couldn't copy".into()) }
         discard(&item);
     }
 }
@@ -146,7 +147,7 @@ fn copy(s: &mut Quick, id: u64) {
 fn save(s: &mut Quick, id: u64) {
     let Some(item) = s.take(id) else { return };
     if let (true, Some(path)) = (item.saved, &item.path) {
-        platform::reveal_in_finder(path);
+        platform::paths::reveal_in_finder(path);
         return;
     }
     let prefs = hub::prefs();
@@ -155,8 +156,8 @@ fn save(s: &mut Quick, id: u64) {
         let saved = match item.path.clone() {
             // The cached file is already in the chosen format, unless it changed since the capture.
             Some(from) => {
-                let format = crate::shot::Format::from_id(&from.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default());
-                let to = crate::shot::default_path(&prefs.save_dir, &prefs.file_prefix, format);
+                let format = crate::capture::shot::Format::from_id(&from.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default());
+                let to = crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, format);
                 let moved = std::fs::create_dir_all(&prefs.save_dir).and_then(|()| std::fs::rename(&from, &to).or_else(|_| std::fs::copy(&from, &to).map(|_| ())));
                 if moved.is_ok() {
                     let _ = std::fs::remove_file(&from);
@@ -165,11 +166,11 @@ fn save(s: &mut Quick, id: u64) {
             }
             // Pressed before the file was written: write it where it belongs. The worker's
             // cache copy is deleted when it finds the card gone.
-            None => item.into_shot().and_then(|shot| shot.save(&crate::shot::default_path(&prefs.save_dir, &prefs.file_prefix, prefs.format), prefs.format)),
+            None => item.into_shot().and_then(|shot| shot.save(&crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, prefs.format), prefs.format)),
         };
         match saved {
-            Ok(()) => toast::show(toast::Kind::Done, format!("Saved to {folder}")),
-            Err(err) => toast::show(toast::Kind::Error, format!("Couldn't save: {err}")),
+            Ok(()) => hub::toast_done(format!("Saved to {folder}")),
+            Err(err) => hub::toast_error(format!("Couldn't save: {err}")),
         }
     });
 }
@@ -183,7 +184,7 @@ fn edit(s: &mut Quick, id: u64) {
         None => {
             let _ = rune::task::spawn("glimp.reopen", move || match item.into_shot() {
                 Ok(shot) => hub::open_editor(shot),
-                Err(err) => toast::show(toast::Kind::Error, format!("Couldn't open the capture: {err}")),
+                Err(err) => hub::toast_error(format!("Couldn't open the capture: {err}")),
             });
         }
     }
@@ -351,13 +352,11 @@ fn is_bright(rgba: &[u8]) -> bool {
 }
 
 /// Two sample cards for snapshots, the newer one hovered.
-pub fn demo(s: &mut Quick) {
-    if let Ok(shot) = crate::editor::render_demo() {
-        for id in 1..=2 {
-            let mut item = Item::new(id, shot.clone());
-            item.hover = id == 2;
-            s.items.push(item);
-        }
+pub fn demo(s: &mut Quick, shot: Shot) {
+    for id in 1..=2 {
+        let mut item = Item::new(id, shot.clone());
+        item.hover = id == 2;
+        s.items.push(item);
     }
 }
 

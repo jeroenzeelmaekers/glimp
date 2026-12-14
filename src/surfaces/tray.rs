@@ -4,7 +4,8 @@ use std::sync::Mutex;
 
 use rune::{Tray, TrayEvent, TrayIcon, TrayItem, TraySpec};
 
-use crate::hub::{self, Mode};
+use crate::capture::Mode;
+use crate::hub;
 use crate::platform;
 use crate::prefs::Prefs;
 
@@ -12,8 +13,8 @@ use crate::prefs::Prefs;
 /// drawn by `examples/make-icon.rs`. A template image (black and clear), so macOS tints it for
 /// light and dark menu bars, and for the highlight while its menu is open (HIG › The menu bar).
 fn glyph() -> TrayIcon {
-    let one = TrayIcon::from_png(include_bytes!("../assets/MenuBarIcon.png"));
-    let two = TrayIcon::from_png(include_bytes!("../assets/MenuBarIcon@2x.png"));
+    let one = TrayIcon::from_png(include_bytes!("../../assets/MenuBarIcon.png"));
+    let two = TrayIcon::from_png(include_bytes!("../../assets/MenuBarIcon@2x.png"));
     match (one, two) {
         (Ok(one), Ok(two)) => one.with_representation(two).point_size(18.0, 18.0).template(true),
         // The PNGs are built into the binary and checked by a test; this can't happen.
@@ -79,7 +80,7 @@ pub fn refresh(prefs: &Prefs) {
 /// Adds the menu bar item. It lives for the rest of the process.
 pub fn install(prefs: &Prefs) {
     // Before the item exists, so its menu gets its symbols from the first time it's built.
-    platform::decorate_tray_menus(symbol);
+    platform::appearance::decorate_tray_menus(symbol);
     let spec = TraySpec::new("io.github.jeroenzeelmaekers.glimp", "Glimp", glyph()).tooltip("Glimp").menu(menu(prefs)).menu_on_primary_click(true);
     match Tray::new(spec, |event| {
         if let TrayEvent::Menu(id) = event {
@@ -106,8 +107,8 @@ mod tests {
 
     #[test]
     fn the_menu_bar_icon_loads_at_both_scales() {
-        assert!(rune::TrayIcon::from_png(include_bytes!("../assets/MenuBarIcon.png")).is_ok());
-        assert!(rune::TrayIcon::from_png(include_bytes!("../assets/MenuBarIcon@2x.png")).is_ok());
+        assert!(rune::TrayIcon::from_png(include_bytes!("../../assets/MenuBarIcon.png")).is_ok());
+        assert!(rune::TrayIcon::from_png(include_bytes!("../../assets/MenuBarIcon@2x.png")).is_ok());
     }
 
     #[test]

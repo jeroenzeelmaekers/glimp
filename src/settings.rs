@@ -4,14 +4,16 @@
 //! next opening. Each pane is grouped form rows on the window
 //! background, labels on the left and controls on the right; changes apply at once.
 
+
 use rune::{Color, Cx, El, Shadow, Shortcut, SystemMaterial, ShortcutError, Spring, TextEdit, Titlebar, Tx, col, el, icon, row, text, text_input};
 use rune_headless::{ShortcutRecorder, ShortcutRecorderState, shortcut_error_message};
 
-use crate::hub::Mode;
+use crate::capture::Mode;
 use crate::prefs::Prefs;
-use crate::shot::Format;
-use crate::theme::{Theme, metric, type_};
-use crate::{hub, icons, platform, ui};
+use crate::capture::shot::Format;
+use crate::ui::theme::{Theme, metric, type_};
+use crate::ui::{self, icons};
+use crate::{hub, platform};
 
 /// The sidebar, as System Settings and Finder draw theirs on macOS 27: edge to edge down the
 /// window's leading side on the system's sidebar material, the traffic lights in its top bar.
@@ -152,7 +154,7 @@ pub fn show_pane(s: &mut Root, pane: Pane, tx: &mut Tx) {
 pub fn on_focus(s: &mut Root, focused: bool, _: &mut Tx) {
     s.focused = focused;
     if focused {
-        s.permission = platform::has_capture_permission();
+        s.permission = platform::permission::has_capture_permission();
     }
 }
 
@@ -267,12 +269,12 @@ fn permission_banner(t: &Theme) -> El {
                             .gap(8.0)
                             .pt(6.0)
                             .child(ui::button("open-privacy", "Open Privacy Settings…", ui::ButtonKind::Prominent, t).on_press(|_: &mut Root| {
-                                platform::register_for_capture();
-                                platform::open_capture_settings();
+                                platform::permission::register_for_capture();
+                                platform::permission::open_capture_settings();
                             }))
-                            .children(platform::bundle_path().map(|app| {
+                            .children(platform::paths::bundle_path().map(|app| {
                                 ui::button("reveal-app", "Show Glimp in Finder", ui::ButtonKind::Normal, t)
-                                    .on_press(move |_: &mut Root| platform::reveal_in_finder(&app))
+                                    .on_press(move |_: &mut Root| platform::paths::reveal_in_finder(&app))
                             })),
                     ),
             ),
@@ -392,7 +394,7 @@ fn saving(s: &Root, t: &Theme) -> El {
     let p = &s.prefs;
     let folder = p.save_dir.file_name().map_or_else(|| p.save_dir.display().to_string(), |n| n.to_string_lossy().into_owned());
     let formats: Vec<(&'static str, bool)> = Format::ALL.iter().map(|f| (f.label(), *f == p.format)).collect();
-    let example = crate::shot::file_name(&p.file_prefix, "2026-12-14 at 15.42.10", p.format);
+    let example = crate::capture::file::file_name(&p.file_prefix, "2026-12-14 at 15.42.10", p.format);
     col().w_full().gap(20.0).child(
         ui::section("Files", t).child(
             ui::group(t)
@@ -449,10 +451,10 @@ fn recorder_lens(i: usize) -> impl for<'a> Fn(&'a mut Root) -> &'a mut ShortcutR
 
 /// Registers the recorded shortcut, then keeps it in the preferences and the menu bar menu.
 fn record(s: &mut Root, mode: Mode, next: Option<&Shortcut>) -> Result<(), ShortcutError> {
-    crate::hub::set_shortcut(mode, next)?;
+    hub::set_shortcut(mode, next)?;
     let value = next.map(ToString::to_string).unwrap_or_default();
     change(s, |p| *p.shortcut_mut(mode) = value);
-    crate::tray::refresh(&s.prefs);
+    hub::shortcuts_changed(&s.prefs);
     Ok(())
 }
 
@@ -623,7 +625,7 @@ mod tests {
         }
         rt.frame(0.0);
         assert_eq!(rt.state.prefs.file_prefix, "", "the prefix can be removed");
-        assert_eq!(crate::shot::file_name(&rt.state.prefs.file_prefix, "x", rt.state.prefs.format), "x.heic");
+        assert_eq!(crate::capture::file::file_name(&rt.state.prefs.file_prefix, "x", rt.state.prefs.format), "x.heic");
     }
 
     #[test]

@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 
 use rune::{Color, Cx, Spring, TextStyle};
 
-use crate::platform::{self, SystemColors};
+use crate::platform::appearance::{self, SystemColors};
 
 #[derive(Clone, Copy)]
 pub struct Theme {
@@ -73,7 +73,7 @@ fn color([r, g, b, a]: [f32; 4]) -> Color {
 
 fn system(dark: bool, high_contrast: bool) -> &'static SystemColors {
     static CACHE: [OnceLock<SystemColors>; 4] = [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
-    CACHE[dark as usize + 2 * high_contrast as usize].get_or_init(|| platform::system_colors(dark, high_contrast))
+    CACHE[dark as usize + 2 * high_contrast as usize].get_or_init(|| appearance::system_colors(dark, high_contrast))
 }
 
 /// The display accommodations a theme follows.

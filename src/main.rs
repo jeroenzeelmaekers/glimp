@@ -1,25 +1,15 @@
 //! Glimp: a menu bar screenshot tool for macOS, built with Rune.
 
-mod annot;
-mod bench;
+mod capture;
+mod diag;
 mod editor;
 mod hub;
-mod icons;
 mod picker;
 mod platform;
 mod prefs;
-mod quick;
-mod render;
-mod scroll;
 mod settings;
-mod shot;
-mod snap;
-mod theme;
-mod toast;
-mod trace;
-mod tray;
+mod surfaces;
 mod ui;
-mod watch;
 
 use std::sync::{Arc, Mutex};
 
@@ -28,10 +18,13 @@ use rune::{
     MenuItem, ScreenEdge, Titlebar, WindowOptions, WindowSpec,
 };
 
-use hub::{Hub, Mode};
-use picker::Picker;
-use quick::Quick;
-use toast::Toast;
+use diag::{bench, trace};
+use capture::Mode;
+use hub::Hub;
+use picker::{Picker, snap};
+use surfaces::quick::{self, Quick};
+use surfaces::toast::{self, Toast};
+use surfaces::tray;
 
 /// Whether this run is one of Rune's headless tooling modes, which must not touch the menu bar.
 fn headless() -> bool {
@@ -47,14 +40,14 @@ fn headless() -> bool {
 /// permission state, captures the top-left of the main display to `out.png`, and captures the
 /// front window.
 fn self_test(out: &str) -> i32 {
-    let granted = platform::has_capture_permission();
+    let granted = platform::permission::has_capture_permission();
     println!("screen recording permission: {}", if granted { "granted" } else { "not granted" });
     if !granted {
         println!("grant it in System Settings › Privacy & Security › Screen & System Audio Recording");
         return 2;
     }
     let started = std::time::Instant::now();
-    match platform::capture_rect([0.0, 0.0, 640.0, 400.0]) {
+    match platform::screen::capture_rect([0.0, 0.0, 640.0, 400.0]) {
         Ok(shot) => {
             println!("captured {}×{} px at {}× in {:.0?}", shot.width, shot.height, shot.scale, started.elapsed());
             if let Err(err) = shot.save_png(std::path::Path::new(out)) {
@@ -63,7 +56,7 @@ fn self_test(out: &str) -> i32 {
             }
             println!("saved {out}");
             // The front-most ordinary window, captured on its own.
-            match platform::window_list().first().map(|w| platform::capture_window(w.id)) {
+            match platform::screen::window_list().first().map(|w| platform::screen::capture_window(w.id)) {
                 Some(Ok(window)) => println!("captured the front window: {}×{} px", window.width, window.height),
                 Some(Err(err)) => {
                     println!("window capture failed: {err}");
@@ -202,7 +195,11 @@ fn main() {
         }
 
         let quick = app.overlay(
-            OverlaySpec::new("quick", quick::SIZE, quick::view).srgb_blend(true).scenes(&[("demo", quick::demo)]).edge(ScreenEdge::Bottom).align(Align::Start).margin(0.0).inset(0.0).options(
+            OverlaySpec::new("quick", quick::SIZE, quick::view).srgb_blend(true).scenes(&[("demo", |q| {
+                if let Ok(shot) = editor::render_demo() {
+                    quick::demo(q, shot);
+                }
+            })]).edge(ScreenEdge::Bottom).align(Align::Start).margin(0.0).inset(0.0).options(
                 OverlayOptions { input: OverlayInput::Regions, level: OverlayLevel::Status, exclude_from_capture: true, ..Default::default() },
             ),
             Quick::default(),
@@ -261,7 +258,7 @@ fn main() {
                 hub.root.update(|s, _| {
                     for (mode, err) in hub::register_shortcuts() {
                         eprintln!("glimp: {} shortcut not registered: {err}", mode.title());
-                        if let Some(at) = hub::Mode::SHORTCUT_ORDER.iter().position(|m| *m == mode) {
+                        if let Some(at) = Mode::SHORTCUT_ORDER.iter().position(|m| *m == mode) {
                             s.recorders[at].mark_unregistered();
                         }
                     }
@@ -270,27 +267,27 @@ fn main() {
             // Off the app thread, once the menu bar item is up: everything the launch doesn't
             // need to wait for.
             let _ = rune::task::spawn("glimp.warm", || {
-                if platform::has_capture_permission() {
+                if platform::permission::has_capture_permission() {
                     // Ask what can be captured, so the first capture finds the answer waiting
                     // (and ScreenCaptureKit loaded) rather than paying for both between the
                     // shortcut and the screenshot.
-                    let _ = platform::refresh_listing();
+                    let _ = platform::screen::refresh_listing();
                     trace::mark("listing ready");
                 } else if let Some(hub) = hub::get() {
                     // No access yet: ask now, which is what puts Glimp in Privacy & Security's
                     // list, then show Settings, where the banner explains what to do.
                     hub.root.update(|s, _| {
                         s.permission = false;
-                        platform::register_for_capture();
+                        platform::permission::register_for_capture();
                     });
                     std::thread::sleep(std::time::Duration::from_millis(400));
                     hub::open_settings();
                 }
-                platform::window_list();
+                platform::screen::window_list();
                 // Unsaved captures left in the cache by a run that ended with cards still up.
                 // Only day-old ones, so another copy of Glimp that is running keeps its own.
                 let day = std::time::Duration::from_secs(24 * 60 * 60);
-                for entry in std::fs::read_dir(platform::cache_dir()).into_iter().flatten().flatten() {
+                for entry in std::fs::read_dir(platform::paths::cache_dir()).into_iter().flatten().flatten() {
                     let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|at| at.elapsed().ok());
                     if age.is_some_and(|age| age > day) {
                         let _ = std::fs::remove_file(entry.path());
@@ -326,7 +323,7 @@ fn main() {
                             "cancel" => hub::cancel_pick(),
                             // Let go of a drag, as the picker would.
                             "release" => hub::finish_pick([200.0, 150.0, 640.0, 420.0], Mode::Area),
-                            "release-all" => hub::finish_pick(platform::main_display_bounds(), Mode::Area),
+                            "release-all" => hub::finish_pick(platform::screen::main_display_bounds(), Mode::Area),
                             "settings" => hub::open_settings(),
                             "quit" => hub::quit(),
                             "confirm" => hub::confirm_pick(),
