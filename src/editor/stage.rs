@@ -51,11 +51,14 @@ fn shape<'a>(items: impl Iterator<Item = &'a Annotation> + Clone, m: Map, stage:
         let w = (a.width * m.k).max(0.75);
         match a.tool {
             Tool::Arrow => {
-                let (shaft_end, head) = annot::arrow(a.a, a.b, a.width);
-                shape
-                    .line(m.pt(a.a), m.pt(shaft_end), w, LineCap::Round, c)
-                    .fill(m.all(&head), c)
+                let (shaft, head) = annot::curved_arrow(a);
+                match shaft.as_slice() {
+                    [from, to] => shape.line(m.pt(*from), m.pt(*to), w, LineCap::Round, c),
+                    points => shape.stroke(m.all(points), w, c),
+                }
+                .fill(m.all(&head), c)
             }
+            Tool::Line if a.bend.is_some() => shape.stroke(m.all(&a.shaft()), w, c),
             Tool::Line => shape.line(m.pt(a.a), m.pt(a.b), w, LineCap::Round, c),
             Tool::Pen => match a.points.as_slice() {
                 [p] => shape.line(m.pt(*p), m.pt(*p), w, LineCap::Round, c),
@@ -71,6 +74,10 @@ fn shape<'a>(items: impl Iterator<Item = &'a Annotation> + Clone, m: Map, stage:
     })
 }
 
+fn text_radius(a: &Annotation) -> f32 {
+    (a.font_size() * 0.3).round()
+}
+
 fn text_style(a: &Annotation, k: f32) -> TextStyle {
     let size = a.font_size();
     TextStyle::new(size * k, 700.0).lh(typeset::line_height(size) * k)
@@ -81,14 +88,26 @@ fn mark_el(a: &Annotation, i: usize, m: Map) -> Option<El> {
     match a.tool {
         Tool::Text => {
             let [x, y] = m.pt(a.a);
-            Some(
-                text(a.text.as_str())
-                    .key(format!("text-{i}"))
-                    .font(text_style(a, k))
-                    .color(rgb(a.color))
-                    .absolute(x, y)
-                    .inert(),
-            )
+            let (fill, ink) = a.look.colors(a.color);
+            let label = text(a.text.as_str())
+                .key(format!("text-{i}"))
+                .font(text_style(a, k))
+                .color(rgb(ink))
+                .inert();
+            Some(match fill {
+                None => label.absolute(x, y),
+                Some(fill) => {
+                    let [px, py] = annot::text_pad(a.font_size());
+                    el().key(format!("text-box-{i}"))
+                        .absolute(x - px * k, y - py * k)
+                        .px(px * k)
+                        .py(py * k)
+                        .radius(text_radius(a) * k)
+                        .fill(rgb(fill))
+                        .inert()
+                        .child(label)
+                }
+            })
         }
         Tool::Counter => {
             let r = a.counter_radius() * k;
@@ -302,14 +321,24 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
     }
     if let Some(typing) = &s.typing {
         let [x, y] = m.pt(typing.a);
+        let (fill, ink) = typing.look.colors(typing.color);
+        let [px, py] = fill.map_or([0.0, 0.0], |_| annot::text_pad(typing.font_size()));
+        let mut field = text_input(&s.field, text_style(typing, k));
+        if let Some(fill) = fill {
+            field = field
+                .fill(rgb(fill))
+                .radius(text_radius(typing) * k)
+                .px(px * k)
+                .py(py * k);
+        }
         image = image.child(
-            text_input(&s.field, text_style(typing, k))
+            field
                 .key("typing")
                 .label("Annotation text")
-                .absolute(x, y)
+                .absolute(x - px * k, y - py * k)
                 .min_w(24.0)
-                .color(rgb(typing.color))
-                .caret_color(rgb(typing.color))
+                .color(rgb(ink))
+                .caret_color(rgb(ink))
                 .on_edit(|s: &mut Editor| &mut s.field)
                 .on_submit(|s: &mut Editor, _: &mut Tx| s.commit_text()),
         );

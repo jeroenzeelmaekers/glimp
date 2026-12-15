@@ -2,7 +2,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rune::{
-    Color, Cx, DragItem, El, Pixels, Shadow, Spring, SpringPair, SurfaceFit, Transition, col, el, icon, row, text,
+    Color, Cx, DragItem, DragPayload, El, PayloadHover, Pixels, Shadow, Spring, SpringPair, SurfaceFit, Transition, Tx,
+    col, el, icon, row, text,
 };
 
 use crate::capture::shot::Shot;
@@ -16,6 +17,7 @@ pub const THUMB_PX: (u32, u32) = (432, 272);
 pub const MARGIN: f32 = 24.0;
 pub const GAP: f32 = 12.0;
 pub const MAX_ITEMS: usize = 4;
+pub const SWIPE_EDGE: f32 = MARGIN / 2.0;
 pub const SIZE: (f32, f32) = (
     CARD.0 + 2.0 * MARGIN,
     MAX_ITEMS as f32 * (CARD.1 + GAP) - GAP + 2.0 * MARGIN,
@@ -31,9 +33,12 @@ pub struct Item {
     pub hover: bool,
     pub size: (f32, f32),
     pub bright: bool,
+    pub swiping: bool,
     pub expired: bool,
     scale: f32,
 }
+
+struct Swipe(u64);
 
 pub const KEEP_PIXELS: std::time::Duration = std::time::Duration::from_secs(20);
 
@@ -54,6 +59,7 @@ impl Item {
             hover: false,
             size,
             bright,
+            swiping: false,
             expired: false,
         }
     }
@@ -135,6 +141,23 @@ impl Quick {
                 self.items.iter().filter(|i| i.shot.is_some()).count()
             )
         });
+    }
+
+    fn swipe_over(&mut self, id: u64, x: f32) -> Option<DragItem> {
+        let item = self.items.iter_mut().find(|i| i.id == id)?;
+        item.swiping = x <= SWIPE_EDGE;
+        let past = x > MARGIN + item.size.0;
+        past.then(|| item.path.clone())
+            .flatten()
+            .map(|path| DragItem::new().file(path))
+    }
+
+    fn swipe_end(&mut self, id: u64, x: Option<f32>) {
+        if x.is_some_and(|x| x <= SWIPE_EDGE) {
+            close(self, id);
+        } else if let Some(item) = self.items.iter_mut().find(|i| i.id == id) {
+            item.swiping = false;
+        }
     }
 
     pub fn expire(&mut self, id: u64) {
@@ -417,11 +440,19 @@ fn card(item: &Item, t: &Theme) -> El {
             20.0,
             Color::BLACK.alpha(if t.dark { 0.36 } else { 0.2 }),
         ))
+        .layer_opacity(if item.swiping { 0.5 } else { 1.0 })
         .transition(if t.reduce_motion {
             Transition::opacity()
+        } else if item.swiping {
+            Transition::asymmetric(
+                Transition::scale(0.92),
+                Transition::offset(-(w + MARGIN), 0.0).fade_last(0.2),
+            )
+            .springs(SpringPair::new(Spring::new(0.4, 0.15), Spring::new(0.25, 0.0)))
         } else {
             Transition::scale(0.92).springs(SpringPair::new(Spring::new(0.4, 0.15), Spring::new(0.25, 0.0)))
         })
+        .on_drag_payload(move |_: &Quick| Some(DragPayload::new(Swipe(id))))
         .on_hover_change(move |s: &mut Quick, on, _| s.hovered(id, on))
         .drag_out(move |s: &Quick| {
             s.items
@@ -504,12 +535,39 @@ pub fn demo(s: &mut Quick, shot: Shot) {
     }
 }
 
+fn swipe_hover(s: &mut Quick, hover: &PayloadHover, tx: &mut Tx) {
+    let Some(&Swipe(id)) = hover.downcast_ref::<Swipe>() else {
+        return;
+    };
+    match hover.point() {
+        Some(point) => {
+            if let Some(file) = s.swipe_over(id, point.x) {
+                tx.handoff_drag_out(file);
+            }
+        }
+        None => {
+            if let Some(item) = s.items.iter_mut().find(|i| i.id == id) {
+                item.swiping = false;
+            }
+        }
+    }
+    tx.animated();
+}
+
 pub fn view(s: &Quick, cx: &mut Cx<Quick>) -> El {
     let t = Theme::of(cx);
     col()
         .key("quick")
         .w_full()
         .h_full()
+        .accepts_payload(|_: &Quick, payload| payload.is::<Swipe>())
+        .on_payload_hover(swipe_hover)
+        .on_payload_drop(|s: &mut Quick, payload, point, tx| {
+            if let Some(&Swipe(id)) = payload.downcast_ref::<Swipe>() {
+                s.swipe_end(id, Some(point.x));
+                tx.animated();
+            }
+        })
         .justify_end()
         .items_start()
         .padding(MARGIN)
@@ -602,6 +660,59 @@ mod tests {
             Some(PathBuf::from("/nowhere/a.png")),
             "a closed card still takes its file"
         );
+    }
+
+    #[test]
+    fn a_card_swiped_to_the_screen_edge_closes() {
+        let mut q = Quick::default();
+        q.push(card(1));
+        q.items[0].path = Some(PathBuf::from("/nowhere/a.png"));
+        assert!(q.swipe_over(1, 60.0).is_none(), "still over the card");
+        assert!(!q.items[0].swiping);
+        assert!(q.swipe_over(1, 2.0).is_none());
+        assert!(q.items[0].swiping, "at the edge it shows it will go");
+        q.swipe_end(1, Some(40.0));
+        assert!(
+            !q.items[0].swiping && q.items.len() == 1,
+            "let go away from the edge, it stays"
+        );
+        q.swipe_end(1, Some(2.0));
+        assert!(q.items.is_empty(), "let go at the edge, it closes");
+    }
+
+    #[test]
+    fn a_card_dragged_away_from_the_edge_becomes_a_file_drag() {
+        let mut q = Quick::default();
+        q.push(card(1));
+        let past = MARGIN + q.items[0].size.0 + 1.0;
+        assert!(q.swipe_over(1, past).is_none(), "no file yet, nothing to carry");
+        q.items[0].path = Some(PathBuf::from("/nowhere/a.png"));
+        assert!(q.swipe_over(1, past).is_some());
+    }
+
+    #[test]
+    fn a_swipe_in_the_live_view_closes_the_card() {
+        let mut q = Quick::default();
+        q.push(card(1));
+        let mut rt = rune::Runtime::new(
+            q,
+            view,
+            SIZE,
+            rune::Env {
+                system_dark: false,
+                scale: 2.0,
+            },
+        );
+        rt.frame(0.0);
+        let (x, y) = rt.find("card-1").expect("the card is on screen");
+        rt.pointer_down(x, y);
+        rt.pointer_move(x - 40.0, y);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_move(1.0, y);
+        rt.frame(2.0 / 60.0);
+        rt.pointer_up(1.0, y);
+        rt.frame(3.0 / 60.0);
+        assert!(rt.state.items.is_empty());
     }
 
     #[test]

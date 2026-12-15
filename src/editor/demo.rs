@@ -1,6 +1,6 @@
 use crate::capture::shot::Shot;
 
-use super::annot::{Annotation, PALETTE, Tool, WIDTHS};
+use super::annot::{Annotation, Look, PALETTE, Tool, WIDTHS};
 use super::render::Backdrop;
 use super::{Editor, Pop, export, init};
 
@@ -61,6 +61,8 @@ pub fn demo(s: &mut Editor) {
     add(Tool::Text, [300.0, 30.0], [0.0, 0.0], 7, false);
     add(Tool::Counter, [60.0, 50.0], [0.0, 0.0], 0, false);
     add(Tool::Counter, [330.0, 200.0], [0.0, 0.0], 0, false);
+    s.doc.items[2].bend = Some([190.0, 330.0]);
+    s.doc.items[9].look = Look::Label;
     s.undo_stack.clear();
 }
 

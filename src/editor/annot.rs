@@ -116,7 +116,50 @@ pub const BLUR_RADIUS: f32 = 7.0;
 pub enum Grab {
     A,
     B,
+    Bend,
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Look {
+    #[default]
+    Plain,
+    Label,
+    Card,
+}
+
+impl Look {
+    pub const ALL: [Look; 3] = [Look::Plain, Look::Label, Look::Card];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Look::Plain => "Plain",
+            Look::Label => "Label",
+            Look::Card => "Card",
+        }
+    }
+
+    pub fn colors(self, color: [u8; 3]) -> (Option<[u8; 3]>, [u8; 3]) {
+        let light = super::render::counter_ink(color) == 0.0;
+        match self {
+            Look::Plain => (None, color),
+            Look::Label => (Some(color), if light { [0, 0, 0] } else { [255, 255, 255] }),
+            Look::Card => (
+                Some(if color == [255, 255, 255] {
+                    [0, 0, 0]
+                } else {
+                    [255, 255, 255]
+                }),
+                color,
+            ),
+        }
+    }
+}
+
+pub fn text_pad(size: f32) -> [f32; 2] {
+    [(size * 0.4).round(), (size * 0.18).round()]
+}
+
+pub const CURVE_STEPS: usize = 32;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Annotation {
@@ -129,6 +172,8 @@ pub struct Annotation {
     pub text: String,
     pub number: u32,
     pub filled: bool,
+    pub bend: Option<[f32; 2]>,
+    pub look: Look,
 }
 
 impl Annotation {
@@ -143,6 +188,8 @@ impl Annotation {
             text: String::new(),
             number: 0,
             filled: false,
+            bend: None,
+            look: Look::Plain,
         }
     }
 
@@ -161,6 +208,20 @@ impl Annotation {
                 r[2] < 4.0 || r[3] < 4.0
             }
         }
+    }
+
+    pub fn shaft(&self) -> Vec<[f32; 2]> {
+        match self.bend {
+            Some(c) => curve(self.a, c, self.b, CURVE_STEPS),
+            None => vec![self.a, self.b],
+        }
+    }
+
+    pub fn midpoint(&self) -> [f32; 2] {
+        let c = self
+            .bend
+            .unwrap_or([(self.a[0] + self.b[0]) / 2.0, (self.a[1] + self.b[1]) / 2.0]);
+        quad(self.a, c, self.b, 0.5)
     }
 
     pub fn font_size(&self) -> f32 {
@@ -186,8 +247,23 @@ impl Annotation {
                 }
             }
             Tool::Text => {
-                let (w, h) = super::typeset::text_size(&self.text, self.font_size());
-                [self.a[0], self.a[1], w, h]
+                let size = self.font_size();
+                let (w, h) = super::typeset::text_size(&self.text, size);
+                if self.look == Look::Plain {
+                    [self.a[0], self.a[1], w, h]
+                } else {
+                    let [px, py] = text_pad(size);
+                    [self.a[0] - px, self.a[1] - py, w + 2.0 * px, h + 2.0 * py]
+                }
+            }
+            Tool::Arrow | Tool::Line if self.bend.is_some() => {
+                let pts = self.shaft();
+                let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+                for p in &pts {
+                    lo = [lo[0].min(p[0]), lo[1].min(p[1])];
+                    hi = [hi[0].max(p[0]), hi[1].max(p[1])];
+                }
+                [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]]
             }
             Tool::Counter => {
                 let r = self.counter_radius();
@@ -200,7 +276,7 @@ impl Annotation {
     pub fn hit(&self, p: [f32; 2], slop: f32) -> bool {
         let reach = self.width / 2.0 + slop;
         match self.tool {
-            Tool::Arrow | Tool::Line => segment_dist(p, self.a, self.b) <= reach,
+            Tool::Arrow | Tool::Line => self.shaft().windows(2).any(|s| segment_dist(p, s[0], s[1]) <= reach),
             Tool::Pen => self.points.windows(2).any(|s| segment_dist(p, s[0], s[1]) <= reach),
             Tool::Rect if !self.filled => {
                 let [x, y, w, h] = self.rect();
@@ -221,7 +297,11 @@ impl Annotation {
     }
 
     pub fn translate(&mut self, d: [f32; 2]) {
-        for p in [&mut self.a, &mut self.b].into_iter().chain(self.points.iter_mut()) {
+        for p in [&mut self.a, &mut self.b]
+            .into_iter()
+            .chain(self.bend.as_mut())
+            .chain(self.points.iter_mut())
+        {
             p[0] += d[0];
             p[1] += d[1];
         }
@@ -229,7 +309,8 @@ impl Annotation {
 
     pub fn handles(&self) -> Vec<[f32; 2]> {
         match self.tool {
-            Tool::Arrow | Tool::Line => vec![self.a, self.b],
+            Tool::Arrow => vec![self.a, self.b, self.midpoint()],
+            Tool::Line => vec![self.a, self.b],
             t if t.is_box() => {
                 let [x, y, w, h] = self.rect();
                 vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
@@ -246,6 +327,8 @@ impl Annotation {
             Grab::B
         } else if i == 0 {
             Grab::A
+        } else if i == 2 {
+            Grab::Bend
         } else {
             Grab::B
         }
@@ -255,8 +338,34 @@ impl Annotation {
         match grab {
             Grab::A => self.a = p,
             Grab::B => self.b = p,
+            Grab::Bend => {
+                let mid = [(self.a[0] + self.b[0]) / 2.0, (self.a[1] + self.b[1]) / 2.0];
+                self.bend = (dist(p, mid) > 3.0).then(|| [2.0 * p[0] - mid[0], 2.0 * p[1] - mid[1]]);
+            }
         }
     }
+}
+
+pub fn quad(a: [f32; 2], c: [f32; 2], b: [f32; 2], t: f32) -> [f32; 2] {
+    let u = 1.0 - t;
+    [
+        u * u * a[0] + 2.0 * u * t * c[0] + t * t * b[0],
+        u * u * a[1] + 2.0 * u * t * c[1] + t * t * b[1],
+    ]
+}
+
+pub fn curve(a: [f32; 2], c: [f32; 2], b: [f32; 2], steps: usize) -> Vec<[f32; 2]> {
+    (0..=steps).map(|i| quad(a, c, b, i as f32 / steps as f32)).collect()
+}
+
+pub fn curved_arrow(ann: &Annotation) -> (Vec<[f32; 2]>, [[f32; 2]; 3]) {
+    let from = ann.bend.unwrap_or(ann.a);
+    let (shaft_end, head) = arrow(from, ann.b, ann.width);
+    let shaft = match ann.bend {
+        Some(c) => curve(ann.a, c, shaft_end, CURVE_STEPS),
+        None => vec![ann.a, shaft_end],
+    };
+    (shaft, head)
 }
 
 pub fn segment_dist(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
@@ -698,6 +807,49 @@ mod tests {
         let shot = Shot::new(100, 50, vec![0; 100 * 50 * 4], 2.0);
         assert_eq!(pixel_rect(&shot, [10.0, 5.0, 20.0, 10.0]), Some([20, 10, 40, 20]));
         assert_eq!(pixel_rect(&shot, [40.0, 20.0, 100.0, 100.0]), Some([80, 40, 20, 10]));
+    }
+
+    #[test]
+    fn the_middle_handle_bends_an_arrow_through_the_pointer() {
+        let mut a = boxed(Tool::Arrow, [0.0, 0.0], [100.0, 0.0]);
+        assert_eq!(a.handles().len(), 3);
+        assert_eq!(a.midpoint(), [50.0, 0.0]);
+        let grab = a.grab(2);
+        assert_eq!(grab, Grab::Bend);
+        a.set_point(grab, [50.0, 40.0]);
+        assert_eq!(a.bend, Some([50.0, 80.0]));
+        assert!(
+            dist(a.midpoint(), [50.0, 40.0]) < 1e-3,
+            "the curve passes under the pointer"
+        );
+        assert!(a.hit([50.0, 40.0], 2.0) && !a.hit([50.0, 0.0], 2.0));
+        assert!((a.bounds()[3] - 40.0).abs() < 0.5, "{:?}", a.bounds());
+        let (shaft, [tip, ..]) = curved_arrow(&a);
+        assert_eq!(tip, [100.0, 0.0]);
+        assert_eq!(shaft[0], [0.0, 0.0]);
+        a.translate([10.0, 10.0]);
+        assert_eq!(a.bend, Some([60.0, 90.0]));
+        a.set_point(Grab::Bend, [61.0, 11.0]);
+        assert_eq!(a.bend, None, "dragged back to the line, it straightens");
+        assert_eq!(boxed(Tool::Line, [0.0, 0.0], [9.0, 9.0]).handles().len(), 2);
+    }
+
+    #[test]
+    fn text_looks_pick_a_readable_ink() {
+        assert_eq!(Look::Plain.colors([255, 0, 0]), (None, [255, 0, 0]));
+        assert_eq!(
+            Look::Label.colors([255, 59, 48]),
+            (Some([255, 59, 48]), [255, 255, 255])
+        );
+        assert_eq!(Look::Label.colors([255, 204, 0]).1, [0, 0, 0]);
+        assert_eq!(Look::Card.colors([0, 122, 255]), (Some([255, 255, 255]), [0, 122, 255]));
+        assert_eq!(Look::Card.colors([255, 255, 255]).0, Some([0, 0, 0]));
+        let mut t = Annotation::new(Tool::Text, [10.0, 10.0], [0, 0, 0], 4.0);
+        t.text = "Hi".into();
+        let plain = t.bounds();
+        t.look = Look::Label;
+        let boxed = t.bounds();
+        assert!(boxed[0] < plain[0] && boxed[2] > plain[2], "a box pads the text");
     }
 
     #[test]

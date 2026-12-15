@@ -27,7 +27,7 @@ permission beyond Screen Recording and Accessibility.
   ([#12](https://github.com/jeroenzeelmaekers/glimp/issues/12))
 - [ ] **Capture history**: reopen recent captures, with their annotations still editable. Needs a
   retention setting. ([#13](https://github.com/jeroenzeelmaekers/glimp/issues/13))
-- [ ] **Self-timer**: capture after a delay.
+- [x] **Self-timer**: capture after a delay.
   ([#14](https://github.com/jeroenzeelmaekers/glimp/issues/14))
 - [ ] **Retake last selection**: capture the same region again, and lock a region to a fixed size or
   aspect ratio. ([#15](https://github.com/jeroenzeelmaekers/glimp/issues/15))
@@ -48,7 +48,7 @@ permission beyond Screen Recording and Accessibility.
 ### Editor
 
 - [x] Rotate, flip and resize ([#20](https://github.com/jeroenzeelmaekers/glimp/issues/20))
-- [ ] Filled rectangle, curved arrows and text style presets
+- [x] Filled rectangle, curved arrows and text style presets
   ([#21](https://github.com/jeroenzeelmaekers/glimp/issues/21))
 - [ ] Combine several captures on one canvas
   ([#22](https://github.com/jeroenzeelmaekers/glimp/issues/22))
@@ -60,12 +60,12 @@ permission beyond Screen Recording and Accessibility.
 ### Thumbnail
 
 - [x] Restore a closed thumbnail ([#25](https://github.com/jeroenzeelmaekers/glimp/issues/25))
-- [ ] Swipe to dismiss ([#26](https://github.com/jeroenzeelmaekers/glimp/issues/26))
+- [x] Swipe to dismiss ([#26](https://github.com/jeroenzeelmaekers/glimp/issues/26))
 - [x] Configurable auto-close ([#27](https://github.com/jeroenzeelmaekers/glimp/issues/27))
 
 ### Saving and automation
 
-- [ ] File name template with date, app name and counter
+- [x] File name template with date, app name and counter
   ([#28](https://github.com/jeroenzeelmaekers/glimp/issues/28))
 - [ ] Capture from the command line (`--capture area`) and a URL scheme
   ([#29](https://github.com/jeroenzeelmaekers/glimp/issues/29))

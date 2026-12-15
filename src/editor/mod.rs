@@ -19,7 +19,7 @@ use crate::capture::shot::Shot;
 use crate::ui::theme::Theme;
 use crate::{hub, platform};
 
-use annot::{Annotation, Grab, PALETTE, Tool, WIDTHS};
+use annot::{Annotation, Grab, Look, PALETTE, Tool, WIDTHS};
 use render::Backdrop;
 use stage::stage;
 use toolbar::{backdrop_popover, image_popover, runs_under_toolbar, style_popover, toolbar, toolbar_pocket};
@@ -99,6 +99,7 @@ pub struct Editor {
     pub color: usize,
     pub width: usize,
     pub fill: bool,
+    pub look: Look,
     pub doc: Doc,
     undo_stack: Vec<Step>,
     redo_stack: Vec<Step>,
@@ -127,6 +128,7 @@ pub fn init() -> Editor {
         color: 0,
         width: 1,
         fill: false,
+        look: Look::Plain,
         doc: Doc::default(),
         undo_stack: Vec::new(),
         redo_stack: Vec::new(),
@@ -155,7 +157,9 @@ impl Editor {
 
     pub fn load_titled(&mut self, shot: Shot, title: String) {
         let (tool, color, width, fill) = (self.tool, self.color, self.width, self.fill);
+        let look = self.look;
         *self = init();
+        self.look = look;
         self.title = title;
         (self.tool, self.color, self.width, self.fill) =
             (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
@@ -165,7 +169,9 @@ impl Editor {
 
     pub fn unload(&mut self) {
         let (tool, color, width, fill) = (self.tool, self.color, self.width, self.fill);
+        let look = self.look;
         *self = init();
+        self.look = look;
         (self.tool, self.color, self.width, self.fill) =
             (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
     }
@@ -377,6 +383,15 @@ impl Editor {
                 self.restyle(|a| a.filled = !filled);
             }
             None => self.fill = !self.fill,
+        }
+    }
+
+    fn set_look(&mut self, look: Look) {
+        self.look = look;
+        if let Some(typing) = &mut self.typing {
+            typing.look = look;
+        } else if self.selected_text().is_some() {
+            self.restyle(|a| a.look = look);
         }
     }
 

@@ -79,7 +79,7 @@ pub struct Root {
     pub prefs: Prefs,
     pub permission: bool,
     pub pane: Pane,
-    pub recorders: [ShortcutRecorderState; 5],
+    pub recorders: [ShortcutRecorderState; Mode::SHORTCUT_ORDER.len()],
     pub prefix: TextEdit,
     pub focused: bool,
 }
@@ -307,6 +307,31 @@ fn general(s: &Root, t: &Theme) -> El {
                 t,
             )),
     )
+    .child(self_timer(p, t))
+}
+
+fn self_timer(p: &Prefs, t: &Theme) -> El {
+    let delays = crate::prefs::TIMER_DELAYS.map(|v| (delay_choice(v), v == p.timer_delay));
+    ui::section("Self-Timer", t)
+        .child(ui::group(t).child(ui::row("Delay", t).child(segmented(
+            "timer-delay",
+            "Delay",
+            &delays,
+            t,
+            |s, i| change(s, |p| p.timer_delay = crate::prefs::TIMER_DELAYS[i]),
+        ))))
+        .child(footnote(
+            "Capture with Timer counts down, then captures the display under the pointer, so you can open a menu or hover over something first. Escape or Cancel stops it.",
+            t,
+        ))
+}
+
+fn delay_choice(seconds: u32) -> &'static str {
+    match seconds {
+        3 => "3 s",
+        5 => "5 s",
+        _ => "10 s",
+    }
 }
 
 fn padding_choice(points: f32) -> &'static str {
@@ -396,7 +421,11 @@ fn saving(s: &Root, t: &Theme) -> El {
         |n| n.to_string_lossy().into_owned(),
     );
     let formats: Vec<(&'static str, bool)> = Format::ALL.iter().map(|f| (f.label(), *f == p.format)).collect();
-    let example = crate::capture::file::file_name(&p.file_prefix, "2026-12-14 at 15.42.10", p.format);
+    let example = format!(
+        "{}.{}",
+        crate::capture::file::stem(&p.file_prefix, "2026-12-14 at 15.42.10", "Safari", 1),
+        p.format.extension()
+    );
     col().w_full().gap(20.0).child(
         ui::section("Files", t).child(
             ui::group(t)
@@ -429,7 +458,7 @@ fn saving(s: &Root, t: &Theme) -> El {
                 )
                 .child(ui::divider(t))
                 .child(
-                    ui::row("File name prefix", t).child(
+                    ui::row("File name", t).child(
                         el().key("prefix-field")
                             .w(180.0)
                             .h(metric::CONTROL_H)
@@ -449,7 +478,7 @@ fn saving(s: &Root, t: &Theme) -> El {
                             .child(
                                 text_input(&s.prefix, type_::BODY)
                                     .key("prefix")
-                                    .label("File name prefix")
+                                    .label("File name")
                                     .w_full()
                                     .placeholder("None", t.tertiary)
                                     .color(t.label)
@@ -472,7 +501,11 @@ fn saving(s: &Root, t: &Theme) -> El {
                             .max_w(300.0),
                     ),
                 ),
-        ),
+        )
+        .child(footnote(
+            "Plain text is a prefix before the date and time. Or build the name from {date}, {time}, {app} (the app in front) and {counter} (the first number not yet in the folder).",
+            t,
+        )),
     )
 }
 
@@ -711,6 +744,24 @@ mod tests {
         assert_eq!(rt.state.prefs.thumbnail_close_after, 30);
         click(&mut rt, "Never");
         assert_eq!(rt.state.prefs.thumbnail_close_after, 0);
+    }
+
+    #[test]
+    fn the_self_timer_delay_is_chosen_in_general() {
+        let env = rune::Env {
+            system_dark: false,
+            scale: 2.0,
+        };
+        let mut rt = rune::Runtime::new(Root::new(Prefs::default(), true), view, (WIDTH, 900.0), env);
+        rt.frame(0.0);
+        assert_eq!(rt.state.prefs.timer_delay, 5);
+        click(&mut rt, "timer-delay/10 s");
+        assert_eq!(rt.state.prefs.timer_delay, 10);
+        assert_eq!(
+            rt.state.recorders.len(),
+            Mode::SHORTCUT_ORDER.len(),
+            "and it has a shortcut"
+        );
     }
 
     #[test]

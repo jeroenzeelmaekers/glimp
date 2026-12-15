@@ -536,3 +536,17 @@ fn selection_maps_to_global_points() {
     let p = Picker::new([-1920.0, 120.0, 1920.0, 1080.0]);
     assert_eq!(p.global([100.0, 50.0, 300.0, 200.0]), [-1820.0, 170.0, 300.0, 200.0]);
 }
+
+#[test]
+fn a_countdown_shows_the_seconds_left_and_lets_clicks_through() {
+    let mut rt = runtime();
+    rt.update(|p, _| p.countdown = Some(3));
+    rt.frame(0.0);
+    assert!(rt.find("countdown").is_some(), "the seconds left are shown");
+    let (x, y) = rt.find("countdown-cancel").expect("with a way to cancel");
+    assert!(y > 300.0 && (0.0..=800.0).contains(&x), "below the dial");
+    drag(&mut rt, (100.0, 100.0), (300.0, 250.0));
+    assert_eq!(rt.state.sel, None, "a drag doesn't start a selection");
+    rt.state.reset();
+    assert_eq!(rt.state.countdown, None, "ending it clears the countdown");
+}
