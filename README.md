@@ -42,8 +42,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   Accessibility access.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
-  and spotlight; crop and backgrounds; zoom; full undo and redo. It also opens any image file
-  (`--open`, or **Open With** in Finder).
+  and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
+  opens any image file (`--open`, or **Open With** in Finder).
 - **Settings**: what happens after a capture, snapping and padding, the save folder, the format
   (PNG, JPEG, HEIC, WebP or AVIF), the file name prefix and recordable global shortcuts.
 
@@ -148,6 +148,7 @@ Click **Annotate** on a thumbnail to open it in the editor.
 | <kbd>⌘</kbd> <kbd>S</kbd> · <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>S</kbd> | Save to the save folder and close, save as |
 | <kbd>⌘</kbd> <kbd>+</kbd> · <kbd>⌘</kbd> <kbd>−</kbd> | Zoom in, zoom out |
 | <kbd>⌘</kbd> <kbd>0</kbd> · <kbd>⌘</kbd> <kbd>9</kbd> | Actual size, zoom to fit |
+| <kbd>⌘</kbd> <kbd>L</kbd> · <kbd>⌘</kbd> <kbd>R</kbd> | Rotate left, rotate right; flipping and resizing are under **Image** |
 | <kbd>⌘</kbd> <kbd>W</kbd> | Close the editor |
 
 ## Command line
