@@ -799,3 +799,36 @@ fn vision_finds_the_email_in_rendered_text() {
     let [x, y, w, _] = rects[0];
     assert!(x > 80.0 && x + w < 520.0 && y > 10.0 && y < 40.0, "{rects:?}");
 }
+
+#[test]
+fn an_added_image_is_moved_resized_rotated_and_undone_like_any_mark() {
+    let mut e = loaded();
+    e.add_picture(Shot::new(100, 50, vec![0; 100 * 50 * 4], 1.0));
+    assert_eq!(e.selected, Some(0));
+    assert_eq!(e.doc.items[0].rect(), [150.0, 125.0, 100.0, 50.0]);
+    assert!(e.patches[0].is_some(), "it is shown on the stage");
+    let mut rt = runtime(e);
+    drag(&mut rt, [200.0, 150.0], [220.0, 160.0]);
+    assert_eq!(
+        rt.state.doc.items[0].rect(),
+        [170.0, 135.0, 100.0, 50.0],
+        "dragged by its body"
+    );
+    drag(&mut rt, [270.0, 185.0], [300.0, 200.0]);
+    assert_eq!(
+        rt.state.doc.items[0].rect(),
+        [170.0, 135.0, 130.0, 65.0],
+        "and by a corner"
+    );
+    rt.state.turn(Turn::Right);
+    let picture = rt.state.doc.items[0].picture.as_ref().unwrap();
+    assert_eq!(
+        (picture.shot.width, picture.shot.height),
+        (50, 100),
+        "its pixels turn too"
+    );
+    for _ in 0..4 {
+        rt.state.undo();
+    }
+    assert!(rt.state.doc.items.is_empty());
+}

@@ -40,7 +40,7 @@ older readers that share its version number.
 ### Items
 
 `<tool>` is one of `arrow`, `line`, `rect`, `ellipse`, `pen`, `highlight`, `text`, `counter`,
-`pixelate`, `blur` or `spotlight`. The keys are:
+`pixelate`, `blur`, `spotlight` or `image` (another picture added to the canvas). The keys are:
 
 | Key | Value |
 | --- | --- |
@@ -52,6 +52,7 @@ older readers that share its version number.
 | `look` | Text style: `plain`, `label` or `card` |
 | `bend` | `x,y` control point of a curved arrow (quadratic), when bent |
 | `points` | `x,y;x,y;…` the points of a pen stroke |
+| `picture` | An added image: `<scale>:<opaque 0\|1>:<base64 PNG>`, its box being `a` to `b` |
 | `text` | Always last on its line, running to the end of it; `\n` is a line break and `\\` a backslash |
 
 Pixelate and blur store only their area: the effect is recomputed from the image when the project

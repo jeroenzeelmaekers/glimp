@@ -5,7 +5,7 @@ use rune::Tx;
 use crate::capture::shot::{Format, Shot};
 use crate::{hub, platform};
 
-use super::annot::{Annotation, Look, Tool};
+use super::annot::{Annotation, Look, Picture, Tool};
 use super::render::Backdrop;
 use super::{Doc, Editor, folder_name};
 
@@ -27,6 +27,7 @@ fn tool_id(tool: Tool) -> &'static str {
         Tool::Pixelate => "pixelate",
         Tool::Blur => "blur",
         Tool::Spotlight => "spotlight",
+        Tool::Image => "image",
     }
 }
 
@@ -63,7 +64,66 @@ fn unescape(text: &str) -> String {
     out
 }
 
-fn item_line(a: &Annotation) -> String {
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn base64(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+        for i in 0..4 {
+            out.push(if i <= chunk.len() {
+                BASE64[(n >> (18 - 6 * i) & 63) as usize] as char
+            } else {
+                '='
+            });
+        }
+    }
+    out
+}
+
+fn unbase64(text: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    for chunk in text.as_bytes().chunks(4) {
+        let mut n = 0u32;
+        let mut kept = 0;
+        for (i, c) in chunk.iter().enumerate() {
+            if *c == b'=' {
+                break;
+            }
+            let v = BASE64.iter().position(|b| b == c).ok_or("a picture is damaged")?;
+            n |= (v as u32) << (18 - 6 * i);
+            kept = i;
+        }
+        out.extend((0..kept).map(|i| (n >> (16 - 8 * i)) as u8));
+    }
+    Ok(out)
+}
+
+fn picture_field(picture: &Picture) -> Result<String, String> {
+    let png = platform::image::encode_image(&picture.shot, Format::Png)?;
+    Ok(format!(
+        " picture={}:{}:{}",
+        picture.shot.scale,
+        u8::from(picture.shot.opaque),
+        base64(&png)
+    ))
+}
+
+fn parse_picture(value: &str) -> Result<Picture, String> {
+    let mut parts = value.splitn(3, ':');
+    let (Some(scale), Some(opaque), Some(data)) = (parts.next(), parts.next(), parts.next()) else {
+        return Err("a picture is damaged".into());
+    };
+    let mut shot = platform::image::decode_image(&unbase64(data)?)?;
+    shot.scale = number::<f32>(scale)?.max(0.01);
+    shot.opaque = opaque == "1";
+    Ok(Picture::new(shot))
+}
+
+fn item_line(a: &Annotation) -> Result<String, String> {
     let mut line = format!(
         "item {} a={} b={} color={:02x}{:02x}{:02x} width={} filled={} number={} look={}",
         tool_id(a.tool),
@@ -84,10 +144,13 @@ fn item_line(a: &Annotation) -> String {
         let points: Vec<String> = a.points.iter().map(|p| pair(*p)).collect();
         line.push_str(&format!(" points={}", points.join(";")));
     }
+    if let Some(picture) = &a.picture {
+        line.push_str(&picture_field(picture)?);
+    }
     if !a.text.is_empty() {
         line.push_str(&format!(" text={}", escape(&a.text)));
     }
-    line
+    Ok(line)
 }
 
 pub fn encode(shot: &Shot, doc: &Doc) -> Result<Vec<u8>, String> {
@@ -106,7 +169,7 @@ pub fn encode(shot: &Shot, doc: &Doc) -> Result<Vec<u8>, String> {
         ));
     }
     for a in &doc.items {
-        head.push_str(&item_line(a));
+        head.push_str(&item_line(a)?);
         head.push('\n');
     }
     head.push_str(&format!("png {}\n", png.len()));
@@ -133,6 +196,7 @@ fn parse_item(rest: &str) -> Result<Annotation, String> {
     let id = words.next().unwrap_or_default();
     let tool = Tool::ALL
         .into_iter()
+        .chain([Tool::Image])
         .find(|t| tool_id(*t) == id)
         .ok_or_else(|| format!("unknown mark “{id}”"))?;
     let mut ann = Annotation::new(tool, [0.0, 0.0], [0, 0, 0], 4.0);
@@ -155,6 +219,7 @@ fn parse_item(rest: &str) -> Result<Annotation, String> {
             "points" => {
                 ann.points = value.split(';').map(parse_pair).collect::<Result<_, _>>()?;
             }
+            "picture" => ann.picture = Some(parse_picture(value)?),
             _ => {}
         }
     }
@@ -325,6 +390,35 @@ mod tests {
         assert_eq!(read, doc);
         assert_eq!((back.width, back.height, back.scale, back.opaque), (8, 6, 2.0, true));
         assert_eq!(&back.rgba[..], &shot.rgba[..], "the image is kept losslessly");
+    }
+
+    #[test]
+    fn base64_round_trips_every_length() {
+        for len in 0..10 {
+            let bytes: Vec<u8> = (0..len).map(|i| (i * 37 + 200) as u8).collect();
+            assert_eq!(unbase64(&base64(&bytes)).unwrap(), bytes, "{len}");
+        }
+        assert_eq!(base64(b"Man"), "TWFu");
+        assert_eq!(base64(b"Ma"), "TWE=");
+    }
+
+    #[test]
+    fn an_added_picture_keeps_its_pixels() {
+        let (shot, mut doc) = sample();
+        let mut added = Annotation::new(Tool::Image, [1.0, 1.0], [0, 0, 0], 0.0);
+        added.b = [4.0, 3.0];
+        added.picture = Some(Picture::new(Shot::new(3, 2, [255, 0, 0, 255].repeat(6), 2.0)));
+        doc.items.push(added);
+        let (_, read) = decode(&encode(&shot, &doc).unwrap()).unwrap();
+        assert_eq!(read.items[5].rect(), doc.items[5].rect());
+        let (a, b) = (
+            read.items[5].picture.as_ref().unwrap(),
+            doc.items[5].picture.as_ref().unwrap(),
+        );
+        assert_eq!(
+            (a.shot.width, a.shot.scale, &a.shot.rgba[..]),
+            (3, 2.0, &b.shot.rgba[..])
+        );
     }
 
     #[test]

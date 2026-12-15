@@ -56,6 +56,14 @@ pub fn copy_text(text: &str) -> bool {
     pb.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString })
 }
 
+pub fn pasted_image() -> Option<Vec<u8>> {
+    let pb = NSPasteboard::generalPasteboard();
+    [unsafe { NSPasteboardTypePNG }, unsafe { NSPasteboardTypeTIFF }]
+        .into_iter()
+        .find_map(|kind| pb.dataForType(kind))
+        .map(|data| data.to_vec())
+}
+
 pub fn timestamp() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

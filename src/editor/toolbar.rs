@@ -36,6 +36,7 @@ fn tool_icon(tool: Tool) -> &'static rune::Icon {
         Tool::Pixelate => &icons::BLUR,
         Tool::Blur => &icons::DROPLET,
         Tool::Spotlight => &icons::SPOTLIGHT,
+        Tool::Image => &icons::PHOTO,
     }
 }
 

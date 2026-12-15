@@ -1,4 +1,5 @@
 pub mod annot;
+mod combine;
 mod demo;
 mod gestures;
 pub mod project;
@@ -22,6 +23,7 @@ use crate::ui::theme::Theme;
 use crate::{hub, platform};
 
 use annot::{Annotation, Grab, Look, PALETTE, Tool, WIDTHS};
+pub use combine::{add_image, paste as paste_image};
 use render::Backdrop;
 use stage::stage;
 use toolbar::{backdrop_popover, image_popover, runs_under_toolbar, style_popover, toolbar, toolbar_pocket};
@@ -72,6 +74,12 @@ fn patch_for(shot: &Shot, ann: &Annotation) -> Option<Patch> {
                 h as f32 / shot.scale,
             ],
             pixels: Pixels::from_rgba(w as u32, h as u32, pixels),
+        }),
+        Tool::Image => ann.picture.as_ref().map(|picture| Patch {
+            tool: ann.tool,
+            rect,
+            place: rect,
+            pixels: picture.pixels.clone(),
         }),
         _ => None,
     }
@@ -619,6 +627,7 @@ pub fn on_key(s: &mut Editor, ev: &KeyEvent, tx: &mut Tx) -> bool {
             'z' if ev.mods.shift => s.redo(),
             'z' => s.undo(),
             'c' => copy(s),
+            'v' => combine::paste(s),
             's' if ev.mods.shift => save_as(s, tx),
             's' => save(s, tx),
             'd' => s.duplicate_selected(),

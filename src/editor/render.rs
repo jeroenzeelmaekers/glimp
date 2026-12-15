@@ -181,6 +181,19 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
                 }
             }
             Tool::Spotlight | Tool::Select | Tool::Crop => {}
+            Tool::Image => {
+                if let Some(picture) = &a.picture {
+                    let image = cg_image(&picture.shot);
+                    if !image.is_null() {
+                        let [x, y, w, h] = a.rect();
+                        CGContextTranslateCTM(ctx, x as f64, (y + h) as f64);
+                        CGContextScaleCTM(ctx, 1.0, -1.0);
+                        CGContextSetInterpolationQuality(ctx, INTERPOLATION_HIGH);
+                        CGContextDrawImage(ctx, cg_rect([0.0, 0.0, w, h]), image);
+                        CGImageRelease(image);
+                    }
+                }
+            }
             Tool::Highlight => {
                 CGContextSetRGBFillColor(ctx, r, g, b, annot::HIGHLIGHT_ALPHA as f64);
                 CGContextFillRect(ctx, cg_rect(a.rect()));
@@ -819,6 +832,26 @@ mod tests {
         assert_eq!((out.width, out.height, out.scale), (100, 50, 1.0));
         assert_eq!(out.point_size(), s.point_size());
         assert_eq!(pixel(&out, 50, 25), [255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn an_added_image_is_drawn_upright_in_its_box() {
+        let s = white(100, 100, 1.0);
+        let mut px = vec![0u8; 20 * 20 * 4];
+        for (i, p) in px.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let top = i / 20 < 10;
+            p.copy_from_slice(&if top { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        }
+        let mut image = boxed(Tool::Image, [20.0, 20.0], [60.0, 60.0], [0, 0, 0]);
+        image.picture = Some(annot::Picture::new(Shot::new(20, 20, px, 1.0)));
+        let out = flatten(&s, &[image]).unwrap();
+        assert!(
+            close(pixel(&out, 40, 25), [255, 0, 0]),
+            "red stays on top: {:?}",
+            pixel(&out, 40, 25)
+        );
+        assert!(close(pixel(&out, 40, 55), [0, 0, 255]), "{:?}", pixel(&out, 40, 55));
+        assert_eq!(pixel(&out, 80, 80), [255, 255, 255, 255], "scaled into its box only");
     }
 
     #[test]
