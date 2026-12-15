@@ -29,7 +29,7 @@ permission beyond Screen Recording and Accessibility.
   retention setting. ([#13](https://github.com/jeroenzeelmaekers/glimp/issues/13))
 - [x] **Self-timer**: capture after a delay.
   ([#14](https://github.com/jeroenzeelmaekers/glimp/issues/14))
-- [ ] **Retake last selection**: capture the same region again, and lock a region to a fixed size or
+- [x] **Retake last selection**: capture the same region again, and lock a region to a fixed size or
   aspect ratio. ([#15](https://github.com/jeroenzeelmaekers/glimp/issues/15))
 
 ## Later

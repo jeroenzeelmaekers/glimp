@@ -109,6 +109,104 @@ pub(super) fn window_under(windows: &[(u32, [f32; 4])], x: f32, y: f32) -> Optio
         .position(|(_, r)| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Lock {
+    #[default]
+    Free,
+    Ratio(f32, f32),
+    Size(f32, f32),
+}
+
+impl Lock {
+    pub const RATIOS: [Lock; 4] = [
+        Lock::Ratio(1.0, 1.0),
+        Lock::Ratio(4.0, 3.0),
+        Lock::Ratio(3.0, 2.0),
+        Lock::Ratio(16.0, 9.0),
+    ];
+
+    pub fn id(self) -> String {
+        match self {
+            Lock::Free => "free".into(),
+            Lock::Ratio(w, h) => format!("{w}:{h}"),
+            Lock::Size(w, h) => format!("{w}x{h}"),
+        }
+    }
+
+    pub fn parse(id: &str) -> Lock {
+        let pair = |sep: char| {
+            let (a, b) = id.split_once(sep)?;
+            let (a, b) = (a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?);
+            (a.is_finite() && b.is_finite() && a >= 1.0 && b >= 1.0).then_some((a, b))
+        };
+        if let Some((w, h)) = pair(':') {
+            Lock::Ratio(w, h)
+        } else if let Some((w, h)) = pair('x') {
+            Lock::Size(w, h)
+        } else {
+            Lock::Free
+        }
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Lock::Free => "Free".into(),
+            Lock::Ratio(w, h) => format!("{w}:{h}"),
+            Lock::Size(w, h) => format!("{w} × {h}"),
+        }
+    }
+
+    pub fn fit(self, [x, y, w, h]: [f32; 4], bounds: (f32, f32)) -> [f32; 4] {
+        match self {
+            Lock::Free => [x, y, w, h],
+            Lock::Ratio(rw, rh) => {
+                let r = rw / rh;
+                let w = w.min(bounds.0 - x).min((bounds.1 - y) * r).max(1.0);
+                [x, y, w.round(), (w / r).round()]
+            }
+            Lock::Size(lw, lh) => {
+                let (w, h) = (lw.min(bounds.0), lh.min(bounds.1));
+                moved([x, y, w, h], [0.0, 0.0], bounds)
+            }
+        }
+    }
+}
+
+pub fn locked_rect(start: (f32, f32), now: (f32, f32), bounds: (f32, f32), lock: Lock) -> [f32; 4] {
+    let (dx, dy) = (now.0 - start.0, now.1 - start.1);
+    let (sx, sy) = (if dx < 0.0 { -1.0 } else { 1.0 }, if dy < 0.0 { -1.0 } else { 1.0 });
+    let (w, h) = match lock {
+        Lock::Free => return drag_rect(start, now, bounds, false, false),
+        Lock::Size(w, h) => (w.min(bounds.0), h.min(bounds.1)),
+        Lock::Ratio(rw, rh) => {
+            let r = rw / rh;
+            let room_x = if sx > 0.0 { bounds.0 - start.0 } else { start.0 };
+            let room_y = if sy > 0.0 { bounds.1 - start.1 } else { start.1 };
+            let w = dx.abs().max(dy.abs() * r).min(room_x).min(room_y * r);
+            (w, w / r)
+        }
+    };
+    let x = if sx > 0.0 { start.0 } else { start.0 - w };
+    let y = if sy > 0.0 { start.1 } else { start.1 - h };
+    let [x, y, ..] = moved([x, y, w, h], [0.0, 0.0], bounds);
+    [x, y, w.round(), h.round()]
+}
+
+pub fn resized_locked(from: [f32; 4], edges: Edges, p: [f32; 2], bounds: (f32, f32), lock: Lock) -> [f32; 4] {
+    let rect = resized(from, edges, p, bounds);
+    let Lock::Ratio(rw, rh) = lock else { return rect };
+    let r = rw / rh;
+    let [x, y, w, h] = rect;
+    if edges.left || edges.right {
+        let h = (w / r).round();
+        let y = if edges.top { from[1] + from[3] - h } else { y };
+        [x, y.max(0.0), w, h.min(bounds.1 - y.max(0.0))]
+    } else {
+        let w = (h * r).round();
+        [x, y, w.min(bounds.0 - x), h]
+    }
+}
+
 pub fn drag_rect(start: (f32, f32), now: (f32, f32), bounds: (f32, f32), square: bool, centred: bool) -> [f32; 4] {
     let (mut dx, mut dy) = (now.0 - start.0, now.1 - start.1);
     if square {
