@@ -40,6 +40,9 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Scrolling**: pick a region, press **Start**, scroll, press **Done**. **Auto-Scroll**
   (<kbd>Space</kbd>) does the scrolling for you and stops where the content ends; it needs
   Accessibility access.
+- **Precision**: a magnifier and a crosshair at the pointer, and a frozen screen while picking
+  an area or region, so menus, hover states and moving content hold still. Each is turned on
+  in **Settings › General › Precision**.
 - **Previous area**: **Capture Previous Area** captures the same part of the screen as the last
   area or region, at once.
 - **Aspect ratio and fixed size**: while adjusting a region, the **Aspect ratio** menu in its
@@ -82,8 +85,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   is a prefix before the date and time, or a template built from `{date}`, `{time}`, `{app}`
   (the app in front) and `{counter}` (the first number not yet in the save folder).
 
-Not built yet: screen recording, a magnifier in the picker, capture
-history, cloud upload, notarization and an Intel build.
+Not built yet: screen recording, capture history, cloud upload, notarization and an Intel
+build.
 
 ## Install
 

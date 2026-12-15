@@ -310,7 +310,33 @@ fn general(s: &Root, t: &Theme) -> El {
                 t,
             )),
     )
+    .child(precision(p, t))
     .child(self_timer(p, t))
+}
+
+fn precision(p: &Prefs, t: &Theme) -> El {
+    ui::section("Precision", t)
+        .child(
+            ui::group(t)
+                .child(ui::row("Show a magnifier at the pointer", t).child(
+                    ui::switch("magnifier", "Show a magnifier at the pointer", p.magnifier, t)
+                        .on_press(|s: &mut Root| change(s, |p| p.magnifier = !p.magnifier)),
+                ))
+                .child(ui::divider(t))
+                .child(ui::row("Show a crosshair", t).child(
+                    ui::switch("crosshair", "Show a crosshair", p.crosshair, t)
+                        .on_press(|s: &mut Root| change(s, |p| p.crosshair = !p.crosshair)),
+                ))
+                .child(ui::divider(t))
+                .child(ui::row("Freeze the screen while picking", t).child(
+                    ui::switch("freeze", "Freeze the screen while picking", p.freeze_screen, t)
+                        .on_press(|s: &mut Root| change(s, |p| p.freeze_screen = !p.freeze_screen)),
+                )),
+        )
+        .child(footnote(
+            "Freezing captures the screen the moment the picker opens, so menus, hover states and moving content hold still while you select; the area is cut from that frozen picture. Window and scrolling captures stay live.",
+            t,
+        ))
 }
 
 fn self_timer(p: &Prefs, t: &Theme) -> El {
@@ -854,12 +880,27 @@ mod tests {
     }
 
     #[test]
+    fn the_precision_aids_are_switched_in_general() {
+        let env = rune::Env {
+            system_dark: false,
+            scale: 2.0,
+        };
+        let mut rt = rune::Runtime::new(Root::new(Prefs::default(), true), view, (WIDTH, 1000.0), env);
+        rt.frame(0.0);
+        for key in ["magnifier", "crosshair", "freeze"] {
+            click(&mut rt, key);
+        }
+        let p = &rt.state.prefs;
+        assert!(p.magnifier && p.crosshair && p.freeze_screen);
+    }
+
+    #[test]
     fn the_self_timer_delay_is_chosen_in_general() {
         let env = rune::Env {
             system_dark: false,
             scale: 2.0,
         };
-        let mut rt = rune::Runtime::new(Root::new(Prefs::default(), true), view, (WIDTH, 900.0), env);
+        let mut rt = rune::Runtime::new(Root::new(Prefs::default(), true), view, (WIDTH, 1200.0), env);
         rt.frame(0.0);
         assert_eq!(rt.state.prefs.timer_delay, 5);
         click(&mut rt, "timer-delay/10 s");

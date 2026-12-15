@@ -1,4 +1,5 @@
 mod geometry;
+pub mod precision;
 pub mod ruler;
 pub mod snap;
 #[cfg(test)]
@@ -64,6 +65,9 @@ pub struct Picker {
     pub padding: f32,
     pub pick_mode: Mode,
     pub scroll: Option<Scrolling>,
+    pub magnifier: bool,
+    pub crosshair: bool,
+    pub still: Option<precision::Still>,
     pub lock: Lock,
     pub countdown: Option<u32>,
     pub ruler: Option<ruler::Ruler>,
@@ -94,6 +98,9 @@ impl Picker {
             padding: 0.0,
             pick_mode: Mode::Area,
             scroll: None,
+            magnifier: false,
+            crosshair: false,
+            still: None,
             lock: Lock::Free,
             countdown: None,
             ruler: None,
@@ -119,6 +126,7 @@ impl Picker {
         self.lit = [false; 4];
         self.hover = None;
         self.scroll = None;
+        self.still = None;
         self.countdown = None;
         self.ruler = None;
     }

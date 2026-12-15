@@ -81,6 +81,7 @@ const SCROLL_CANCEL: u8 = 2;
 const SCROLL_POLL: Duration = Duration::from_millis(4);
 const SCROLL_REPORT: Duration = Duration::from_millis(80);
 static STAMP: Mutex<Option<([[f32; 2]; 2], String)>> = Mutex::new(None);
+static FROZEN: Mutex<Vec<([f64; 4], Arc<Shot>)>> = Mutex::new(Vec::new());
 static SCROLL_AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const AUTO_EVERY: Duration = Duration::from_millis(16);
 const AUTO_STEP: f64 = 0.008;
@@ -200,6 +201,15 @@ pub fn start(mode: Mode) {
                 let p = prefs();
                 ((region || mode == Mode::Ruler) && p.snap_area, region, p.area_padding)
             };
+            let (magnifier, crosshair, freeze) = {
+                let p = prefs();
+                (p.magnifier, p.crosshair, p.freeze_screen && mode != Mode::Scrolling)
+            };
+            let stills = if freeze {
+                freeze_displays(&hub.displays)
+            } else {
+                Vec::new()
+            };
             let lock = if region {
                 crate::picker::Lock::parse(&prefs().area_lock)
             } else {
@@ -209,11 +219,13 @@ pub fn start(mode: Mode) {
             PICKING.store(true, Ordering::Relaxed);
             PICKING_WINDOW.store(mode == Mode::Window, Ordering::Relaxed);
             PICKING_SCROLL.store(mode == Mode::Scrolling, Ordering::Relaxed);
-            for (picker, display) in hub.pickers.iter().zip(&hub.displays) {
+            for (i, (picker, display)) in hub.pickers.iter().zip(&hub.displays).enumerate() {
                 let local = crate::picker::windows_on(&windows, *display);
+                let still = stills.get(i).cloned().flatten();
                 picker.update_urgent(move |p, _| {
                     p.begin(mode, local);
                     (p.snap, p.adjust, p.padding, p.session) = (snap, adjust, padding, session);
+                    (p.magnifier, p.crosshair, p.still) = (magnifier, crosshair, still);
                     p.lock = lock;
                 });
                 picker.show();
@@ -227,6 +239,9 @@ pub fn start(mode: Mode) {
                 first.request_keys();
             }
             crate::diag::trace::mark("  pickers asked to show");
+            if magnifier && !freeze {
+                still_for_magnifier(session);
+            }
             if mode == Mode::Window {
                 return;
             }
@@ -243,6 +258,55 @@ pub fn start(mode: Mode) {
         },
         Mode::Timed => count_down(hub, prefs().timer_delay.max(1)),
     }
+}
+
+fn freeze_displays(displays: &[[f64; 4]]) -> Vec<Option<crate::picker::precision::Still>> {
+    let shots: Vec<Option<Arc<Shot>>> = displays
+        .iter()
+        .map(|d| {
+            platform::pooled(|| platform::screen::capture_rect(*d))
+                .ok()
+                .map(Arc::new)
+        })
+        .collect();
+    *FROZEN.lock().unwrap_or_else(|e| e.into_inner()) = displays
+        .iter()
+        .zip(&shots)
+        .filter_map(|(d, shot)| Some((*d, shot.clone()?)))
+        .collect();
+    shots
+        .into_iter()
+        .map(|shot| shot.map(|shot| crate::picker::precision::Still::new(shot, true)))
+        .collect()
+}
+
+fn still_for_magnifier(session: u64) {
+    let Some(hub) = get() else { return };
+    let targets: Vec<_> = hub.pickers.iter().cloned().zip(hub.displays.iter().copied()).collect();
+    worker("glimp.magnifier", move || {
+        for (picker, display) in targets {
+            if SESSION.load(Ordering::Relaxed) != session {
+                return;
+            }
+            if let Ok(shot) = platform::screen::capture_rect(display) {
+                let still = crate::picker::precision::Still::new(Arc::new(shot), false);
+                picker.update(move |p, _| {
+                    if p.session == session {
+                        p.still = Some(still);
+                    }
+                });
+            }
+        }
+    });
+}
+
+fn frozen_part(area: [f64; 4]) -> Option<Shot> {
+    let frozen = std::mem::take(&mut *FROZEN.lock().unwrap_or_else(|e| e.into_inner()));
+    let centre = (area[0] + area[2] / 2.0, area[1] + area[3] / 2.0);
+    frozen
+        .iter()
+        .find(|(d, _)| centre.0 >= d[0] && centre.0 < d[0] + d[2] && centre.1 >= d[1] && centre.1 < d[1] + d[3])
+        .and_then(|(d, shot)| shot.crop_points([d[0], d[1]], area))
 }
 
 pub fn set_area_lock(lock: crate::picker::Lock) {
@@ -339,6 +403,7 @@ fn watch_pick(session: u64, snapping: Vec<(OverlayHandle<Picker>, [f64; 4])>) {
 
 fn hide_pickers() {
     let Some(hub) = get() else { return };
+    FROZEN.lock().unwrap_or_else(|e| e.into_inner()).clear();
     PICKING.store(false, Ordering::Relaxed);
     for picker in &hub.pickers {
         picker.update(|p, _| p.reset());
@@ -437,9 +502,16 @@ pub fn open_image_at(path: std::path::PathBuf) {
 }
 
 pub fn finish_pick(area: [f64; 4], mode: Mode) {
+    let frozen = frozen_part(area);
     hide_pickers();
     remember_area(area);
-    capture(area, mode);
+    match frozen {
+        Some(shot) => {
+            crate::capture::watch::end_any();
+            worker("glimp.capture", move || captured(shot, mode));
+        }
+        None => capture(area, mode),
+    }
 }
 
 fn capture(area: [f64; 4], mode: Mode) {
@@ -458,13 +530,19 @@ fn capture(area: [f64; 4], mode: Mode) {
         };
         crate::capture::watch::end_any();
         match shot {
-            Ok(shot) if mode == Mode::Text => read_text(&shot),
-            Ok(shot) if mode == Mode::Colour => copy_colour(&shot),
-            Ok(shot) if mode == Mode::Ruler => stamp(shot),
-            Ok(shot) => deliver(shot),
+            Ok(shot) => captured(shot, mode),
             Err(err) => capture_failed(format!("Couldn't capture: {err}")),
         }
     });
+}
+
+fn captured(shot: Shot, mode: Mode) {
+    match mode {
+        Mode::Text => read_text(&shot),
+        Mode::Colour => copy_colour(&shot),
+        Mode::Ruler => stamp(shot),
+        _ => deliver(shot),
+    }
 }
 
 pub fn begin_scroll(area: [f64; 4], display: [f64; 4]) {
