@@ -186,7 +186,10 @@ fn drag_crop(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool) {
 }
 
 fn moves_in_place(tool: Tool) -> bool {
-    matches!(tool, Tool::Arrow | Tool::Line | Tool::Rect | Tool::Ellipse | Tool::Text)
+    matches!(
+        tool,
+        Tool::Arrow | Tool::Line | Tool::Rect | Tool::Ellipse | Tool::Text | Tool::Image
+    )
 }
 
 fn drag_draw(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool, tx: &mut Tx) {
