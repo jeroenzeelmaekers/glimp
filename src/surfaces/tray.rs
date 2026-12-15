@@ -16,7 +16,7 @@ fn glyph() -> TrayIcon {
     }
 }
 
-const ITEMS: [(&str, &str, &str); 12] = [
+const ITEMS: [(&str, &str, &str); 13] = [
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
@@ -29,6 +29,7 @@ const ITEMS: [(&str, &str, &str); 12] = [
     ("close-pins", "Close Pinned Captures", "pin.slash"),
     ("previous", "Capture Previous Area", "arrow.counterclockwise.square"),
     ("timed", "Capture with Timer", "timer"),
+    ("colour", "Pick Colour", "eyedropper"),
 ];
 
 fn symbol(title: &str) -> Option<&'static str> {
@@ -59,6 +60,7 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("scrolling", &prefs.shortcut_scrolling),
         item("previous", &prefs.shortcut_previous),
         item("timed", &prefs.shortcut_timed),
+        item("colour", &prefs.shortcut_colour),
         TrayItem::Separator,
         item("restore", ""),
         item("unlock-pins", ""),
@@ -94,6 +96,7 @@ pub fn install(prefs: &Prefs) {
                 "scrolling" => hub::start(Mode::Scrolling),
                 "previous" => hub::start(Mode::Previous),
                 "timed" => hub::start(Mode::Timed),
+                "colour" => hub::start(Mode::Colour),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
                 "restore" => crate::surfaces::quick::restore(),
