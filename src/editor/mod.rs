@@ -6,9 +6,12 @@ mod stage;
 #[cfg(test)]
 mod tests;
 mod toolbar;
+mod transform;
 mod typeset;
 
-pub use demo::{demo, demo_backdrop, demo_crop, demo_select, demo_style, render_demo, render_demo_backdrop};
+pub use demo::{
+    demo, demo_backdrop, demo_crop, demo_image, demo_select, demo_style, render_demo, render_demo_backdrop,
+};
 
 use rune::{Cx, El, Key, KeyEvent, Pixels, TextEdit, Tx, el};
 
@@ -19,7 +22,8 @@ use crate::{hub, platform};
 use annot::{Annotation, Grab, Look, PALETTE, Tool, WIDTHS};
 use render::Backdrop;
 use stage::stage;
-use toolbar::{backdrop_popover, runs_under_toolbar, style_popover, toolbar, toolbar_pocket};
+use toolbar::{backdrop_popover, image_popover, runs_under_toolbar, style_popover, toolbar, toolbar_pocket};
+pub use transform::Turn;
 
 pub const TOOLBAR_H: f32 = 52.0;
 pub const MIN_SIZE: (f32, f32) = (900.0, 420.0);
@@ -30,6 +34,11 @@ pub struct Doc {
     pub items: Vec<Annotation>,
     pub crop: Option<[f32; 4]>,
     pub backdrop: Option<Backdrop>,
+}
+
+struct Step {
+    doc: Doc,
+    shot: Option<Shot>,
 }
 
 struct Patch {
@@ -70,6 +79,7 @@ fn patch_for(shot: &Shot, ann: &Annotation) -> Option<Patch> {
 pub enum Pop {
     Style,
     Background,
+    Image,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -91,8 +101,8 @@ pub struct Editor {
     pub fill: bool,
     pub look: Look,
     pub doc: Doc,
-    undo_stack: Vec<Doc>,
-    redo_stack: Vec<Doc>,
+    undo_stack: Vec<Step>,
+    redo_stack: Vec<Step>,
     patches: Vec<Option<Patch>>,
     draft: Option<Annotation>,
     draft_patch: Option<Patch>,
@@ -106,6 +116,8 @@ pub struct Editor {
     pub zoom: Option<f32>,
     pub pan: [f32; 2],
     stage_size: (f32, f32),
+    size_w: TextEdit,
+    size_h: TextEdit,
 }
 
 pub fn init() -> Editor {
@@ -133,6 +145,8 @@ pub fn init() -> Editor {
         zoom: None,
         pan: [0.0, 0.0],
         stage_size: (0.0, 0.0),
+        size_w: TextEdit::new(""),
+        size_h: TextEdit::new(""),
     }
 }
 
@@ -175,8 +189,37 @@ impl Editor {
     }
 
     fn checkpoint(&mut self) {
-        self.undo_stack.push(self.doc.clone());
+        let step = self.step();
+        self.undo_stack.push(step);
         self.redo_stack.clear();
+    }
+
+    fn step(&self) -> Step {
+        Step {
+            doc: self.doc.clone(),
+            shot: self.shot.clone(),
+        }
+    }
+
+    fn restore(&mut self, step: Step) -> Step {
+        let current = self.step();
+        self.doc = step.doc;
+        let same = match (&step.shot, &self.shot) {
+            (Some(a), Some(b)) => std::sync::Arc::ptr_eq(&a.rgba, &b.rgba) && a.scale == b.scale,
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        if !same && let Some(shot) = step.shot {
+            self.set_shot(shot);
+        }
+        current
+    }
+
+    fn set_shot(&mut self, shot: Shot) {
+        self.pixels = Pixels::from_shared(shot.width, shot.height, shot.rgba.clone());
+        self.shot = Some(shot);
+        self.patches.clear();
+        self.sync();
+        self.fill_size_fields();
     }
 
     fn sync(&mut self) {
@@ -234,14 +277,16 @@ impl Editor {
             self.field = TextEdit::new("");
         }
         if let Some(previous) = self.undo_stack.pop() {
-            self.redo_stack.push(std::mem::replace(&mut self.doc, previous));
+            let current = self.restore(previous);
+            self.redo_stack.push(current);
             self.after_history();
         }
     }
 
     pub fn redo(&mut self) {
         if let Some(next) = self.redo_stack.pop() {
-            self.undo_stack.push(std::mem::replace(&mut self.doc, next));
+            let current = self.restore(next);
+            self.undo_stack.push(current);
             self.after_history();
         }
     }
@@ -576,6 +621,8 @@ pub fn on_key(s: &mut Editor, ev: &KeyEvent, tx: &mut Tx) -> bool {
             '0' => s.actual_size(),
             '9' => s.zoom_to_fit(),
             'w' => tx.close_window(),
+            'l' => s.turn(Turn::Left),
+            'r' => s.turn(Turn::Right),
             _ => return false,
         },
         Key::Enter if s.tool == Tool::Crop => s.apply_crop(),
@@ -622,6 +669,7 @@ pub fn view(s: &Editor, cx: &mut Cx<Editor>) -> El {
         _ if s.tool == Tool::Crop => {}
         Some(Pop::Style) => root = root.child(style_popover(s, &t)),
         Some(Pop::Background) => root = root.child(backdrop_popover(s, &t)),
+        Some(Pop::Image) => root = root.child(image_popover(s, &t)),
         None => {}
     }
     root

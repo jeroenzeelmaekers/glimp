@@ -47,7 +47,7 @@ permission beyond Screen Recording and Accessibility.
 
 ### Editor
 
-- [ ] Rotate, flip and resize ([#20](https://github.com/jeroenzeelmaekers/glimp/issues/20))
+- [x] Rotate, flip and resize ([#20](https://github.com/jeroenzeelmaekers/glimp/issues/20))
 - [x] Filled rectangle, curved arrows and text style presets
   ([#21](https://github.com/jeroenzeelmaekers/glimp/issues/21))
 - [ ] Combine several captures on one canvas
@@ -61,7 +61,7 @@ permission beyond Screen Recording and Accessibility.
 
 - [ ] Restore a closed thumbnail ([#25](https://github.com/jeroenzeelmaekers/glimp/issues/25))
 - [ ] Swipe to dismiss ([#26](https://github.com/jeroenzeelmaekers/glimp/issues/26))
-- [ ] Configurable auto-close ([#27](https://github.com/jeroenzeelmaekers/glimp/issues/27))
+- [x] Configurable auto-close ([#27](https://github.com/jeroenzeelmaekers/glimp/issues/27))
 
 ### Saving and automation
 

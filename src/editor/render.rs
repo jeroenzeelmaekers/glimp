@@ -80,12 +80,15 @@ unsafe extern "C" {
     fn CGColorCreateSRGB(r: f64, g: f64, b: f64, a: f64) -> *const c_void;
     fn CGColorRelease(color: *const c_void);
     fn CGContextSetShadowWithColor(ctx: Ctx, offset: CGSize, blur: f64, color: *const c_void);
+    fn CGContextSetInterpolationQuality(ctx: Ctx, quality: i32);
     static kCGColorSpaceSRGB: *const c_void;
 }
 
 const ALPHA_PREMULTIPLIED_LAST: u32 = 1;
 const ALPHA_LAST: u32 = 3;
 const ALPHA_NONE_SKIP_LAST: u32 = 5;
+
+const INTERPOLATION_HIGH: i32 = 3;
 
 const CAP_ROUND: i32 = 1;
 const JOIN_ROUND: i32 = 1;
@@ -386,14 +389,8 @@ unsafe fn rounded_rect(ctx: Ctx, [x, y, w, h]: [f64; 4], r: f64) {
     }
 }
 
-pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> {
-    let scale = image.scale as f64;
-    let pad = (backdrop.padding as f64 * scale).round();
-    let (iw, ih) = (image.width as f64, image.height as f64);
-    let (w, h) = ((iw + 2.0 * pad) as usize, (ih + 2.0 * pad) as usize);
-    let mut buf = Shot::buffer(w * h * 4);
+unsafe fn cg_image(image: &Shot) -> *const c_void {
     unsafe {
-        let ctx = bitmap(Shot::pixels_mut(&mut buf), w, h);
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
         let provider = CGDataProviderCreateWithData(
             std::ptr::null_mut(),
@@ -417,6 +414,47 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
         );
         CGDataProviderRelease(provider);
         CGColorSpaceRelease(space);
+        picture
+    }
+}
+
+pub fn resampled(image: &Shot, w: u32, h: u32) -> Result<Shot, String> {
+    let (w, h) = (w as usize, h as usize);
+    let mut buf = Shot::buffer(w * h * 4);
+    let pixels = Shot::pixels_mut(&mut buf);
+    unsafe {
+        let ctx = bitmap(pixels, w, h);
+        let picture = cg_image(image);
+        if ctx.is_null() || picture.is_null() {
+            if !ctx.is_null() {
+                CGContextRelease(ctx);
+            }
+            if !picture.is_null() {
+                CGImageRelease(picture);
+            }
+            return Err("could not allocate a bitmap for the resize".into());
+        }
+        CGContextSetInterpolationQuality(ctx, INTERPOLATION_HIGH);
+        CGContextDrawImage(ctx, cg_rect([0.0, 0.0, w as f32, h as f32]), picture);
+        CGImageRelease(picture);
+        CGContextRelease(ctx);
+    }
+    if !image.opaque {
+        unpremultiply(pixels);
+    }
+    let scale = image.scale * w as f32 / image.width as f32;
+    Ok(Shot::from_shared(w as u32, h as u32, buf, scale, image.opaque))
+}
+
+pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> {
+    let scale = image.scale as f64;
+    let pad = (backdrop.padding as f64 * scale).round();
+    let (iw, ih) = (image.width as f64, image.height as f64);
+    let (w, h) = ((iw + 2.0 * pad) as usize, (ih + 2.0 * pad) as usize);
+    let mut buf = Shot::buffer(w * h * 4);
+    unsafe {
+        let ctx = bitmap(Shot::pixels_mut(&mut buf), w, h);
+        let picture = cg_image(image);
         if ctx.is_null() || picture.is_null() {
             return Err("could not allocate a bitmap for the background".into());
         }
@@ -772,6 +810,15 @@ mod tests {
             "the box reaches past the text: {:?}",
             pixel(&out, 17, 20)
         );
+    }
+
+    #[test]
+    fn resampling_halves_the_pixels_and_keeps_the_points() {
+        let s = white(200, 100, 2.0);
+        let out = resampled(&s, 100, 50).unwrap();
+        assert_eq!((out.width, out.height, out.scale), (100, 50, 1.0));
+        assert_eq!(out.point_size(), s.point_size());
+        assert_eq!(pixel(&out, 50, 25), [255, 255, 255, 255]);
     }
 
     #[test]

@@ -531,6 +531,7 @@ fn deliver(shot: Shot) {
             tx.animated();
         });
         hub.quick.show();
+        crate::surfaces::quick::close_after(id, prefs.thumbnail_close_after);
         if crate::diag::trace::on() {
             hub.quick.after_presented(|_, outcome, _| {
                 crate::diag::trace::mark_with(|| format!("thumbnail presented ({})", outcome.is_presented()))

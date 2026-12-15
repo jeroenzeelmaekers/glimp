@@ -262,6 +262,7 @@ fn main() {
                 }),
                 ("crop", editor::demo_crop),
                 ("backdrop", editor::demo_backdrop),
+                ("image", editor::demo_image),
             ],
             ..AppSpec::new("Glimp", editor::DEFAULT_SIZE, editor::init, editor::view)
         })
@@ -299,6 +300,18 @@ fn main() {
                 .key_equivalent("cmd+9".parse().expect("a valid shortcut")),
         ] {
             editor = editor.menu_item(item);
+        }
+        for (turn, keys) in [
+            (editor::Turn::Left, Some("cmd+l")),
+            (editor::Turn::Right, Some("cmd+r")),
+            (editor::Turn::FlipH, None),
+            (editor::Turn::FlipV, None),
+        ] {
+            let item = MenuItem::with_action(turn.label(), move |s: &mut editor::Editor, _| s.turn(turn)).menu("Image");
+            editor = editor.menu_item(match keys {
+                Some(keys) => item.key_equivalent(keys.parse().expect("a valid shortcut")),
+                None => item,
+            });
         }
 
         hub::install(Hub {

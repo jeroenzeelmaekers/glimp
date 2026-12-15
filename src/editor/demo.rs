@@ -95,3 +95,9 @@ pub fn demo_backdrop(s: &mut Editor) {
     });
     s.undo_stack.clear();
 }
+
+pub fn demo_image(s: &mut Editor) {
+    demo(s);
+    s.popover = Some(Pop::Image);
+    s.fill_size_fields();
+}
