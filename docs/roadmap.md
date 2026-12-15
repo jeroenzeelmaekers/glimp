@@ -17,7 +17,7 @@ permission beyond Screen Recording and Accessibility.
 
 ## Next
 
-- [ ] **Text recognition**: select an area and copy its text to the clipboard, on-device. Reads QR
+- [x] **Text recognition**: select an area and copy its text to the clipboard, on-device. Reads QR
   codes too. ([#10](https://github.com/jeroenzeelmaekers/glimp/issues/10))
 - [ ] **Precision picker**: a magnifier and crosshair at the pointer, and a frozen screen while
   selecting, for menus, hover states and moving content.

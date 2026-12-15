@@ -873,7 +873,12 @@ mod tests {
 
     #[test]
     fn the_clipboard_shortcut_is_recorded_and_cleared() {
-        let mut rt = runtime();
+        let env = rune::Env {
+            system_dark: false,
+            scale: 2.0,
+        };
+        let mut rt = rune::Runtime::new(Root::new(Prefs::default(), true), view, (WIDTH, 900.0), env);
+        rt.frame(0.0);
         click(&mut rt, "shortcuts");
         click(&mut rt, "shortcut-clipboard");
         assert!(rt.state.clipboard.is_recording());
