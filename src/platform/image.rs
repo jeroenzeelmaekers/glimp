@@ -33,39 +33,6 @@ pub fn decode_image(bytes: &[u8]) -> Result<Shot, String> {
 
 const LOSSY_QUALITY: f64 = 0.9;
 
-pub(super) fn opaque_image(
-    shot: &Shot,
-) -> Result<objc2_core_foundation::CFRetained<objc2_core_graphics::CGImage>, String> {
-    let (w, h) = (shot.width as usize, shot.height as usize);
-    unsafe {
-        let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        let provider = CGDataProviderCreateWithData(
-            std::ptr::null_mut(),
-            shot.rgba.as_ptr().cast(),
-            shot.rgba.len(),
-            std::ptr::null(),
-        );
-        let image = CGImageCreate(
-            w,
-            h,
-            8,
-            32,
-            w * 4,
-            space,
-            ALPHA_NONE_SKIP_LAST,
-            provider,
-            std::ptr::null(),
-            false,
-            0,
-        );
-        CGDataProviderRelease(provider);
-        CGColorSpaceRelease(space);
-        std::ptr::NonNull::new(image.cast_mut().cast::<objc2_core_graphics::CGImage>())
-            .map(|image| objc2_core_foundation::CFRetained::from_raw(image))
-            .ok_or_else(|| "could not make an image to read".to_string())
-    }
-}
-
 pub fn encode_image(shot: &Shot, format: Format) -> Result<Vec<u8>, String> {
     let (w, h) = (shot.width as usize, shot.height as usize);
     unsafe {

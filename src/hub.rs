@@ -141,12 +141,17 @@ pub fn start(mode: Mode) {
                 capture(display, mode);
             }
         }
-        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Text => {
+        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Text | Mode::Colour => {
             let windows = platform::screen::window_list();
             let region = matches!(mode, Mode::Region | Mode::Scrolling);
             let (snap, adjust, padding) = {
                 let p = prefs();
                 (region && p.snap_area, region, p.area_padding)
+            };
+            let lock = if region {
+                crate::picker::Lock::parse(&prefs().area_lock)
+            } else {
+                crate::picker::Lock::Free
             };
             let session = SESSION.fetch_add(1, Ordering::Relaxed) + 1;
             PICKING.store(true, Ordering::Relaxed);
@@ -157,6 +162,7 @@ pub fn start(mode: Mode) {
                 picker.update_urgent(move |p, _| {
                     p.begin(mode, local);
                     (p.snap, p.adjust, p.padding, p.session) = (snap, adjust, padding, session);
+                    p.lock = lock;
                 });
                 picker.show();
                 if crate::diag::trace::on() {
@@ -179,8 +185,27 @@ pub fn start(mode: Mode) {
             };
             watch_pick(session, pickers);
         }
+        Mode::Previous => match prefs().last_area {
+            Some(area) => capture(area, mode),
+            None => toast_error("Capture an area or region first, then it can be captured again".into()),
+        },
         Mode::Timed => count_down(hub, prefs().timer_delay.max(1)),
     }
+}
+
+pub fn set_area_lock(lock: crate::picker::Lock) {
+    let Some(hub) = get() else { return };
+    for picker in &hub.pickers {
+        picker.update(move |p, _| p.lock = lock);
+    }
+    hub.root
+        .update(move |s, _| crate::settings::change(s, |p| p.area_lock = lock.id()));
+}
+
+fn remember_area(area: [f64; 4]) {
+    let Some(hub) = get() else { return };
+    hub.root
+        .update(move |s, _| crate::settings::change(s, |p| p.last_area = Some(area)));
 }
 
 fn count_down(hub: &Hub, seconds: u32) {
@@ -336,13 +361,16 @@ pub fn open_image_at(path: std::path::PathBuf) {
     worker("glimp.open", move || {
         match std::fs::read(&path)
             .map_err(|e| e.to_string())
-            .and_then(|bytes| platform::image::decode_image(&bytes))
+            .and_then(|bytes| editor::project::read_any(&bytes))
         {
-            Ok(shot) => {
+            Ok((shot, doc)) => {
                 let name = path
                     .file_stem()
                     .map_or_else(|| "Image".to_string(), |n| n.to_string_lossy().into_owned());
-                open_editor_titled(shot, name)
+                open_editor_titled(shot, name);
+                if let (Some(doc), Some(hub)) = (doc, get()) {
+                    hub.editor.update(move |e, _| e.restore_doc(doc));
+                }
             }
             Err(err) => toast::show(
                 toast::Kind::Error,
@@ -358,6 +386,7 @@ pub fn open_image_at(path: std::path::PathBuf) {
 
 pub fn finish_pick(area: [f64; 4], mode: Mode) {
     hide_pickers();
+    remember_area(area);
     capture(area, mode);
 }
 
@@ -378,6 +407,7 @@ fn capture(area: [f64; 4], mode: Mode) {
         crate::capture::watch::end_any();
         match shot {
             Ok(shot) if mode == Mode::Text => read_text(&shot),
+            Ok(shot) if mode == Mode::Colour => copy_colour(&shot),
             Ok(shot) => deliver(shot),
             Err(err) => capture_failed(format!("Couldn't capture: {err}")),
         }
@@ -565,7 +595,7 @@ fn capture_failed(message: String) {
 }
 
 fn read_text(shot: &Shot) {
-    let text = match platform::text::recognize(shot) {
+    let text = match platform::text::read(shot) {
         Ok(found) => found.text(),
         Err(err) => return toast_error(format!("Couldn't read the text: {err}")),
     };
@@ -583,6 +613,16 @@ fn read_text(shot: &Shot) {
     } else {
         format!("Copied {lines} lines of text")
     });
+}
+
+fn copy_colour(shot: &Shot) {
+    let hex = crate::capture::colour::hex(crate::capture::colour::average(shot));
+    let Some(hub) = get() else { return };
+    let copied = hex.clone();
+    hub.root.update(move |_, _| {
+        platform::copy_text(&copied);
+    });
+    toast_done(format!("Copied {hex}"));
 }
 
 fn deliver(shot: Shot) {
@@ -753,7 +793,7 @@ mod tests {
     #[test]
     fn the_text_in_a_capture_is_read_on_the_device() {
         let shot = crate::editor::render_demo().expect("the demo renders");
-        let found = crate::platform::text::recognize(&shot).expect("Vision runs");
+        let found = crate::platform::text::read(&shot).expect("Vision runs");
         assert!(
             found.text().to_lowercase().contains("ship"),
             "the demo's text annotation is read: {found:?}"

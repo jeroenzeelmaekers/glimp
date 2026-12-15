@@ -10,7 +10,7 @@ use crate::ui::theme::{Theme, metric, type_};
 use crate::{hub, ui};
 
 use super::geometry::window_under;
-use super::{Gesture, Picker, Scrolling, on_drag};
+use super::{Gesture, Lock, Picker, Scrolling, on_drag};
 
 const IDLE_VEIL: f32 = 0.01;
 fn scrim(t: &Theme) -> Color {
@@ -167,6 +167,41 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
         .child(icon(&icons::PADDING, 14.0).color(t.label))
         .child(text(padding_text.clone()).font(type_::BODY).color(t.label))
         .child(icon(&icons::CHEVRON_UP_DOWN, 9.0).color(t.secondary));
+    let lock_text = s.lock.label();
+    let lock = ui::bar_slot(
+        "adjust-lock",
+        "Lock the aspect ratio or size".into(),
+        s.lock != Lock::Free,
+        t,
+    )
+    .label("Aspect ratio")
+    .w_fit()
+    .px(10.0)
+    .gap(5.0)
+    .radius(item_radius)
+    .on_press(|s: &mut Picker, tx: &mut Tx| {
+        let Some(at) = tx.press_point() else { return };
+        let current = s.lock;
+        let size = s.sel.map_or(Lock::Free, |[_, _, w, h]| Lock::Size(w, h));
+        let choices = std::iter::once(Lock::Free)
+            .chain(Lock::RATIOS)
+            .chain((size != Lock::Free).then_some(size));
+        let menu = PopupMenu::new().items(choices.map(|lock| {
+            let label = match lock {
+                Lock::Size(..) => format!("Fixed Size ({})", lock.label()),
+                _ => lock.label(),
+            };
+            PopupItem::new(lock.id(), label).checked(lock == current)
+        }));
+        tx.popup_menu(menu, at.window(), |s: &mut Picker, picked, _| {
+            if let Some(lock) = picked.map(Lock::parse) {
+                s.set_lock(lock);
+                hub::set_area_lock(lock);
+            }
+        });
+    })
+    .child(text(lock_text.clone()).font(type_::BODY).color(t.label))
+    .child(icon(&icons::CHEVRON_UP_DOWN, 9.0).color(t.secondary));
     let piece = |key: &'static str| {
         surface(
             row().key(key).h(bar_h).px(metric::BAR_INSET).items_center(),
@@ -185,7 +220,8 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
                 .pl(10.0)
                 .pr(4.0),
         )
-        .child(padding);
+        .child(padding)
+        .child(lock);
     let cancel = piece("adjust-cancel-group").child(
         ui::bar_slot("adjust-cancel", "Cancel (Escape)".into(), false, t)
             .label("Cancel")
@@ -211,7 +247,8 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
 
     let est = 2.0 * metric::BAR_INSET * 3.0
         + 2.0 * metric::BAR_GAP
-        + 7.6 * (size.chars().count() + padding_text.chars().count()) as f32
+        + 7.6 * (size.chars().count() + padding_text.chars().count() + lock_text.chars().count()) as f32
+        + 34.0
         + 14.0
         + 9.0
         + 10.0
@@ -494,8 +531,9 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
                 .children(top.then(|| edge("snap-top", x - 1.0, y - 1.0, w + 2.0, 2.0)))
                 .children(bottom.then(|| edge("snap-bottom", x - 1.0, y + h - 1.0, w + 2.0, 2.0)));
             if s.adjusting && s.gesture == Gesture::None {
+                let fixed = matches!(s.lock, Lock::Size(..));
                 root = root
-                    .children(handles([x, y, w, h], &t))
+                    .children((!fixed).then(|| handles([x, y, w, h], &t)).into_iter().flatten())
                     .child(adjust_bar(s, [x, y, w, h], (sw, sh), &t));
             } else {
                 let at = s.pointer.unwrap_or([x + w, y + h]);

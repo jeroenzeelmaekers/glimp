@@ -1,6 +1,8 @@
 pub mod annot;
 mod demo;
 mod gestures;
+pub mod project;
+mod redact;
 pub mod render;
 mod stage;
 #[cfg(test)]
@@ -29,7 +31,7 @@ pub const TOOLBAR_H: f32 = 52.0;
 pub const MIN_SIZE: (f32, f32) = (900.0, 420.0);
 pub const DEFAULT_SIZE: (f32, f32) = (1040.0, 760.0);
 const STAGE_PAD: f32 = 24.0;
-#[derive(Clone, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Doc {
     pub items: Vec<Annotation>,
     pub crop: Option<[f32; 4]>,
@@ -118,6 +120,8 @@ pub struct Editor {
     stage_size: (f32, f32),
     size_w: TextEdit,
     size_h: TextEdit,
+    pub text_only: bool,
+    scanning: bool,
 }
 
 pub fn init() -> Editor {
@@ -147,6 +151,8 @@ pub fn init() -> Editor {
         stage_size: (0.0, 0.0),
         size_w: TextEdit::new(""),
         size_h: TextEdit::new(""),
+        text_only: false,
+        scanning: false,
     }
 }
 
@@ -157,9 +163,9 @@ impl Editor {
 
     pub fn load_titled(&mut self, shot: Shot, title: String) {
         let (tool, color, width, fill) = (self.tool, self.color, self.width, self.fill);
-        let look = self.look;
+        let (look, text_only) = (self.look, self.text_only);
         *self = init();
-        self.look = look;
+        (self.look, self.text_only) = (look, text_only);
         self.title = title;
         (self.tool, self.color, self.width, self.fill) =
             (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
@@ -169,9 +175,9 @@ impl Editor {
 
     pub fn unload(&mut self) {
         let (tool, color, width, fill) = (self.tool, self.color, self.width, self.fill);
-        let look = self.look;
+        let (look, text_only) = (self.look, self.text_only);
         *self = init();
-        self.look = look;
+        (self.look, self.text_only) = (look, text_only);
         (self.tool, self.color, self.width, self.fill) =
             (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
     }
@@ -621,6 +627,7 @@ pub fn on_key(s: &mut Editor, ev: &KeyEvent, tx: &mut Tx) -> bool {
             '0' => s.actual_size(),
             '9' => s.zoom_to_fit(),
             'w' => tx.close_window(),
+            'r' if ev.mods.shift => s.find_text(s.redact_tool(), None),
             'l' => s.turn(Turn::Left),
             'r' => s.turn(Turn::Right),
             _ => return false,

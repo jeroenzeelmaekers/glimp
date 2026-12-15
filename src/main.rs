@@ -315,6 +315,24 @@ fn main() {
             });
         }
 
+        editor = editor.menu_item(
+            MenuItem::new("Redact Sensitive Text", |s: &mut editor::Editor, _| {
+                s.find_text(s.redact_tool(), None)
+            })
+            .menu("Edit")
+            .key_equivalent("cmd+shift+r".parse().expect("a valid shortcut")),
+        );
+        for item in [
+            MenuItem::new("Open…", editor::project::open)
+                .menu("File")
+                .key_equivalent("cmd+o".parse().expect("a valid shortcut")),
+            MenuItem::new("Save Project…", editor::project::save_project)
+                .menu("File")
+                .key_equivalent("cmd+alt+s".parse().expect("a valid shortcut")),
+        ] {
+            editor = editor.menu_item(item);
+        }
+
         hub::install(Hub {
             root: app.handle(),
             editor: editor.handle(),
@@ -389,8 +407,10 @@ fn main() {
                             "window" => hub::start(Mode::Window),
                             "fullscreen" => hub::start(Mode::Fullscreen),
                             "scrolling" => hub::start(Mode::Scrolling),
+                            "previous" => hub::start(Mode::Previous),
                             "timed" => hub::start(Mode::Timed),
                             "text" => hub::start(Mode::Text),
+                            "colour" => hub::start(Mode::Colour),
                             "cancel" => hub::cancel_pick(),
                             "release" => hub::finish_pick([200.0, 150.0, 640.0, 420.0], Mode::Area),
                             "release-all" => hub::finish_pick(platform::screen::main_display_bounds(), Mode::Area),
