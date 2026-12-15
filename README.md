@@ -40,6 +40,9 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Scrolling**: pick a region, press **Start**, scroll, press **Done**. **Auto-Scroll**
   (<kbd>Space</kbd>) does the scrolling for you and stops where the content ends; it needs
   Accessibility access.
+- **Precision**: a magnifier and a crosshair at the pointer, and a frozen screen while picking
+  an area or region, so menus, hover states and moving content hold still. Each is turned on
+  in **Settings › General › Precision**.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
   stays until closed, or closes on its own after a time set in **Settings › General**, but
   not while the pointer is on it.
@@ -50,8 +53,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Settings**: what happens after a capture, snapping and padding, the save folder, the format
   (PNG, JPEG, HEIC, WebP or AVIF), the file name prefix and recordable global shortcuts.
 
-Not built yet: screen recording, pinning a screenshot, a magnifier in the picker, capture
-history, cloud upload, notarization and an Intel build.
+Not built yet: screen recording, pinning a screenshot, capture history,
+cloud upload, notarization and an Intel build.
 
 ## Install
 

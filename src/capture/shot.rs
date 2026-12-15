@@ -118,6 +118,17 @@ impl Shot {
         Shot::from_shared(w as u32, h as u32, out, self.scale, self.opaque)
     }
 
+    pub fn crop_points(&self, origin: [f64; 2], area: [f64; 4]) -> Option<Shot> {
+        let s = self.scale as f64;
+        let x0 = ((area[0] - origin[0]) * s).round();
+        let y0 = ((area[1] - origin[1]) * s).round();
+        let x1 = ((area[0] + area[2] - origin[0]) * s).round().min(self.width as f64);
+        let y1 = ((area[1] + area[3] - origin[1]) * s).round().min(self.height as f64);
+        let (x0, y0) = (x0.max(0.0), y0.max(0.0));
+        (x1 - x0 >= 1.0 && y1 - y0 >= 1.0)
+            .then(|| self.crop([x0 as usize, y0 as usize, (x1 - x0) as usize, (y1 - y0) as usize]))
+    }
+
     pub fn thumbnail(&self, max_w: u32, max_h: u32) -> Shot {
         let k = (self.width as f32 / max_w as f32).max(self.height as f32 / max_h as f32);
         if k <= 1.0 {
@@ -303,5 +314,18 @@ mod tests {
     #[test]
     fn point_size_divides_by_scale() {
         assert_eq!(checker().point_size(), (2.0, 1.0));
+    }
+
+    #[test]
+    fn a_frozen_display_is_cut_in_points() {
+        let shot = Shot::new(200, 100, vec![7; 200 * 100 * 4], 2.0);
+        let part = shot
+            .crop_points([-100.0, 0.0], [-90.0, 10.0, 20.0, 5.0])
+            .expect("inside");
+        assert_eq!((part.width, part.height), (40, 10));
+        assert!(
+            shot.crop_points([0.0, 0.0], [500.0, 10.0, 20.0, 5.0]).is_none(),
+            "off the display"
+        );
     }
 }

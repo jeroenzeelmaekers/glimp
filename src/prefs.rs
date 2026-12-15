@@ -31,6 +31,9 @@ pub struct Prefs {
     pub shortcut_scrolling: String,
     pub settings_pane: String,
     pub thumbnail_close_after: u32,
+    pub magnifier: bool,
+    pub crosshair: bool,
+    pub freeze_screen: bool,
 }
 
 impl Default for Prefs {
@@ -51,6 +54,9 @@ impl Default for Prefs {
             shortcut_scrolling: "ctrl+shift+6".into(),
             settings_pane: "general".into(),
             thumbnail_close_after: 0,
+            magnifier: false,
+            crosshair: false,
+            freeze_screen: false,
         }
     }
 }
@@ -130,6 +136,9 @@ impl Prefs {
                 "shortcut_scrolling" => p.shortcut_scrolling = value.into(),
                 "settings_pane" if !value.is_empty() => p.settings_pane = value.into(),
                 "thumbnail_close_after" => p.thumbnail_close_after = value.parse::<u32>().map_or(0, |v| v.min(3600)),
+                "magnifier" => p.magnifier = flag(),
+                "crosshair" => p.crosshair = flag(),
+                "freeze_screen" => p.freeze_screen = flag(),
                 _ => {}
             }
         }
@@ -138,7 +147,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\nmagnifier = {}\ncrosshair = {}\nfreeze_screen = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -154,6 +163,9 @@ impl Prefs {
             self.shortcut_scrolling,
             self.settings_pane,
             self.thumbnail_close_after,
+            self.magnifier,
+            self.crosshair,
+            self.freeze_screen,
         )
     }
 }
@@ -180,6 +192,9 @@ mod tests {
             shortcut_scrolling: "alt+s".into(),
             settings_pane: "shortcuts".into(),
             thumbnail_close_after: 10,
+            magnifier: true,
+            crosshair: true,
+            freeze_screen: true,
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
     }
