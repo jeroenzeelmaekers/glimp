@@ -65,7 +65,7 @@ permission beyond Screen Recording and Accessibility.
 
 ### Saving and automation
 
-- [ ] File name template with date, app name and counter
+- [x] File name template with date, app name and counter
   ([#28](https://github.com/jeroenzeelmaekers/glimp/issues/28))
 - [ ] Capture from the command line (`--capture area`) and a URL scheme
   ([#29](https://github.com/jeroenzeelmaekers/glimp/issues/29))

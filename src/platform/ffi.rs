@@ -78,6 +78,7 @@ unsafe extern "C" {
     pub(super) static kCGWindowOwnerPID: *const c_void;
     pub(super) static kCGWindowBounds: *const c_void;
     pub(super) static kCGWindowAlpha: *const c_void;
+    pub(super) static kCGWindowOwnerName: *const c_void;
 }
 
 #[link(name = "ImageIO", kind = "framework")]

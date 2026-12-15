@@ -396,7 +396,11 @@ fn saving(s: &Root, t: &Theme) -> El {
         |n| n.to_string_lossy().into_owned(),
     );
     let formats: Vec<(&'static str, bool)> = Format::ALL.iter().map(|f| (f.label(), *f == p.format)).collect();
-    let example = crate::capture::file::file_name(&p.file_prefix, "2026-12-14 at 15.42.10", p.format);
+    let example = format!(
+        "{}.{}",
+        crate::capture::file::stem(&p.file_prefix, "2026-12-14 at 15.42.10", "Safari", 1),
+        p.format.extension()
+    );
     col().w_full().gap(20.0).child(
         ui::section("Files", t).child(
             ui::group(t)
@@ -429,7 +433,7 @@ fn saving(s: &Root, t: &Theme) -> El {
                 )
                 .child(ui::divider(t))
                 .child(
-                    ui::row("File name prefix", t).child(
+                    ui::row("File name", t).child(
                         el().key("prefix-field")
                             .w(180.0)
                             .h(metric::CONTROL_H)
@@ -449,7 +453,7 @@ fn saving(s: &Root, t: &Theme) -> El {
                             .child(
                                 text_input(&s.prefix, type_::BODY)
                                     .key("prefix")
-                                    .label("File name prefix")
+                                    .label("File name")
                                     .w_full()
                                     .placeholder("None", t.tertiary)
                                     .color(t.label)
@@ -472,7 +476,11 @@ fn saving(s: &Root, t: &Theme) -> El {
                             .max_w(300.0),
                     ),
                 ),
-        ),
+        )
+        .child(footnote(
+            "Plain text is a prefix before the date and time. Or build the name from {date}, {time}, {app} (the app in front) and {counter} (the first number not yet in the folder).",
+            t,
+        )),
     )
 }
 
