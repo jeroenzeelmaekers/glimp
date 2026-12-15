@@ -694,3 +694,52 @@ fn picking_a_colour_never_leaves_a_selection_behind() {
         "a drag picks an average"
     );
 }
+
+#[test]
+fn the_ruler_measures_along_the_longer_axis_and_offers_a_stamp() {
+    let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
+    p.begin(Mode::Ruler, Vec::new());
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
+    rt.frame(0.0);
+    rt.pointer_down(100.0, 100.0);
+    rt.pointer_move(200.0, 104.0);
+    rt.pointer_move(300.0, 110.0);
+    rt.frame(0.0);
+    assert!(rt.find("ruler-readout").is_some(), "the length follows the pointer");
+    rt.pointer_up(300.0, 110.0);
+    rt.frame(0.0);
+    let r = rt.state.ruler.expect("measured");
+    assert_eq!((r.a, r.b, r.done), ([100.0, 100.0], [300.0, 100.0], true));
+    assert_eq!(r.label(), "200 pt");
+    for key in ["ruler-line", "ruler-length", "ruler-copy", "ruler-stamp"] {
+        assert!(rt.find(key).is_some(), "{key} is shown");
+    }
+    assert_eq!(rt.state.sel, None, "no selection is made");
+    drag(&mut rt, (400.0, 100.0), (410.0, 300.0));
+    assert_eq!(
+        rt.state.ruler.map(|r| r.b),
+        Some([400.0, 300.0]),
+        "a new measurement, vertical"
+    );
+}
+
+#[test]
+fn a_stamp_takes_the_measurement_with_room_around_it() {
+    use super::ruler::Ruler;
+    let r = Ruler {
+        a: [10.0, 100.0],
+        b: [210.0, 100.0],
+        done: true,
+    };
+    let area = r.stamp_area(B);
+    assert_eq!(area, [0.0, 68.0, 242.0, 64.0], "clipped at the display's edge");
+    assert_eq!(r.within(area), [[10.0, 32.0], [210.0, 32.0]]);
+}

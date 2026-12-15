@@ -32,6 +32,7 @@ const ITEMS: &[(&str, &str, &str)] = &[
     ("clipboard", "Open Clipboard Image", "doc.on.clipboard"),
     ("text", "Capture Text", "text.viewfinder"),
     ("colour", "Pick Colour", "eyedropper"),
+    ("ruler", "Measure", "ruler"),
 ];
 
 fn symbol(title: &str) -> Option<&'static str> {
@@ -64,6 +65,7 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("timed", &prefs.shortcut_timed),
         item("text", &prefs.shortcut_text),
         item("colour", &prefs.shortcut_colour),
+        item("ruler", &prefs.shortcut_ruler),
         TrayItem::Separator,
         item("clipboard", &prefs.shortcut_clipboard),
         item("restore", ""),
@@ -102,6 +104,7 @@ pub fn install(prefs: &Prefs) {
                 "timed" => hub::start(Mode::Timed),
                 "text" => hub::start(Mode::Text),
                 "colour" => hub::start(Mode::Colour),
+                "ruler" => hub::start(Mode::Ruler),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
                 "clipboard" => hub::open_clipboard(),

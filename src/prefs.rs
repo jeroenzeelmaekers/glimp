@@ -43,6 +43,7 @@ pub struct Prefs {
     pub shortcut_clipboard: String,
     pub shortcut_text: String,
     pub shortcut_colour: String,
+    pub shortcut_ruler: String,
 }
 
 impl Default for Prefs {
@@ -74,6 +75,7 @@ impl Default for Prefs {
             shortcut_clipboard: String::new(),
             shortcut_text: String::new(),
             shortcut_colour: String::new(),
+            shortcut_ruler: String::new(),
         }
     }
 }
@@ -92,6 +94,7 @@ impl Prefs {
             Mode::Timed => &self.shortcut_timed,
             Mode::Text => &self.shortcut_text,
             Mode::Colour => &self.shortcut_colour,
+            Mode::Ruler => &self.shortcut_ruler,
         }
     }
 
@@ -107,6 +110,7 @@ impl Prefs {
             Mode::Timed => &mut self.shortcut_timed,
             Mode::Text => &mut self.shortcut_text,
             Mode::Colour => &mut self.shortcut_colour,
+            Mode::Ruler => &mut self.shortcut_ruler,
         }
     }
 
@@ -172,6 +176,7 @@ impl Prefs {
                 "shortcut_clipboard" => p.shortcut_clipboard = value.into(),
                 "shortcut_text" => p.shortcut_text = value.into(),
                 "shortcut_colour" => p.shortcut_colour = value.into(),
+                "shortcut_ruler" => p.shortcut_ruler = value.into(),
                 _ => {}
             }
         }
@@ -180,7 +185,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\nmagnifier = {}\ncrosshair = {}\nfreeze_screen = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_clipboard = {}\nshortcut_text = {}\nshortcut_colour = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\nmagnifier = {}\ncrosshair = {}\nfreeze_screen = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_clipboard = {}\nshortcut_text = {}\nshortcut_colour = {}\nshortcut_ruler = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -209,6 +214,7 @@ impl Prefs {
             self.shortcut_clipboard,
             self.shortcut_text,
             self.shortcut_colour,
+            self.shortcut_ruler,
         )
     }
 }
@@ -254,6 +260,7 @@ mod tests {
             shortcut_clipboard: "alt+v".into(),
             shortcut_text: "alt+shift+t".into(),
             shortcut_colour: "alt+shift+c".into(),
+            shortcut_ruler: "alt+shift+r".into(),
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
     }

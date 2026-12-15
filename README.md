@@ -55,6 +55,10 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   in it, and copies it to the clipboard. Recognition runs on the Mac with Vision.
 - **Colour**: **Pick Colour** copies the colour under the pointer as hex (`#1E90FF`) when you
   click, or the average colour of the area when you drag.
+- **Measure**: drag between two points, or two edges it snaps to, to measure the distance
+  across or down in points. **Copy** copies it; **Stamp** (<kbd>Return</kbd>) captures the
+  part of the screen around it and opens it in the editor with the line and its length drawn
+  on, still editable.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
   stays until closed, or closes on its own after a time set in **Settings › General**, but
   not while the pointer is on it.
@@ -146,6 +150,7 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Open clipboard image | None |
 | Capture text | None |
 | Pick colour | None |
+| Measure | None |
 
 Change or clear them in **Settings › Shortcuts**.
 

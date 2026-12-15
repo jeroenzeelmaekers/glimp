@@ -15,10 +15,11 @@ pub enum Mode {
     Timed,
     Text,
     Colour,
+    Ruler,
 }
 
 impl Mode {
-    pub const SHORTCUT_ORDER: [Mode; 9] = [
+    pub const SHORTCUT_ORDER: [Mode; 10] = [
         Mode::Area,
         Mode::Region,
         Mode::Window,
@@ -28,6 +29,7 @@ impl Mode {
         Mode::Timed,
         Mode::Text,
         Mode::Colour,
+        Mode::Ruler,
     ];
 
     pub fn title(self) -> &'static str {
@@ -41,6 +43,7 @@ impl Mode {
             Mode::Timed => "Capture with timer",
             Mode::Text => "Capture text",
             Mode::Colour => "Pick colour",
+            Mode::Ruler => "Measure",
         }
     }
 }

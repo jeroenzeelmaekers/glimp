@@ -80,6 +80,7 @@ const SCROLL_FINISH: u8 = 1;
 const SCROLL_CANCEL: u8 = 2;
 const SCROLL_POLL: Duration = Duration::from_millis(4);
 const SCROLL_REPORT: Duration = Duration::from_millis(80);
+static STAMP: Mutex<Option<([[f32; 2]; 2], String)>> = Mutex::new(None);
 static FROZEN: Mutex<Vec<([f64; 4], Arc<Shot>)>> = Mutex::new(Vec::new());
 static SCROLL_AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const AUTO_EVERY: Duration = Duration::from_millis(16);
@@ -193,12 +194,12 @@ pub fn start(mode: Mode) {
                 capture(display, mode);
             }
         }
-        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Text | Mode::Colour => {
+        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Text | Mode::Colour | Mode::Ruler => {
             let windows = platform::screen::window_list();
             let region = matches!(mode, Mode::Region | Mode::Scrolling);
             let (snap, adjust, padding) = {
                 let p = prefs();
-                (region && p.snap_area, region, p.area_padding)
+                ((region || mode == Mode::Ruler) && p.snap_area, region, p.area_padding)
             };
             let (magnifier, crosshair, freeze) = {
                 let p = prefs();
@@ -507,7 +508,7 @@ pub fn finish_pick(area: [f64; 4], mode: Mode) {
     match frozen {
         Some(shot) => {
             crate::capture::watch::end_any();
-            worker("glimp.capture", move || deliver(shot));
+            worker("glimp.capture", move || captured(shot, mode));
         }
         None => capture(area, mode),
     }
@@ -529,12 +530,19 @@ fn capture(area: [f64; 4], mode: Mode) {
         };
         crate::capture::watch::end_any();
         match shot {
-            Ok(shot) if mode == Mode::Text => read_text(&shot),
-            Ok(shot) if mode == Mode::Colour => copy_colour(&shot),
-            Ok(shot) => deliver(shot),
+            Ok(shot) => captured(shot, mode),
             Err(err) => capture_failed(format!("Couldn't capture: {err}")),
         }
     });
+}
+
+fn captured(shot: Shot, mode: Mode) {
+    match mode {
+        Mode::Text => read_text(&shot),
+        Mode::Colour => copy_colour(&shot),
+        Mode::Ruler => stamp(shot),
+        _ => deliver(shot),
+    }
 }
 
 pub fn begin_scroll(area: [f64; 4], display: [f64; 4]) {
@@ -748,6 +756,51 @@ fn copy_colour(shot: &Shot) {
     toast_done(format!("Copied {hex}"));
 }
 
+pub fn stamp_ruler(area: [f64; 4], line: [[f32; 2]; 2], label: String) {
+    *STAMP.lock().unwrap_or_else(|e| e.into_inner()) = Some((line, label));
+    finish_pick(area, Mode::Ruler);
+}
+
+pub fn copy_measurement(label: String) {
+    cancel_pick();
+    let Some(hub) = get() else { return };
+    let copied = label.clone();
+    hub.root.update(move |_, _| {
+        platform::copy_text(&copied);
+    });
+    toast_done(format!("Copied {label}"));
+}
+
+fn stamp(shot: Shot) {
+    let Some((line, label)) = STAMP.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        return deliver(shot);
+    };
+    let Some(hub) = get() else { return };
+    open_editor(shot);
+    hub.editor.update(move |e, _| {
+        for ann in measurement_marks(line, label) {
+            e.place(ann);
+        }
+    });
+}
+
+fn measurement_marks([a, b]: [[f32; 2]; 2], label: String) -> [editor::annot::Annotation; 2] {
+    use editor::annot::{Annotation, Look, PALETTE, Tool, WIDTHS};
+    let color = PALETTE[0].1;
+    let mut line = Annotation::new(Tool::Line, a, color, WIDTHS[0]);
+    line.b = b;
+    let horizontal = a[1] == b[1];
+    let at = if horizontal {
+        [a[0].min(b[0]) + 4.0, a[1] + 8.0]
+    } else {
+        [a[0] + 8.0, a[1].min(b[1]) + 4.0]
+    };
+    let mut tag = Annotation::new(Tool::Text, at, color, WIDTHS[0]);
+    tag.text = label;
+    tag.look = Look::Label;
+    [line, tag]
+}
+
 fn deliver(shot: Shot) {
     let Some(hub) = get() else { return };
     crate::diag::trace::mark_with(|| format!("captured {}×{}", shot.width, shot.height));
@@ -919,6 +972,16 @@ pub fn quit() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_stamped_measurement_is_a_line_and_its_label_beside_it() {
+        let [line, tag] = super::measurement_marks([[32.0, 40.0], [232.0, 40.0]], "200 pt".into());
+        assert_eq!((line.a, line.b), ([32.0, 40.0], [232.0, 40.0]));
+        assert_eq!(tag.text, "200 pt");
+        assert!(tag.a[1] > 40.0, "below a horizontal line");
+        let [_, tag] = super::measurement_marks([[40.0, 32.0], [40.0, 132.0]], "100 pt".into());
+        assert!(tag.a[0] > 40.0, "beside a vertical line");
+    }
+
     #[test]
     fn the_text_in_a_capture_is_read_on_the_device() {
         let shot = crate::editor::render_demo().expect("the demo renders");

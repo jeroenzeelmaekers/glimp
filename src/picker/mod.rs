@@ -1,5 +1,6 @@
 mod geometry;
 pub mod precision;
+pub mod ruler;
 pub mod snap;
 #[cfg(test)]
 mod tests;
@@ -69,6 +70,7 @@ pub struct Picker {
     pub still: Option<precision::Still>,
     pub lock: Lock,
     pub countdown: Option<u32>,
+    pub ruler: Option<ruler::Ruler>,
 }
 
 impl Picker {
@@ -101,6 +103,7 @@ impl Picker {
             still: None,
             lock: Lock::Free,
             countdown: None,
+            ruler: None,
         }
     }
 
@@ -125,6 +128,7 @@ impl Picker {
         self.scroll = None;
         self.still = None;
         self.countdown = None;
+        self.ruler = None;
     }
 
     pub fn reset(&mut self) {
@@ -156,8 +160,17 @@ impl Picker {
         }
     }
 
+    pub fn stamp_ruler(&mut self) {
+        if let Some(r) = self.ruler.filter(|r| r.done) {
+            let area = r.stamp_area(self.size());
+            hub::stamp_ruler(self.global(area), r.within(area), r.label());
+        }
+    }
+
     pub fn confirm(&mut self) {
-        if self.scroll.is_some() {
+        if self.mode == Mode::Ruler {
+            self.stamp_ruler();
+        } else if self.scroll.is_some() {
             hub::finish_scroll();
         } else if let (true, Some(rect)) = (self.adjusting, self.sel) {
             let area = self.global(self.padded(rect));
@@ -363,6 +376,38 @@ fn on_drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
     s.selection_changed();
 }
 
+fn measure(s: &mut Picker, d: &rune::Drag, raw: [f32; 2], free: bool) {
+    let (p, _) = s.snap_point(
+        if d.phase == Phase::Down {
+            [d.start_x, d.start_y]
+        } else {
+            raw
+        },
+        free,
+    );
+    let p = [p[0].round(), p[1].round()];
+    s.pointer = Some(p);
+    s.hover = Some(raw);
+    if d.phase == Phase::Down {
+        hub::picker_started(s.display);
+        s.ruler = Some(ruler::Ruler::new(p));
+        s.dragging = true;
+        return;
+    }
+    let Some(r) = s.ruler.as_mut().filter(|r| !r.done) else {
+        return;
+    };
+    r.reach(p);
+    if d.phase == Phase::Up {
+        s.dragging = false;
+        if d.cancelled() || r.length() < 1.0 {
+            s.ruler = None;
+        } else {
+            r.done = true;
+        }
+    }
+}
+
 fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
     tx.instant();
     let bounds = s.size();
@@ -377,6 +422,9 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
     }
     let mods = tx.mods();
     let raw = [d.x, d.y];
+    if s.mode == Mode::Ruler {
+        return measure(s, d, raw, mods.cmd);
+    }
     if d.phase == Phase::Down {
         begin_gesture(s, [d.start_x, d.start_y], d.clicks, mods.cmd);
         s.dragging = s.gesture != Gesture::None;

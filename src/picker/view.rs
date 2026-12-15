@@ -10,6 +10,7 @@ use crate::ui::theme::{Theme, metric, type_};
 use crate::{hub, ui};
 
 use super::geometry::window_under;
+use super::ruler::Ruler;
 use super::{Gesture, Lock, Picker, Scrolling, on_drag, precision};
 
 const IDLE_VEIL: f32 = 0.01;
@@ -456,6 +457,87 @@ fn countdown_view(left: u32, (sw, sh): (f32, f32), t: &Theme) -> El {
     )
 }
 
+fn ruler_marks(r: Ruler, t: &Theme) -> Vec<El> {
+    let ink = Ink::of(t);
+    let [x, y, w, h] = r.span();
+    let tick = |key: &'static str, [px, py]: [f32; 2]| {
+        let (tw, th) = if r.horizontal() { (1.0, 11.0) } else { (11.0, 1.0) };
+        el().key(key)
+            .absolute(px - tw / 2.0, py - th / 2.0)
+            .size(tw, th)
+            .fill(t.accent)
+            .outline(ink.dark_w, 0.0, ink.dark)
+            .inert()
+    };
+    vec![
+        el().key("ruler-line")
+            .role("img")
+            .label(format!("Measured {}", r.label()))
+            .absolute(x - 0.5, y - 0.5)
+            .size(w + 1.0, h + 1.0)
+            .fill(t.accent)
+            .outline(ink.dark_w, 0.0, ink.dark)
+            .inert(),
+        tick("ruler-a", r.a),
+        tick("ruler-b", r.b),
+    ]
+}
+
+fn ruler_bar(r: Ruler, stage: (f32, f32), t: &Theme) -> El {
+    let bar_h = metric::BAR_H;
+    let item_radius = metric::concentric(bar_h / 2.0, metric::BAR_INSET);
+    let label = r.label();
+    let piece = |key: &'static str| {
+        surface(
+            row().key(key).h(bar_h).px(metric::BAR_INSET).items_center(),
+            bar_h / 2.0,
+            t,
+        )
+        .hit()
+        .cursor(Cursor::Default)
+    };
+    let slot = |key: &'static str, name: &'static str, help: &'static str| {
+        ui::bar_slot(key, help.into(), false, t)
+            .label(name)
+            .w_fit()
+            .px(12.0)
+            .radius(item_radius)
+            .child(text(name).font(type_::BODY).color(t.label))
+    };
+    let length = piece("ruler-length-group")
+        .child(
+            text(label.clone())
+                .key("ruler-length")
+                .role("status")
+                .font(type_::BODY.features("'tnum' 1"))
+                .color(t.label)
+                .pl(10.0)
+                .pr(8.0),
+        )
+        .child(
+            slot("ruler-copy", "Copy", "Copy the Measurement").on_press(|s: &mut Picker| {
+                if let Some(r) = s.ruler {
+                    hub::copy_measurement(r.label());
+                }
+            }),
+        );
+    let cancel = piece("ruler-cancel-group")
+        .child(slot("ruler-cancel", "Cancel", "Cancel (Escape)").on_press(|_: &mut Picker| hub::cancel_pick()));
+    let stamp = surface(el().key("ruler-stamp-glass").h(bar_h), bar_h / 2.0, t)
+        .hit()
+        .cursor(Cursor::Default)
+        .child(
+            ui::bar_prominent("ruler-stamp", "Stamp", t)
+                .help("Capture It with the Measurement Drawn On (Return)")
+                .on_press(|s: &mut Picker| s.stamp_ruler()),
+        );
+    let est = 2.0 * metric::BAR_INSET * 3.0 + 2.0 * metric::BAR_GAP + 7.6 * (label.len() + 16) as f32 + 140.0;
+    place_bar("ruler-bar", "Measurement", est, r.span(), stage, t)
+        .child(length)
+        .child(cancel)
+        .child(stamp)
+}
+
 pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
     let (sw, sh) = cx.window_size();
     let t = Theme::of(cx);
@@ -499,6 +581,22 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
                 .filter(|still| still.frozen)
                 .map(|still| precision::backdrop(still, (sw, sh))),
         );
+    if let Some(r) = s.ruler {
+        root = root.fill(Color::BLACK.alpha(IDLE_VEIL)).children(ruler_marks(r, &t));
+        return if r.done && !s.dragging {
+            root.child(ruler_bar(r, (sw, sh), &t))
+        } else {
+            let at = s.pointer.unwrap_or(r.b);
+            root.child(readout(
+                "ruler-readout",
+                &[("", r.label())],
+                at,
+                [1.0, 1.0],
+                (sw, sh),
+                &t,
+            ))
+        };
+    }
 
     match s.sel {
         Some([x, y, w, h]) => {
