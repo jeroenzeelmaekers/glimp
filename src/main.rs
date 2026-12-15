@@ -399,6 +399,7 @@ fn main() {
                             "scrolling" => hub::start(Mode::Scrolling),
                             "previous" => hub::start(Mode::Previous),
                             "timed" => hub::start(Mode::Timed),
+                            "colour" => hub::start(Mode::Colour),
                             "cancel" => hub::cancel_pick(),
                             "release" => hub::finish_pick([200.0, 150.0, 640.0, 420.0], Mode::Area),
                             "release-all" => hub::finish_pick(platform::screen::main_display_bounds(), Mode::Area),

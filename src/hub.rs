@@ -141,7 +141,7 @@ pub fn start(mode: Mode) {
                 capture(display, mode);
             }
         }
-        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling => {
+        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Colour => {
             let windows = platform::screen::window_list();
             let region = matches!(mode, Mode::Region | Mode::Scrolling);
             let (snap, adjust, padding) = {
@@ -388,7 +388,6 @@ pub fn finish_pick(area: [f64; 4], mode: Mode) {
 }
 
 fn capture(area: [f64; 4], mode: Mode) {
-    let _ = mode;
     crate::diag::trace::mark("capture begins");
     worker("glimp.capture", move || {
         let shot = match crate::capture::watch::grab(area) {
@@ -404,6 +403,7 @@ fn capture(area: [f64; 4], mode: Mode) {
         };
         crate::capture::watch::end_any();
         match shot {
+            Ok(shot) if mode == Mode::Colour => copy_colour(&shot),
             Ok(shot) => deliver(shot),
             Err(err) => capture_failed(format!("Couldn't capture: {err}")),
         }
@@ -588,6 +588,16 @@ fn capture_failed(message: String) {
     } else {
         toast::show(toast::Kind::Error, message);
     }
+}
+
+fn copy_colour(shot: &Shot) {
+    let hex = crate::capture::colour::hex(crate::capture::colour::average(shot));
+    let Some(hub) = get() else { return };
+    let copied = hex.clone();
+    hub.root.update(move |_, _| {
+        platform::copy_text(&copied);
+    });
+    toast_done(format!("Copied {hex}"));
 }
 
 fn deliver(shot: Shot) {
