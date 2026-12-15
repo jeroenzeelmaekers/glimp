@@ -36,7 +36,7 @@ permission beyond Screen Recording and Accessibility.
 
 ### Picker and capture
 
-- [ ] Colour picker: copy the colour under the pointer, or the average colour of an area
+- [x] Colour picker: copy the colour under the pointer, or the average colour of an area
   ([#16](https://github.com/jeroenzeelmaekers/glimp/issues/16))
 - [ ] Screen ruler: measure the distance between elements and stamp it on the image
   ([#17](https://github.com/jeroenzeelmaekers/glimp/issues/17))

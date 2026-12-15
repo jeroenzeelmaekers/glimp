@@ -550,3 +550,34 @@ fn a_countdown_shows_the_seconds_left_and_lets_clicks_through() {
     rt.state.reset();
     assert_eq!(rt.state.countdown, None, "ending it clears the countdown");
 }
+
+#[test]
+fn picking_a_colour_never_leaves_a_selection_behind() {
+    let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
+    p.begin(Mode::Colour, Vec::new());
+    p.adjust = false;
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
+    rt.frame(0.0);
+    rt.pointer_down(100.0, 100.0);
+    rt.pointer_up(100.0, 100.0);
+    rt.frame(0.0);
+    assert_eq!(
+        (rt.state.sel, rt.state.adjusting),
+        (None, false),
+        "a click picks one point"
+    );
+    drag(&mut rt, (100.0, 100.0), (300.0, 250.0));
+    assert_eq!(
+        (rt.state.sel, rt.state.adjusting),
+        (None, false),
+        "a drag picks an average"
+    );
+}

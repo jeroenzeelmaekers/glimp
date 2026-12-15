@@ -43,6 +43,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Self-timer**: **Capture with Timer** counts down 3, 5 or 10 seconds, then captures the
   display under the pointer, so a menu or hover state can be set up first. Set the delay in
   **Settings › General**; <kbd>Esc</kbd> or **Cancel** stops it.
+- **Colour**: **Pick Colour** copies the colour under the pointer as hex (`#1E90FF`) when you
+  click, or the average colour of the area when you drag.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
   stays until closed, or closes on its own after a time set in **Settings › General**, but
   not while the pointer is on it.
@@ -117,6 +119,7 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture window | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>5</kbd> |
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 | Capture with timer | None |
+| Pick colour | None |
 
 Change or clear them in **Settings › Shortcuts**.
 
