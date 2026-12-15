@@ -37,12 +37,14 @@ seconds either way.
 
 ```sh
 cargo run                      # debug build, runs from the terminal
-cargo run -- --settings        # the same, opening Settings on launch
+cargo run -- --settings        # the same, opening Settings on launch (debug builds only)
 ./scripts/bundle.sh            # release build as target/Glimp.app
 ./scripts/install.sh           # builds, copies to /Applications/Glimp.app and opens it
 ```
 
-Under `cargo run` the Screen Recording permission belongs to the terminal, not to Glimp.
+> [!NOTE]
+> Under `cargo run` the Screen Recording permission belongs to the terminal, not to Glimp.
+
 `GLIMP_TRACE`, `GLIMP_AUTO` and `--bench` are described under [Performance](performance.md).
 
 ## Headless snapshots
@@ -56,7 +58,10 @@ cargo run -- --list-windows                            # settings, editor, picke
 ```
 
 `--snap` renders a surface with Rune's real renderer and `--scene` picks a prepared state; both
-are in debug builds only. Take a snapshot before and after any change to the interface.
+are in debug builds only.
+
+> [!IMPORTANT]
+> Take a snapshot before and after any change to the interface.
 
 - Native glass never renders headlessly, so glass shows its flat fallback fill.
 - `GLIMP_ACCESS=rt,ic,rm` turns on Reduce Transparency, Increase Contrast and Reduce Motion.

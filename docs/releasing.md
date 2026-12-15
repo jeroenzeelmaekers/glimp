@@ -30,7 +30,10 @@ Every secret is optional. Set them with `gh secret set <NAME>`.
 A downloaded app only opens without complaint when it is signed with a Developer ID and
 notarized by Apple. That needs an Apple Developer Program membership. An unsigned release
 installs, but macOS refuses to open it until it is cleared by hand; the workflow says so in the
-release notes:
+release notes.
+
+> [!WARNING]
+> Until releases are notarized, clear the quarantine flag after installing:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Glimp.app

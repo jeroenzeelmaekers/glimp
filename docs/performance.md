@@ -60,8 +60,12 @@ GLIMP_TRACE=1 target/release/glimp             # one line per step, with millise
 GLIMP_TRACE=1 GLIMP_AUTO=area,w1500,release,w1500,fullscreen target/release/glimp
 ```
 
-`GLIMP_AUTO` runs steps without a hand on the mouse, for tracing. It captures for real:
-thumbnails appear, and the clipboard is written if the preferences say so.
+`GLIMP_AUTO` runs steps without a hand on the mouse, for tracing. It only runs with
+`GLIMP_TRACE` set.
+
+> [!CAUTION]
+> `GLIMP_AUTO` captures for real: thumbnails appear, and the clipboard is written if the
+> preferences say so.
 
 | Step | Does |
 | --- | --- |
