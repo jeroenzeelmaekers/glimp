@@ -48,6 +48,10 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Self-timer**: **Capture with Timer** counts down 3, 5 or 10 seconds, then captures the
   display under the pointer, so a menu or hover state can be set up first. Set the delay in
   **Settings › General**; <kbd>Esc</kbd> or **Cancel** stops it.
+- **Measure**: drag between two points, or two edges it snaps to, to measure the distance
+  across or down in points. **Copy** copies it; **Stamp** (<kbd>Return</kbd>) captures the
+  part of the screen around it and opens it in the editor with the line and its length drawn
+  on, still editable.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
   stays until closed, or closes on its own after a time set in **Settings › General**, but
   not while the pointer is on it.
@@ -126,6 +130,7 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 | Capture previous area | None |
 | Capture with timer | None |
+| Measure | None |
 
 Change or clear them in **Settings › Shortcuts**.
 

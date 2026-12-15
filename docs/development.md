@@ -98,7 +98,7 @@ when the design changes.
 | `src/settings.rs` | The Settings window |
 | `src/platform/` | Everything that calls macOS directly, one file per thing asked of it: `screen.rs` (ScreenCaptureKit, displays, windows), `permission.rs`, `image.rs` (ImageIO), `pointer.rs`, `appearance.rs` (system colours, menu symbols), `apps.rs` (the app in front, for file names), `paths.rs`, `text.rs` (Vision, reading text on-device); `ffi.rs` holds the C declarations they share |
 | `src/capture/` | The capture `Mode`; `shot.rs`, the captured image; `file.rs`, encoding, naming and writing it; `watch.rs`, the live look at the displays while an area is picked; `scroll.rs`, joining the frames of a scrolling capture into one image |
-| `src/picker/` | The area and window picker overlay: its state and gestures (`mod.rs`), `geometry.rs`, `view.rs`, and `snap.rs`, its snapping to edges |
+| `src/picker/` | The area and window picker overlay: its state and gestures (`mod.rs`), `geometry.rs`, `view.rs`, `snap.rs`, its snapping to edges, and `ruler.rs`, the screen ruler |
 | `src/editor/` | The editor: its state and commands (`mod.rs`), `stage.rs`, `gestures.rs`, `toolbar.rs`, `demo.rs`; `annot.rs`, the annotation model and geometry; `transform.rs`, rotating, flipping and resizing; `redact.rs`, finding text and sensitive strings to cover; `typeset.rs`, measuring and drawing text with CoreText; `render.rs`, full-resolution export with CoreGraphics |
 | `src/surfaces/` | `tray.rs`, the menu bar item; `quick.rs`, the floating thumbnail; `toast.rs`, the confirmation toast |
 | `src/ui/` | Controls; `theme.rs`, HIG colours, type and metrics; `icons.rs` |

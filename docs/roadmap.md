@@ -38,7 +38,7 @@ permission beyond Screen Recording and Accessibility.
 
 - [ ] Colour picker: copy the colour under the pointer, or the average colour of an area
   ([#16](https://github.com/jeroenzeelmaekers/glimp/issues/16))
-- [ ] Screen ruler: measure the distance between elements and stamp it on the image
+- [x] Screen ruler: measure the distance between elements and stamp it on the image
   ([#17](https://github.com/jeroenzeelmaekers/glimp/issues/17))
 - [ ] Window capture options: transparent background with a shadow toggle, or a padded backdrop
   ([#18](https://github.com/jeroenzeelmaekers/glimp/issues/18))

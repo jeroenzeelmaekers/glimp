@@ -243,7 +243,7 @@ impl Editor {
         }
     }
 
-    fn place(&mut self, ann: Annotation) {
+    pub fn place(&mut self, ann: Annotation) {
         self.checkpoint();
         self.doc.items.push(ann);
         self.sync();
