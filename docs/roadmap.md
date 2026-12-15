@@ -54,7 +54,7 @@ permission beyond Screen Recording and Accessibility.
   ([#22](https://github.com/jeroenzeelmaekers/glimp/issues/22))
 - [x] Redact only the text in an area, and detect emails and keys automatically
   ([#23](https://github.com/jeroenzeelmaekers/glimp/issues/23))
-- [ ] Editable project file: save a capture with its annotations still live
+- [x] Editable project file: save a capture with its annotations still live
   ([#24](https://github.com/jeroenzeelmaekers/glimp/issues/24))
 
 ### Thumbnail
