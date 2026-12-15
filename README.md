@@ -48,6 +48,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Self-timer**: **Capture with Timer** counts down 3, 5 or 10 seconds, then captures the
   display under the pointer, so a menu or hover state can be set up first. Set the delay in
   **Settings › General**; <kbd>Esc</kbd> or **Cancel** stops it.
+- **Text**: **Capture Text** reads the text in the area you drag, and any QR code or barcode
+  in it, and copies it to the clipboard. Recognition runs on the Mac with Vision.
 - **Colour**: **Pick Colour** copies the colour under the pointer as hex (`#1E90FF`) when you
   click, or the average colour of the area when you drag.
 - **Measure**: drag between two points, or two edges it snaps to, to measure the distance
@@ -59,11 +61,16 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   not while the pointer is on it.
   **Restore Thumbnail** in the menu bar brings back the one closed last.
   Drag it against the screen edge to dismiss it.
+- **Pin**: the pin on a thumbnail keeps the capture floating above other windows. Drag it to
+  move it and pull its edges to resize it; on hover, the droplet steps its opacity (100, 75, 50,
+  25 %), the lock lets clicks through to the app underneath, and <kbd>Esc</kbd> or the cross
+  closes it. **Unlock Pinned Captures** and **Close Pinned Captures** are in the menu bar.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
-  opens any image file (`--open`, or **Open With** in Finder). Rectangles and ellipses can be
-  filled, an arrow bends into a curve by its middle handle, and text comes plain, as a label or on
-  a card (**Style**). **Save Project…** keeps the capture and its marks apart in a `.glimp` file
+  opens any image file (`--open`, or **Open With** in Finder), and the image on the clipboard
+  (**Open Clipboard Image** in the menu bar, or a shortcut set in **Settings › Shortcuts**).
+  Rectangles and ellipses can be filled, an arrow bends into a curve by its middle handle, and
+  text comes plain, as a label or on a card (**Style**). **Save Project…** keeps the capture and its marks apart in a `.glimp` file
   that reopens with everything still editable ([format](docs/project-file.md)).
 - **Redaction**: pixelate and blur can cover only the text in an area (**Style › Text Only**),
   and one action finds emails, keys, tokens and card numbers and covers them all. Text is read
@@ -73,7 +80,7 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   is a prefix before the date and time, or a template built from `{date}`, `{time}`, `{app}`
   (the app in front) and `{counter}` (the first number not yet in the save folder).
 
-Not built yet: screen recording, pinning a screenshot, a magnifier in the picker, capture
+Not built yet: screen recording, a magnifier in the picker, capture
 history, cloud upload, notarization and an Intel build.
 
 ## Install
@@ -135,6 +142,8 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 | Capture previous area | None |
 | Capture with timer | None |
+| Open clipboard image | None |
+| Capture text | None |
 | Pick colour | None |
 | Measure | None |
 

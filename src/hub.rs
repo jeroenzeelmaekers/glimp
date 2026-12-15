@@ -110,6 +110,57 @@ pub fn toast_error(text: String) {
     toast::show(toast::Kind::Error, text);
 }
 
+static CLIPBOARD_SHORTCUT: Mutex<Option<ShortcutId>> = Mutex::new(None);
+
+fn register_clipboard(hub: &Hub, shortcut: Shortcut) -> Result<ShortcutId, ShortcutError> {
+    hub.root.register_shortcut_named(
+        shortcut,
+        "glimp.clipboard".to_string(),
+        "Open clipboard image",
+        |_, _| open_clipboard(),
+    )
+}
+
+pub fn register_clipboard_shortcut() -> Option<ShortcutError> {
+    let hub = get()?;
+    let shortcut = prefs().shortcut_clipboard.parse::<Shortcut>().ok()?;
+    match register_clipboard(hub, shortcut) {
+        Ok(id) => {
+            *CLIPBOARD_SHORTCUT.lock().unwrap_or_else(|e| e.into_inner()) = Some(id);
+            None
+        }
+        Err(err) => Some(err),
+    }
+}
+
+pub fn set_clipboard_shortcut(next: Option<&Shortcut>) -> Result<(), ShortcutError> {
+    let Some(hub) = get() else { return Ok(()) };
+    let new_id = next
+        .map(|shortcut| register_clipboard(hub, shortcut.clone()))
+        .transpose()?;
+    let old = std::mem::replace(
+        &mut *CLIPBOARD_SHORTCUT.lock().unwrap_or_else(|e| e.into_inner()),
+        new_id,
+    );
+    if let Some(old) = old {
+        let _ = hub.root.unregister_shortcut(old);
+    }
+    Ok(())
+}
+
+pub fn open_clipboard() {
+    match platform::clipboard_image() {
+        Some(platform::ClipboardImage::File(path)) => open_image_at(path),
+        Some(platform::ClipboardImage::Bytes(bytes)) => {
+            worker("glimp.clipboard", move || match platform::image::decode_image(&bytes) {
+                Ok(shot) => open_editor_titled(shot, "Clipboard".into()),
+                Err(err) => toast_error(format!("Couldn't open the clipboard image: {err}")),
+            })
+        }
+        None => toast_error("The clipboard holds no image".into()),
+    }
+}
+
 pub fn shortcuts_changed(prefs: &Prefs) {
     crate::surfaces::tray::refresh(prefs);
 }
@@ -142,7 +193,7 @@ pub fn start(mode: Mode) {
                 capture(display, mode);
             }
         }
-        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Colour | Mode::Ruler => {
+        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Text | Mode::Colour | Mode::Ruler => {
             let windows = platform::screen::window_list();
             let region = matches!(mode, Mode::Region | Mode::Scrolling);
             let (snap, adjust, padding) = {
@@ -407,6 +458,7 @@ fn capture(area: [f64; 4], mode: Mode) {
         };
         crate::capture::watch::end_any();
         match shot {
+            Ok(shot) if mode == Mode::Text => read_text(&shot),
             Ok(shot) if mode == Mode::Colour => copy_colour(&shot),
             Ok(shot) if mode == Mode::Ruler => stamp(shot),
             Ok(shot) => deliver(shot),
@@ -595,6 +647,27 @@ fn capture_failed(message: String) {
     }
 }
 
+fn read_text(shot: &Shot) {
+    let text = match platform::text::read(shot) {
+        Ok(found) => found.text(),
+        Err(err) => return toast_error(format!("Couldn't read the text: {err}")),
+    };
+    if text.is_empty() {
+        return toast_error("No text or code found in the area".into());
+    }
+    let lines = text.lines().count();
+    if let Some(hub) = get() {
+        hub.root.update(move |_, _| {
+            platform::copy_text(&text);
+        });
+    }
+    toast_done(if lines == 1 {
+        "Copied the text".into()
+    } else {
+        format!("Copied {lines} lines of text")
+    });
+}
+
 fn copy_colour(shot: &Shot) {
     let hex = crate::capture::colour::hex(crate::capture::colour::average(shot));
     let Some(hub) = get() else { return };
@@ -773,6 +846,12 @@ pub fn quick_emptied() {
     }
 }
 
+pub fn pin(shot: Shot) {
+    if let Some(hub) = get() {
+        hub.root.update(move |_, _| crate::surfaces::pin::open(shot));
+    }
+}
+
 pub fn open_editor(shot: Shot) {
     open_editor_titled(shot, format!("Capture {}", platform::clock_time()));
 }
@@ -823,5 +902,15 @@ mod tests {
         assert!(tag.a[1] > 40.0, "below a horizontal line");
         let [_, tag] = super::measurement_marks([[40.0, 32.0], [40.0, 132.0]], "100 pt".into());
         assert!(tag.a[0] > 40.0, "beside a vertical line");
+    }
+
+    #[test]
+    fn the_text_in_a_capture_is_read_on_the_device() {
+        let shot = crate::editor::render_demo().expect("the demo renders");
+        let found = crate::platform::text::read(&shot).expect("Vision runs");
+        assert!(
+            found.text().to_lowercase().contains("ship"),
+            "the demo's text annotation is read: {found:?}"
+        );
     }
 }

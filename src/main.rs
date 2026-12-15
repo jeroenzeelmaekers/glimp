@@ -361,6 +361,10 @@ fn main() {
                             s.recorders[at].mark_unregistered();
                         }
                     }
+                    if let Some(err) = hub::register_clipboard_shortcut() {
+                        eprintln!("glimp: Open clipboard image shortcut not registered: {err}");
+                        s.clipboard.mark_unregistered();
+                    }
                 });
             }
             let _ = rune::task::spawn("glimp.warm", || {
@@ -417,6 +421,7 @@ fn main() {
                             "scrolling" => hub::start(Mode::Scrolling),
                             "previous" => hub::start(Mode::Previous),
                             "timed" => hub::start(Mode::Timed),
+                            "text" => hub::start(Mode::Text),
                             "colour" => hub::start(Mode::Colour),
                             "ruler" => hub::start(Mode::Ruler),
                             "cancel" => hub::cancel_pick(),
