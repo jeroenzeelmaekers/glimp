@@ -60,11 +60,16 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   not while the pointer is on it.
   **Restore Thumbnail** in the menu bar brings back the one closed last.
   Drag it against the screen edge to dismiss it.
+- **Pin**: the pin on a thumbnail keeps the capture floating above other windows. Drag it to
+  move it and pull its edges to resize it; on hover, the droplet steps its opacity (100, 75, 50,
+  25 %), the lock lets clicks through to the app underneath, and <kbd>Esc</kbd> or the cross
+  closes it. **Unlock Pinned Captures** and **Close Pinned Captures** are in the menu bar.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
-  opens any image file (`--open`, or **Open With** in Finder). Rectangles and ellipses can be
-  filled, an arrow bends into a curve by its middle handle, and text comes plain, as a label or on
-  a card (**Style**). **Save Project…** keeps the capture and its marks apart in a `.glimp` file
+  opens any image file (`--open`, or **Open With** in Finder), and the image on the clipboard
+  (**Open Clipboard Image** in the menu bar, or a shortcut set in **Settings › Shortcuts**).
+  Rectangles and ellipses can be filled, an arrow bends into a curve by its middle handle, and
+  text comes plain, as a label or on a card (**Style**). **Save Project…** keeps the capture and its marks apart in a `.glimp` file
   that reopens with everything still editable ([format](docs/project-file.md)).
 - **Redaction**: pixelate and blur can cover only the text in an area (**Style › Text Only**),
   and one action finds emails, keys, tokens and card numbers and covers them all. Text is read
@@ -74,8 +79,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   is a prefix before the date and time, or a template built from `{date}`, `{time}`, `{app}`
   (the app in front) and `{counter}` (the first number not yet in the save folder).
 
-Not built yet: screen recording, pinning a screenshot, capture history,
-cloud upload, notarization and an Intel build.
+Not built yet: screen recording, capture history, cloud upload, notarization and an Intel
+build.
 
 ## Install
 
@@ -136,6 +141,7 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 | Capture previous area | None |
 | Capture with timer | None |
+| Open clipboard image | None |
 | Capture text | None |
 | Pick colour | None |
 
@@ -187,11 +193,12 @@ Click **Annotate** on a thumbnail to open it in the editor.
 
 ## Command line
 
-The app binary takes a few flags, for opening an image and checking capture without the menu
-bar:
+The app binary takes a few flags, for starting a capture, opening an image and checking capture
+without the menu bar:
 
 | Flag | Does |
 | --- | --- |
+| `--capture <mode>` | Start a capture: `area`, `region`, `window`, `fullscreen`, `scrolling`, `timed` or `previous` (the last area again). When Glimp is already running, the running app takes it |
 | `--open <image>` | Open an image file in the editor |
 | `--self-test [out.png]` | Check the Screen Recording permission, capture a corner of the screen and the front window, and write the first to `out.png` |
 | `--bench [image]` | Time each step of the capture pipeline, on a real capture or on an image ([Performance](docs/performance.md)) |
@@ -200,6 +207,17 @@ bar:
 From a source checkout, pass them after `--`, as in `cargo run -- --open shot.png`. Debug-only
 flags (`--settings`, `--snap`, `--scene`) and the `GLIMP_*` environment variables are in
 [Development](docs/development.md#running) and [Performance](docs/performance.md).
+
+Other apps and scripts can start a capture with a `glimp://capture/<mode>` link, with the same
+modes:
+
+```sh
+open glimp://capture/area
+/Applications/Glimp.app/Contents/MacOS/glimp --capture window
+```
+
+The link works once Glimp is installed as an app (`./scripts/install.sh`), which registers the
+`glimp` scheme; a link Glimp doesn't know shows an error and does nothing.
 
 ## Files
 

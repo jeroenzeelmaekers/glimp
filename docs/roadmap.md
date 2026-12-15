@@ -22,7 +22,7 @@ permission beyond Screen Recording and Accessibility.
 - [x] **Precision picker**: a magnifier and crosshair at the pointer, and a frozen screen while
   selecting, for menus, hover states and moving content.
   ([#11](https://github.com/jeroenzeelmaekers/glimp/issues/11))
-- [ ] **Pin a screenshot**: keep a capture floating above other windows, with resize, opacity and a
+- [x] **Pin a screenshot**: keep a capture floating above other windows, with resize, opacity and a
   lock mode that lets clicks through to the app underneath.
   ([#12](https://github.com/jeroenzeelmaekers/glimp/issues/12))
 - [ ] **Capture history**: reopen recent captures, with their annotations still editable. Needs a
@@ -67,9 +67,9 @@ permission beyond Screen Recording and Accessibility.
 
 - [x] File name template with date, app name and counter
   ([#28](https://github.com/jeroenzeelmaekers/glimp/issues/28))
-- [ ] Capture from the command line (`--capture area`) and a URL scheme
+- [x] Capture from the command line (`--capture area`) and a URL scheme
   ([#29](https://github.com/jeroenzeelmaekers/glimp/issues/29))
-- [ ] Global shortcut to open the clipboard image in the editor
+- [x] Global shortcut to open the clipboard image in the editor
   ([#30](https://github.com/jeroenzeelmaekers/glimp/issues/30))
 
 ## Someday
