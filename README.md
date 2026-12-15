@@ -48,6 +48,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Self-timer**: **Capture with Timer** counts down 3, 5 or 10 seconds, then captures the
   display under the pointer, so a menu or hover state can be set up first. Set the delay in
   **Settings › General**; <kbd>Esc</kbd> or **Cancel** stops it.
+- **Text**: **Capture Text** reads the text in the area you drag, and any QR code or barcode
+  in it, and copies it to the clipboard. Recognition runs on the Mac with Vision.
 - **Colour**: **Pick Colour** copies the colour under the pointer as hex (`#1E90FF`) when you
   click, or the average colour of the area when you drag.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
@@ -133,6 +135,7 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 | Capture previous area | None |
 | Capture with timer | None |
+| Capture text | None |
 | Pick colour | None |
 
 Change or clear them in **Settings › Shortcuts**.

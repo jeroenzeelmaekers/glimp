@@ -37,6 +37,7 @@ pub struct Prefs {
     pub shortcut_previous: String,
     pub timer_delay: u32,
     pub shortcut_timed: String,
+    pub shortcut_text: String,
     pub shortcut_colour: String,
 }
 
@@ -63,6 +64,7 @@ impl Default for Prefs {
             shortcut_previous: String::new(),
             timer_delay: 5,
             shortcut_timed: String::new(),
+            shortcut_text: String::new(),
             shortcut_colour: String::new(),
         }
     }
@@ -80,6 +82,7 @@ impl Prefs {
             Mode::Scrolling => &self.shortcut_scrolling,
             Mode::Previous => &self.shortcut_previous,
             Mode::Timed => &self.shortcut_timed,
+            Mode::Text => &self.shortcut_text,
             Mode::Colour => &self.shortcut_colour,
         }
     }
@@ -94,6 +97,7 @@ impl Prefs {
             Mode::Scrolling => &mut self.shortcut_scrolling,
             Mode::Previous => &mut self.shortcut_previous,
             Mode::Timed => &mut self.shortcut_timed,
+            Mode::Text => &mut self.shortcut_text,
             Mode::Colour => &mut self.shortcut_colour,
         }
     }
@@ -154,6 +158,7 @@ impl Prefs {
                 "shortcut_previous" => p.shortcut_previous = value.into(),
                 "timer_delay" => p.timer_delay = value.parse::<u32>().map_or(5, |v| v.clamp(1, 60)),
                 "shortcut_timed" => p.shortcut_timed = value.into(),
+                "shortcut_text" => p.shortcut_text = value.into(),
                 "shortcut_colour" => p.shortcut_colour = value.into(),
                 _ => {}
             }
@@ -163,7 +168,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_colour = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_text = {}\nshortcut_colour = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -186,6 +191,7 @@ impl Prefs {
             self.shortcut_previous,
             self.timer_delay,
             self.shortcut_timed,
+            self.shortcut_text,
             self.shortcut_colour,
         )
     }
@@ -226,6 +232,7 @@ mod tests {
             shortcut_previous: "alt+p".into(),
             timer_delay: 10,
             shortcut_timed: "alt+t".into(),
+            shortcut_text: "alt+shift+t".into(),
             shortcut_colour: "alt+shift+c".into(),
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
