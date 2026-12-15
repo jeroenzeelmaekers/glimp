@@ -40,6 +40,11 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Scrolling**: pick a region, press **Start**, scroll, press **Done**. **Auto-Scroll**
   (<kbd>Space</kbd>) does the scrolling for you and stops where the content ends; it needs
   Accessibility access.
+- **Previous area**: **Capture Previous Area** captures the same part of the screen as the last
+  area or region, at once.
+- **Aspect ratio and fixed size**: while adjusting a region, the **Aspect ratio** menu in its
+  bar locks the selection to 1:1, 4:3, 3:2 or 16:9, or to its current size; a click then places
+  a selection of that size. The choice is kept for the next region.
 - **Self-timer**: **Capture with Timer** counts down 3, 5 or 10 seconds, then captures the
   display under the pointer, so a menu or hover state can be set up first. Set the delay in
   **Settings › General**; <kbd>Esc</kbd> or **Cancel** stops it.
@@ -116,6 +121,7 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture area | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>4</kbd> |
 | Capture window | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>5</kbd> |
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
+| Capture previous area | None |
 | Capture with timer | None |
 
 Change or clear them in **Settings › Shortcuts**.
