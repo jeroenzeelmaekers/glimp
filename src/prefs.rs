@@ -34,6 +34,7 @@ pub struct Prefs {
     pub thumbnail_close_after: u32,
     pub timer_delay: u32,
     pub shortcut_timed: String,
+    pub shortcut_clipboard: String,
 }
 
 impl Default for Prefs {
@@ -56,6 +57,7 @@ impl Default for Prefs {
             thumbnail_close_after: 0,
             timer_delay: 5,
             shortcut_timed: String::new(),
+            shortcut_clipboard: String::new(),
         }
     }
 }
@@ -139,6 +141,7 @@ impl Prefs {
                 "thumbnail_close_after" => p.thumbnail_close_after = value.parse::<u32>().map_or(0, |v| v.min(3600)),
                 "timer_delay" => p.timer_delay = value.parse::<u32>().map_or(5, |v| v.clamp(1, 60)),
                 "shortcut_timed" => p.shortcut_timed = value.into(),
+                "shortcut_clipboard" => p.shortcut_clipboard = value.into(),
                 _ => {}
             }
         }
@@ -147,7 +150,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\ntimer_delay = {}\nshortcut_timed = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_clipboard = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -165,6 +168,7 @@ impl Prefs {
             self.thumbnail_close_after,
             self.timer_delay,
             self.shortcut_timed,
+            self.shortcut_clipboard,
         )
     }
 }
@@ -193,6 +197,7 @@ mod tests {
             thumbnail_close_after: 10,
             timer_delay: 10,
             shortcut_timed: "alt+t".into(),
+            shortcut_clipboard: "alt+v".into(),
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
     }

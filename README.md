@@ -49,7 +49,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   Drag it against the screen edge to dismiss it.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
-  opens any image file (`--open`, or **Open With** in Finder).
+  opens any image file (`--open`, or **Open With** in Finder), and the image on the clipboard
+  (**Open Clipboard Image** in the menu bar, or a shortcut set in **Settings › Shortcuts**).
 - **Settings**: what happens after a capture, snapping and padding, the save folder, the format
   (PNG, JPEG, HEIC, WebP or AVIF), the file name prefix and recordable global shortcuts.
 
@@ -113,6 +114,7 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture window | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>5</kbd> |
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 | Capture with timer | None |
+| Open clipboard image | None |
 
 Change or clear them in **Settings › Shortcuts**.
 

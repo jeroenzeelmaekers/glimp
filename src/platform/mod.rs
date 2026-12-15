@@ -8,8 +8,8 @@ pub mod permission;
 pub mod pointer;
 pub mod screen;
 
-use objc2_app_kit::{NSPasteboard, NSPasteboardTypePNG};
-use objc2_foundation::NSData;
+use objc2_app_kit::{NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypePNG, NSPasteboardTypeTIFF};
+use objc2_foundation::{NSData, NSURL};
 
 pub fn pooled<T>(work: impl FnOnce() -> T) -> T {
     objc2::rc::autoreleasepool(|_| work())
@@ -22,6 +22,27 @@ pub fn copy_png(png: &[u8]) -> bool {
     let pb = NSPasteboard::generalPasteboard();
     pb.clearContents();
     pb.setData_forType(Some(&NSData::with_bytes(png)), unsafe { NSPasteboardTypePNG })
+}
+
+pub enum ClipboardImage {
+    File(std::path::PathBuf),
+    Bytes(Vec<u8>),
+}
+
+pub fn clipboard_image() -> Option<ClipboardImage> {
+    let pb = NSPasteboard::generalPasteboard();
+    let file = pb
+        .stringForType(unsafe { NSPasteboardTypeFileURL })
+        .and_then(|url| NSURL::URLWithString(&url))
+        .and_then(|url| url.path())
+        .map(|path| std::path::PathBuf::from(path.to_string()));
+    if let Some(path) = file {
+        return Some(ClipboardImage::File(path));
+    }
+    [unsafe { NSPasteboardTypePNG }, unsafe { NSPasteboardTypeTIFF }]
+        .into_iter()
+        .find_map(|kind| pb.dataForType(kind))
+        .map(|data| ClipboardImage::Bytes(data.to_vec()))
 }
 
 pub fn timestamp() -> String {

@@ -82,6 +82,7 @@ pub struct Root {
     pub recorders: [ShortcutRecorderState; Mode::SHORTCUT_ORDER.len()],
     pub prefix: TextEdit,
     pub focused: bool,
+    pub clipboard: ShortcutRecorderState,
 }
 
 impl Root {
@@ -90,7 +91,9 @@ impl Root {
         let recorders =
             Mode::SHORTCUT_ORDER.map(|m| ShortcutRecorderState::new(prefs.shortcut(m).parse::<Shortcut>().ok()));
         let prefix = TextEdit::new(prefs.file_prefix.as_str());
+        let clipboard = ShortcutRecorderState::new(prefs.shortcut_clipboard.parse::<Shortcut>().ok());
         Root {
+            clipboard,
             prefs,
             permission,
             pane,
@@ -513,6 +516,93 @@ fn record(s: &mut Root, mode: Mode, next: Option<&Shortcut>) -> Result<(), Short
     Ok(())
 }
 
+fn record_clipboard(s: &mut Root, next: Option<&Shortcut>) -> Result<(), ShortcutError> {
+    hub::set_clipboard_shortcut(next)?;
+    let value = next.map(ToString::to_string).unwrap_or_default();
+    change(s, |p| p.shortcut_clipboard = value);
+    hub::shortcuts_changed(&s.prefs);
+    Ok(())
+}
+
+fn clipboard_field(s: &Root, t: &Theme) -> El {
+    let state = &s.clipboard;
+    let recorder = ShortcutRecorder::new("shortcut-clipboard", state, recorder_look(state, t), |s: &mut Root| {
+        &mut s.clipboard
+    })
+    .label("Open clipboard image")
+    .on_change(|s: &mut Root, next, _| record_clipboard(s, next))
+    .build();
+    let mut wrap = el().key("shortcut-wrap-clipboard").child(recorder);
+    if state.shortcut().is_some() && !state.is_recording() {
+        wrap = wrap.child(
+            clear_badge("clear-clipboard", t)
+                .on_press(|s: &mut Root| {
+                    if record_clipboard(s, None).is_ok() {
+                        s.clipboard = ShortcutRecorderState::new(None);
+                    }
+                })
+                .absolute(
+                    132.0 - 2.0 - metric::HIT_MIN,
+                    (metric::CONTROL_H - metric::HIT_MIN) / 2.0,
+                ),
+        );
+    }
+    wrap
+}
+
+fn recorder_look(state: &ShortcutRecorderState, t: &Theme) -> El {
+    let recording = state.is_recording();
+    let keys: String = state.keycaps().concat();
+    let (label, ink) = match (keys.is_empty(), recording) {
+        (true, true) => ("Type Shortcut".to_string(), t.secondary),
+        (true, false) => ("Record Shortcut".to_string(), t.tertiary),
+        (false, _) => (keys, t.label),
+    };
+    row()
+        .w(132.0)
+        .h(metric::CONTROL_H)
+        .pl(10.0)
+        .pr(4.0)
+        .items_center()
+        .radius(metric::CONTROL_RADIUS)
+        .continuous_corners()
+        .fill(t.fill3)
+        .border(
+            if recording {
+                2.0
+            } else if t.increase_contrast {
+                1.0
+            } else {
+                0.0
+            },
+            if recording { t.accent } else { t.contrast_border },
+        )
+        .child(
+            text(label)
+                .font(type_::BODY.features("'tnum' 1"))
+                .color(ink)
+                .grow(1.0)
+                .truncate(),
+        )
+}
+
+fn clear_badge(key: &'static str, t: &Theme) -> El {
+    el().key(key)
+        .role("button")
+        .label("Clear Shortcut")
+        .help("Clear Shortcut")
+        .size(metric::HIT_MIN, metric::HIT_MIN)
+        .center()
+        .child(
+            el().size(14.0, 14.0)
+                .center()
+                .radius(7.0)
+                .fill(t.tertiary)
+                .hover_fill(t.secondary)
+                .child(icon(&icons::CLOSE, 8.0).color(t.window)),
+        )
+}
+
 fn shortcut_field(s: &Root, i: usize, t: &Theme) -> El {
     let mode = Mode::SHORTCUT_ORDER[i];
     let state = &s.recorders[i];
@@ -607,6 +697,23 @@ fn shortcuts(s: &Root, t: &Theme) -> El {
         .w_full()
         .gap(8.0)
         .child(ui::section("Capture", t).child(group))
+        .child(
+            ui::section("Editor", t).child({
+                let mut editor = ui::group(t).child(ui::row("Open clipboard image", t).child(clipboard_field(s, t)));
+                if let Some(err) = s.clipboard.error() {
+                    editor = editor.child(
+                        text(shortcut_error_message(err, s.clipboard.refused()))
+                            .key("shortcut-error-clipboard")
+                            .role("alert")
+                            .font(type_::SUBHEADLINE)
+                            .color(t.red)
+                            .px(12.0)
+                            .pb(10.0),
+                    );
+                }
+                editor
+            }),
+        )
         .child(footnote("Click a shortcut, then press the keys. Delete clears it; Escape cancels. macOS keeps ⌘⇧3, ⌘⇧4 and ⌘⇧5 for its own screenshots.", t))
 }
 
@@ -754,6 +861,22 @@ mod tests {
             Mode::SHORTCUT_ORDER.len(),
             "and it has a shortcut"
         );
+    }
+
+    #[test]
+    fn the_clipboard_shortcut_is_recorded_and_cleared() {
+        let mut rt = runtime();
+        click(&mut rt, "shortcuts");
+        click(&mut rt, "shortcut-clipboard");
+        assert!(rt.state.clipboard.is_recording());
+        rt.state
+            .clipboard
+            .finish_change(Some("alt+shift+v".parse().unwrap()), Ok(()));
+        click(&mut rt, "shortcuts");
+        assert!(rt.find("clear-clipboard").is_some());
+        click(&mut rt, "clear-clipboard");
+        assert_eq!(rt.state.clipboard.shortcut(), None);
+        assert_eq!(rt.state.prefs.shortcut_clipboard, "");
     }
 
     #[test]
