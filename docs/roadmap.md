@@ -59,7 +59,7 @@ permission beyond Screen Recording and Accessibility.
 
 ### Thumbnail
 
-- [ ] Restore a closed thumbnail ([#25](https://github.com/jeroenzeelmaekers/glimp/issues/25))
+- [x] Restore a closed thumbnail ([#25](https://github.com/jeroenzeelmaekers/glimp/issues/25))
 - [x] Swipe to dismiss ([#26](https://github.com/jeroenzeelmaekers/glimp/issues/26))
 - [x] Configurable auto-close ([#27](https://github.com/jeroenzeelmaekers/glimp/issues/27))
 
