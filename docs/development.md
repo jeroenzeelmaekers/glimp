@@ -35,7 +35,8 @@ seconds either way.
 
 A second workflow, `pr.yml`, runs on every pull request, docs included. It checks the title with
 `scripts/commit-title` and adds the label for its type: `feat` → enhancement, `fix` → bug,
-`perf` → performance, `docs` → documentation, anything else → maintenance. The same script
+`perf` → performance, `docs` → documentation, anything else → maintenance. A pull request from a
+fork gets a read-only token, so its title is checked but its label is added by hand. The same script
 backs the Claude Code hook in `.claude/settings.json`, which refuses a commit or `gh pr create`
 whose title doesn't pass.
 
