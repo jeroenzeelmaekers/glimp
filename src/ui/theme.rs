@@ -138,15 +138,15 @@ impl Theme {
             increase_contrast: cx.system_increased_contrast(),
             reduce_motion: cx.is_reduced_motion(),
         };
-        if cfg!(debug_assertions) {
-            if let Ok(flags) = std::env::var("GLIMP_ACCESS") {
-                for flag in flags.split(',') {
-                    match flag.trim() {
-                        "rt" => access.reduce_transparency = true,
-                        "ic" => access.increase_contrast = true,
-                        "rm" => access.reduce_motion = true,
-                        _ => {}
-                    }
+        if cfg!(debug_assertions)
+            && let Ok(flags) = std::env::var("GLIMP_ACCESS")
+        {
+            for flag in flags.split(',') {
+                match flag.trim() {
+                    "rt" => access.reduce_transparency = true,
+                    "ic" => access.increase_contrast = true,
+                    "rm" => access.reduce_motion = true,
+                    _ => {}
                 }
             }
         }

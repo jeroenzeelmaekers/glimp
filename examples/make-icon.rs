@@ -198,7 +198,7 @@ fn draw(px: usize) -> Vec<u8> {
         CGContextRelease(ctx);
         CGColorSpaceRelease(space);
     }
-    for p in buf.chunks_exact_mut(4) {
+    for p in buf.as_chunks_mut::<4>().0 {
         let a = p[3] as u32;
         if a != 0 && a != 255 {
             for c in &mut p[..3] {
@@ -269,7 +269,7 @@ fn draw_menubar(px: usize) -> Vec<u8> {
         CGContextRelease(ctx);
         CGColorSpaceRelease(space);
     }
-    for p in buf.chunks_exact_mut(4) {
+    for p in buf.as_chunks_mut::<4>().0 {
         p[0] = 0;
         p[1] = 0;
         p[2] = 0;

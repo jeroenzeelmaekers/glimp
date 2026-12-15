@@ -338,7 +338,7 @@ pub fn gradient_line(angle: f32, w: f32, h: f32) -> ([f32; 2], [f32; 2]) {
 fn premultiplied(shot: &Shot) -> Arc<[u8]> {
     let mut buf: Arc<[u8]> = Arc::from(&shot.rgba[..]);
     if !shot.opaque {
-        for px in Shot::pixels_mut(&mut buf).chunks_exact_mut(4) {
+        for px in Shot::pixels_mut(&mut buf).as_chunks_mut::<4>().0 {
             let a = px[3] as u32;
             if a != 255 {
                 px[0] = ((px[0] as u32 * a + 127) / 255) as u8;

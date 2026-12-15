@@ -629,10 +629,10 @@ pub fn quick_emptied() {
         let quick = hub.quick.clone();
         let _ = rune::task::spawn_after("glimp.quick-hide", Duration::from_millis(280), move || {
             quick.update_if(move |q, _| {
-                if q.items.is_empty() {
-                    if let Some(hub) = get() {
-                        hub.quick.hide();
-                    }
+                if q.items.is_empty()
+                    && let Some(hub) = get()
+                {
+                    hub.quick.hide();
                 }
                 false
             });

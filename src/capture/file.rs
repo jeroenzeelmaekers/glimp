@@ -87,7 +87,7 @@ mod tests {
             assert!(off <= 12, "{format:?} keeps the colours: off by {off}");
         }
         let webp = platform::image::decode_image(&shot.encode(Format::Webp).unwrap()).unwrap();
-        for (a, b) in webp.rgba.chunks_exact(4).zip(shot.rgba.chunks_exact(4)) {
+        for (a, b) in webp.rgba.as_chunks::<4>().0.iter().zip(shot.rgba.as_chunks::<4>().0) {
             assert_eq!(a[3], b[3], "WebP keeps transparency exactly");
             if b[3] > 0 {
                 assert_eq!(a, b, "WebP is lossless");

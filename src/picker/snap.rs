@@ -24,7 +24,13 @@ pub struct EdgeMap {
 
 impl EdgeMap {
     pub fn from_shot(shot: &Shot) -> EdgeMap {
-        let luma = shot.rgba.chunks_exact(4).map(|px| luma(px[0], px[1], px[2])).collect();
+        let luma = shot
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|px| luma(px[0], px[1], px[2]))
+            .collect();
         EdgeMap {
             w: shot.width as usize,
             h: shot.height as usize,
@@ -439,7 +445,7 @@ mod tests {
         let mut px = vec![0u8; (pw * ph * 4) as usize];
         for y in 0..ph {
             let row = (y / 48) as usize;
-            let shade = if row % 2 == 0 { 30 } else { 35 };
+            let shade = if row.is_multiple_of(2) { 30 } else { 35 };
             let in_line = (y % 48) >= 16 && (y % 48) < 34;
             let (name_end, num_start) = (80 + 20 * (row as u32 % 4) * 2, 400 - 30 - 12 * (row as u32 % 3) * 2);
             for x in 0..pw {

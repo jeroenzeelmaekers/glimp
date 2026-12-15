@@ -454,7 +454,7 @@ fn cut(f: [f64; 4], frame: &Frame, area: [f64; 4]) -> Option<Shot> {
         let mut buffer = Shot::buffer(pw * ph * 4);
         for (row, out) in Shot::pixels_mut(&mut buffer).chunks_exact_mut(pw * 4).enumerate() {
             let line = unsafe { std::slice::from_raw_parts(base.add((py + row) * stride + px * 4), pw * 4) };
-            for (o, i) in out.chunks_exact_mut(4).zip(line.chunks_exact(4)) {
+            for (o, i) in out.as_chunks_mut::<4>().0.iter_mut().zip(line.as_chunks::<4>().0) {
                 o.copy_from_slice(&[i[2], i[1], i[0], 255]);
             }
         }
@@ -475,7 +475,9 @@ pub fn luma(display: [f64; 4], wait: Duration) -> Option<(usize, usize, f32, Vec
                     for row in 0..h {
                         let line = unsafe { std::slice::from_raw_parts(base.add(row * stride), w * 4) };
                         luma.extend(
-                            line.chunks_exact(4)
+                            line.as_chunks::<4>()
+                                .0
+                                .iter()
                                 .map(|px| crate::capture::shot::luma(px[2], px[1], px[0])),
                         );
                     }

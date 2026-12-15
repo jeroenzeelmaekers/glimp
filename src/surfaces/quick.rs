@@ -410,7 +410,7 @@ fn card_size(width: u32, height: u32) -> (f32, f32) {
 
 fn is_bright(rgba: &[u8]) -> bool {
     let (mut sum, mut weight) = (0.0f64, 0.0f64);
-    for px in rgba.chunks_exact(4).step_by(4) {
+    for px in rgba.as_chunks::<4>().0.iter().step_by(4) {
         let a = px[3] as f64 / 255.0;
         let luma = (0.2126 * px[0] as f64 + 0.7152 * px[1] as f64 + 0.0722 * px[2] as f64) / 255.0;
         sum += luma * a;

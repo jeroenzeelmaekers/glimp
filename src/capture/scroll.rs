@@ -135,7 +135,7 @@ fn signatures(shot: &Shot, cols: usize) -> Vec<u8> {
         .collect();
     let mut out = Vec::with_capacity(cols * h);
     for row in shot.rgba.chunks_exact(w * 4) {
-        for cell in offsets.chunks_exact(SAMPLES) {
+        for cell in offsets.as_chunks::<SAMPLES>().0 {
             let sum: u32 = cell
                 .iter()
                 .map(|&at| 77 * row[at] as u32 + 150 * row[at + 1] as u32 + 29 * row[at + 2] as u32)
@@ -397,8 +397,8 @@ mod tests {
         let page = page(600);
         let with_sidebar = |at: usize| {
             let mut px = view(&page, at).rgba.to_vec();
-            for (y, row) in px.chunks_exact_mut(W * 4).enumerate() {
-                for (x, p) in row.chunks_exact_mut(4).take(W / 3).enumerate() {
+            for (y, row) in px.as_chunks_mut::<{ W * 4 }>().0.iter_mut().enumerate() {
+                for (x, p) in row.as_chunks_mut::<4>().0.iter_mut().take(W / 3).enumerate() {
                     p.copy_from_slice(&[(x * 7 + y * 3) as u8, (y * 11) as u8, 60, 255]);
                 }
             }

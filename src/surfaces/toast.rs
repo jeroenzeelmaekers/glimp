@@ -38,10 +38,10 @@ pub fn show(kind: Kind, text: String) {
     hub.toast.fade_in(Duration::from_millis(160));
     let hold = if kind == Kind::Error { SHOWN_FOR * 2 } else { SHOWN_FOR };
     let _ = rune::task::spawn_after("glimp.toast", hold, move || {
-        if GENERATION.load(Ordering::Relaxed) == generation {
-            if let Some(hub) = hub::get() {
-                hub.toast.fade_out(Duration::from_millis(220));
-            }
+        if GENERATION.load(Ordering::Relaxed) == generation
+            && let Some(hub) = hub::get()
+        {
+            hub.toast.fade_out(Duration::from_millis(220));
         }
     });
 }

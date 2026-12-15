@@ -331,7 +331,7 @@ fn blur_rows(src: &[u8], dst: &mut [u8], w: usize, r: usize) {
             let p = px(j.saturating_sub(r));
             sum = [sum[0] + p[0], sum[1] + p[1], sum[2] + p[2], sum[3] + p[3]];
         }
-        for (i, o) in out.chunks_exact_mut(4).enumerate() {
+        for (i, o) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             o.copy_from_slice(&[mean.of(sum[0]), mean.of(sum[1]), mean.of(sum[2]), mean.of(sum[3])]);
             let (leaving, entering) = (px(i.saturating_sub(r)), px(i + r + 1));
             for c in 0..4 {
@@ -447,7 +447,7 @@ pub fn mosaic(shot: &Shot, rect: [f32; 4]) -> (f32, f32, u32, u32, Vec<u8>) {
             let x1 = ((px0 + (col + 1) as f32 * cell) as usize).clamp(x0 + 1, shot.width as usize);
             let mut acc = [0u64; 3];
             for yy in y0..y1 {
-                for px in shot.rgba[yy * stride + x0 * 4..yy * stride + x1 * 4].chunks_exact(4) {
+                for px in shot.rgba[yy * stride + x0 * 4..yy * stride + x1 * 4].as_chunks::<4>().0 {
                     acc[0] += px[0] as u64;
                     acc[1] += px[1] as u64;
                     acc[2] += px[2] as u64;
@@ -683,7 +683,10 @@ mod tests {
         assert!(at(0) < 5 && at(79) > 250, "far from the edge nothing changes");
         assert!(at(40) > 60 && at(40) < 200, "the edge is now a ramp: {}", at(40));
         assert!(at(34) < at(40) && at(40) < at(46), "that rises across it");
-        assert!(out.chunks_exact(4).all(|p| p[3] == 255), "opaque stays opaque");
+        assert!(
+            out.as_chunks::<4>().0.iter().all(|p| p[3] == 255),
+            "opaque stays opaque"
+        );
         assert!(
             blurred(&shot, [200.0, 0.0, 10.0, 10.0]).is_none(),
             "off the image there is nothing to blur"

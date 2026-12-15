@@ -63,7 +63,7 @@ pub fn encode_image(shot: &Shot, format: Format) -> Result<Vec<u8>, String> {
         } else {
             let opaque = format == Format::Jpeg;
             buf = shot.rgba.to_vec();
-            for px in buf.chunks_exact_mut(4) {
+            for px in buf.as_chunks_mut::<4>().0 {
                 let a = px[3] as u32;
                 if a != 255 {
                     for c in &mut px[..3] {
@@ -175,7 +175,7 @@ pub(super) unsafe fn rgba_from_capture(image: *const c_void, scale: f32) -> Resu
         let pixels = Shot::pixels_mut(&mut buf);
         for (row, out) in pixels.chunks_exact_mut(w * 4).enumerate() {
             let line = std::slice::from_raw_parts(base.add(row * stride), w * 4);
-            for (o, i) in out.chunks_exact_mut(4).zip(line.chunks_exact(4)) {
+            for (o, i) in out.as_chunks_mut::<4>().0.iter_mut().zip(line.as_chunks::<4>().0) {
                 o.copy_from_slice(&[i[2], i[1], i[0], if opaque { 255 } else { i[3] }]);
             }
         }
@@ -223,7 +223,7 @@ unsafe fn rgba_from_image(image: *const c_void, scale: f32) -> Result<Shot, Stri
 }
 
 pub fn unpremultiply(rgba: &mut [u8]) {
-    for px in rgba.chunks_exact_mut(4) {
+    for px in rgba.as_chunks_mut::<4>().0 {
         let a = px[3] as u32;
         if a != 0 && a != 255 {
             for c in &mut px[..3] {

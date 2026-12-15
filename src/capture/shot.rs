@@ -142,12 +142,12 @@ impl Shot {
             let y0 = ty * sh / h;
             let y1 = ((ty + 1) * sh).div_ceil(h).clamp(y0 + 1, sh);
             let rows = &self.rgba[y0 * stride..y1 * stride];
-            for (px_out, &(x0, x1)) in line.chunks_exact_mut(4).zip(&spans) {
+            for (px_out, &(x0, x1)) in line.as_chunks_mut::<4>().0.iter_mut().zip(&spans) {
                 let n = ((y1 - y0) * (x1 - x0)) as u32;
                 if self.opaque {
                     let mut acc = [0u32; 3];
                     for row in rows.chunks_exact(stride) {
-                        for px in row[x0 * 4..x1 * 4].chunks_exact(4) {
+                        for px in row[x0 * 4..x1 * 4].as_chunks::<4>().0 {
                             acc[0] += px[0] as u32;
                             acc[1] += px[1] as u32;
                             acc[2] += px[2] as u32;
@@ -158,7 +158,7 @@ impl Shot {
                 }
                 let mut acc = [0u64; 4];
                 for row in rows.chunks_exact(stride) {
-                    for px in row[x0 * 4..x1 * 4].chunks_exact(4) {
+                    for px in row[x0 * 4..x1 * 4].as_chunks::<4>().0 {
                         let a = px[3] as u64;
                         acc[0] += px[0] as u64 * a;
                         acc[1] += px[1] as u64 * a;
@@ -166,10 +166,10 @@ impl Shot {
                         acc[3] += a;
                     }
                 }
-                if acc[3] > 0 {
-                    px_out[0] = (acc[0] / acc[3]) as u8;
-                    px_out[1] = (acc[1] / acc[3]) as u8;
-                    px_out[2] = (acc[2] / acc[3]) as u8;
+                for c in 0..3 {
+                    if let Some(v) = acc[c].checked_div(acc[3]) {
+                        px_out[c] = v as u8;
+                    }
                 }
                 px_out[3] = (acc[3] / n as u64) as u8;
             }

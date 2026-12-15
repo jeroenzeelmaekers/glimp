@@ -337,10 +337,11 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
     tx.instant();
     let bounds = s.size();
     if s.mode == Mode::Window {
-        if d.phase == Phase::Up && !d.cancelled() {
-            if let Some((id, _)) = window_under(&s.windows, d.x, d.y).and_then(|i| s.windows.get(i)) {
-                hub::finish_window(*id);
-            }
+        if d.phase == Phase::Up
+            && !d.cancelled()
+            && let Some((id, _)) = window_under(&s.windows, d.x, d.y).and_then(|i| s.windows.get(i))
+        {
+            hub::finish_window(*id);
         }
         return;
     }
