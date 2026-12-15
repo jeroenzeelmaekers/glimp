@@ -10,8 +10,10 @@ pub mod pointer;
 pub mod screen;
 pub mod text;
 
-use objc2_app_kit::{NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypePNG, NSPasteboardTypeTIFF};
-use objc2_foundation::{NSData, NSURL};
+use objc2_app_kit::{
+    NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF,
+};
+use objc2_foundation::{NSData, NSString, NSURL};
 
 pub fn pooled<T>(work: impl FnOnce() -> T) -> T {
     objc2::rc::autoreleasepool(|_| work())
@@ -45,6 +47,12 @@ pub fn clipboard_image() -> Option<ClipboardImage> {
         .into_iter()
         .find_map(|kind| pb.dataForType(kind))
         .map(|data| ClipboardImage::Bytes(data.to_vec()))
+}
+
+pub fn copy_text(text: &str) -> bool {
+    let pb = NSPasteboard::generalPasteboard();
+    pb.clearContents();
+    pb.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString })
 }
 
 pub fn timestamp() -> String {

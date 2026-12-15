@@ -16,7 +16,7 @@ fn glyph() -> TrayIcon {
     }
 }
 
-const ITEMS: [(&str, &str, &str); 11] = [
+const ITEMS: [(&str, &str, &str); 12] = [
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
@@ -28,6 +28,7 @@ const ITEMS: [(&str, &str, &str); 11] = [
     ("previous", "Capture Previous Area", "arrow.counterclockwise.square"),
     ("timed", "Capture with Timer", "timer"),
     ("clipboard", "Open Clipboard Image", "doc.on.clipboard"),
+    ("colour", "Pick Colour", "eyedropper"),
 ];
 
 fn symbol(title: &str) -> Option<&'static str> {
@@ -58,6 +59,7 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("scrolling", &prefs.shortcut_scrolling),
         item("previous", &prefs.shortcut_previous),
         item("timed", &prefs.shortcut_timed),
+        item("colour", &prefs.shortcut_colour),
         TrayItem::Separator,
         item("clipboard", &prefs.shortcut_clipboard),
         item("restore", ""),
@@ -92,6 +94,7 @@ pub fn install(prefs: &Prefs) {
                 "scrolling" => hub::start(Mode::Scrolling),
                 "previous" => hub::start(Mode::Previous),
                 "timed" => hub::start(Mode::Timed),
+                "colour" => hub::start(Mode::Colour),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
                 "clipboard" => hub::open_clipboard(),
