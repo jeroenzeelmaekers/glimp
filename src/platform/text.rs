@@ -19,6 +19,35 @@ pub struct Line {
     pub words: Vec<Word>,
 }
 
+#[derive(Debug, Default, PartialEq)]
+pub struct Recognized {
+    pub lines: Vec<Line>,
+    pub codes: Vec<String>,
+}
+
+impl Recognized {
+    pub fn text(&self) -> String {
+        let lines: Vec<&str> = self
+            .lines
+            .iter()
+            .map(|l| l.text.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .collect();
+        let codes = self
+            .codes
+            .iter()
+            .map(String::as_str)
+            .filter(|c| !c.trim().is_empty() && !lines.contains(c));
+        lines.iter().copied().chain(codes).collect::<Vec<_>>().join("\n")
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Purpose {
+    Redact,
+    Copy,
+}
+
 const VISION: &std::ffi::CStr = c"/System/Library/Frameworks/Vision.framework/Vision";
 const ACCURATE: isize = 0;
 
@@ -64,8 +93,17 @@ fn word_spans(text: &str) -> Vec<(usize, usize)> {
 }
 
 pub fn recognize(shot: &Shot) -> Result<Vec<Line>, String> {
+    run(shot, Purpose::Redact).map(|found| found.lines)
+}
+
+pub fn read(shot: &Shot) -> Result<Recognized, String> {
+    run(shot, Purpose::Copy)
+}
+
+fn run(shot: &Shot, purpose: Purpose) -> Result<Recognized, String> {
     let png = super::image::encode_image(shot, Format::Png)?;
     let size = shot.point_size();
+    let copying = purpose == Purpose::Copy;
     super::pooled(|| unsafe {
         let handler_class = vision_class(c"VNImageRequestHandler").ok_or("text recognition isn't available")?;
         let request_class = vision_class(c"VNRecognizeTextRequest").ok_or("text recognition isn't available")?;
@@ -75,8 +113,20 @@ pub fn recognize(shot: &Shot) -> Result<Vec<Line>, String> {
         let handler: Retained<AnyObject> = msg_send![handler, initWithData: &*data, options: &*options];
         let request: Retained<AnyObject> = msg_send![request_class, new];
         let _: () = msg_send![&request, setRecognitionLevel: ACCURATE];
-        let _: () = msg_send![&request, setUsesLanguageCorrection: false];
-        let requests = NSArray::from_retained_slice(std::slice::from_ref(&request));
+        let _: () = msg_send![&request, setUsesLanguageCorrection: copying];
+        if copying {
+            let _: () = msg_send![&request, setAutomaticallyDetectsLanguage: true];
+        }
+        let mut requests = vec![request.clone()];
+        let barcodes = if copying {
+            let class = vision_class(c"VNDetectBarcodesRequest").ok_or("code recognition isn't available")?;
+            let barcodes: Retained<AnyObject> = msg_send![class, new];
+            requests.push(barcodes.clone());
+            Some(barcodes)
+        } else {
+            None
+        };
+        let requests = NSArray::from_retained_slice(&requests);
         let done: Result<(), Retained<NSError>> = msg_send![&handler, performRequests: &*requests, error: _];
         done.map_err(|e| e.localizedDescription().to_string())?;
         let results: Option<Retained<NSArray<AnyObject>>> = msg_send![&request, results];
@@ -87,27 +137,46 @@ pub fn recognize(shot: &Shot) -> Result<Vec<Line>, String> {
             let string: Retained<NSString> = msg_send![&top, string];
             let text = string.to_string();
             let line_box: CGRect = msg_send![&observation, boundingBox];
-            let words = word_spans(&text)
-                .into_iter()
-                .filter_map(|(start, end)| {
-                    let range = utf16_range(&text, start, end);
-                    let found: Result<Retained<AnyObject>, Retained<NSError>> =
-                        msg_send![&top, boundingBoxForRange: range, error: _];
-                    let found = found.ok()?;
-                    let bb: CGRect = msg_send![&found, boundingBox];
-                    Some(Word {
-                        text: text[start..end].to_string(),
-                        rect: points(bb, size),
+            let words = if copying {
+                Vec::new()
+            } else {
+                word_spans(&text)
+                    .into_iter()
+                    .filter_map(|(start, end)| {
+                        let range = utf16_range(&text, start, end);
+                        let found: Result<Retained<AnyObject>, Retained<NSError>> =
+                            msg_send![&top, boundingBoxForRange: range, error: _];
+                        let found = found.ok()?;
+                        let bb: CGRect = msg_send![&found, boundingBox];
+                        Some(Word {
+                            text: text[start..end].to_string(),
+                            rect: points(bb, size),
+                        })
                     })
-                })
-                .collect();
+                    .collect()
+            };
             lines.push(Line {
                 rect: points(line_box, size),
                 text,
                 words,
             });
         }
-        Ok(lines)
+        let codes = barcodes
+            .and_then(|b| {
+                let found: Option<Retained<NSArray<AnyObject>>> = msg_send![&b, results];
+                found
+            })
+            .map(|found| {
+                found
+                    .iter()
+                    .filter_map(|o| {
+                        let payload: Option<Retained<NSString>> = msg_send![&o, payloadStringValue];
+                        payload.map(|s| s.to_string())
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(Recognized { lines, codes })
     })
 }
 
@@ -135,5 +204,20 @@ mod tests {
             objc2_core_foundation::CGSize::new(0.5, 0.25),
         );
         assert_eq!(points(bb, (200.0, 100.0)), [25.0, 50.0, 100.0, 25.0]);
+    }
+
+    #[test]
+    fn codes_follow_the_text_once() {
+        let line = |text: &str| Line {
+            text: text.into(),
+            rect: [0.0; 4],
+            words: Vec::new(),
+        };
+        let found = Recognized {
+            lines: vec![line("Hello"), line("https://example.com")],
+            codes: vec!["https://example.com".into(), "WIFI:S:glimp;;".into()],
+        };
+        assert_eq!(found.text(), "Hello\nhttps://example.com\nWIFI:S:glimp;;");
+        assert_eq!(Recognized::default().text(), "");
     }
 }

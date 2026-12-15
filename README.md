@@ -51,15 +51,21 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Self-timer**: **Capture with Timer** counts down 3, 5 or 10 seconds, then captures the
   display under the pointer, so a menu or hover state can be set up first. Set the delay in
   **Settings › General**; <kbd>Esc</kbd> or **Cancel** stops it.
+- **Text**: **Capture Text** reads the text in the area you drag, and any QR code or barcode
+  in it, and copies it to the clipboard. Recognition runs on the Mac with Vision.
+- **Colour**: **Pick Colour** copies the colour under the pointer as hex (`#1E90FF`) when you
+  click, or the average colour of the area when you drag.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
   stays until closed, or closes on its own after a time set in **Settings › General**, but
   not while the pointer is on it.
+  **Restore Thumbnail** in the menu bar brings back the one closed last.
   Drag it against the screen edge to dismiss it.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
   opens any image file (`--open`, or **Open With** in Finder). Rectangles and ellipses can be
   filled, an arrow bends into a curve by its middle handle, and text comes plain, as a label or on
-  a card (**Style**).
+  a card (**Style**). **Save Project…** keeps the capture and its marks apart in a `.glimp` file
+  that reopens with everything still editable ([format](docs/project-file.md)).
 - **Redaction**: pixelate and blur can cover only the text in an area (**Style › Text Only**),
   and one action finds emails, keys, tokens and card numbers and covers them all. Text is read
   on the Mac with Vision.
@@ -82,6 +88,7 @@ shell or rustup); the first build takes about six minutes.
 ```
 
 Glimp has no Dock icon. Look for the viewfinder in the menu bar; its menu has every capture,
+**Restore Thumbnail**,
 **Settings…** (<kbd>⌘</kbd> <kbd>,</kbd>) and **Quit Glimp** (<kbd>⌘</kbd> <kbd>Q</kbd>).
 
 Once a release is published it will install with Homebrew:
@@ -129,6 +136,8 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 | Capture previous area | None |
 | Capture with timer | None |
+| Capture text | None |
+| Pick colour | None |
 
 Change or clear them in **Settings › Shortcuts**.
 
@@ -169,6 +178,7 @@ Click **Annotate** on a thumbnail to open it in the editor.
 | <kbd>⌘</kbd> <kbd>Z</kbd> · <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo, redo |
 | <kbd>⌘</kbd> <kbd>C</kbd> | Copy the image |
 | <kbd>⌘</kbd> <kbd>S</kbd> · <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>S</kbd> | Save to the save folder and close, save as |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>S</kbd> · <kbd>⌘</kbd> <kbd>O</kbd> | Save as a project, open an image or project |
 | <kbd>⌘</kbd> <kbd>+</kbd> · <kbd>⌘</kbd> <kbd>−</kbd> | Zoom in, zoom out |
 | <kbd>⌘</kbd> <kbd>0</kbd> · <kbd>⌘</kbd> <kbd>9</kbd> | Actual size, zoom to fit |
 | <kbd>⌘</kbd> <kbd>L</kbd> · <kbd>⌘</kbd> <kbd>R</kbd> | Rotate left, rotate right; flipping and resizing are under **Image** |
@@ -207,6 +217,7 @@ Captures stay on the Mac: Glimp has no network access and no telemetry.
 - [Development](docs/development.md): setup, `scripts/check`, headless snapshots and the source
   layout.
 - [Roadmap](docs/roadmap.md): the features still to come, in rough order.
+- [Project file](docs/project-file.md): the `.glimp` format that keeps annotations editable.
 - [Releasing](docs/releasing.md): building a release, the Homebrew cask, signing and notarization.
 - [Security](SECURITY.md): reporting a vulnerability, and what Glimp can access.
 - [AGENTS.md](AGENTS.md): the rules for changing the code, for people and coding agents alike.
