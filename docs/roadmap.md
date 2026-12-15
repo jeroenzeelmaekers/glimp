@@ -48,7 +48,7 @@ permission beyond Screen Recording and Accessibility.
 ### Editor
 
 - [ ] Rotate, flip and resize ([#20](https://github.com/jeroenzeelmaekers/glimp/issues/20))
-- [ ] Filled rectangle, curved arrows and text style presets
+- [x] Filled rectangle, curved arrows and text style presets
   ([#21](https://github.com/jeroenzeelmaekers/glimp/issues/21))
 - [ ] Combine several captures on one canvas
   ([#22](https://github.com/jeroenzeelmaekers/glimp/issues/22))

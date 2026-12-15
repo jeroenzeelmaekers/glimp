@@ -43,7 +43,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; zoom; full undo and redo. It also opens any image file
-  (`--open`, or **Open With** in Finder).
+  (`--open`, or **Open With** in Finder). Rectangles and ellipses can be filled, an arrow bends
+  into a curve by its middle handle, and text comes plain, as a label or on a card (**Style**).
 - **Settings**: what happens after a capture, snapping and padding, the save folder, the format
   (PNG, JPEG, HEIC, WebP or AVIF), the file name prefix and recordable global shortcuts.
 
