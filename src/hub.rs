@@ -141,7 +141,7 @@ pub fn start(mode: Mode) {
                 capture(display, mode);
             }
         }
-        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling => {
+        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Text => {
             let windows = platform::screen::window_list();
             let region = matches!(mode, Mode::Region | Mode::Scrolling);
             let (snap, adjust, padding) = {
@@ -362,7 +362,6 @@ pub fn finish_pick(area: [f64; 4], mode: Mode) {
 }
 
 fn capture(area: [f64; 4], mode: Mode) {
-    let _ = mode;
     crate::diag::trace::mark("capture begins");
     worker("glimp.capture", move || {
         let shot = match crate::capture::watch::grab(area) {
@@ -378,6 +377,7 @@ fn capture(area: [f64; 4], mode: Mode) {
         };
         crate::capture::watch::end_any();
         match shot {
+            Ok(shot) if mode == Mode::Text => read_text(&shot),
             Ok(shot) => deliver(shot),
             Err(err) => capture_failed(format!("Couldn't capture: {err}")),
         }
@@ -564,6 +564,27 @@ fn capture_failed(message: String) {
     }
 }
 
+fn read_text(shot: &Shot) {
+    let text = match platform::text::recognize(shot) {
+        Ok(found) => found.text(),
+        Err(err) => return toast_error(format!("Couldn't read the text: {err}")),
+    };
+    if text.is_empty() {
+        return toast_error("No text or code found in the area".into());
+    }
+    let lines = text.lines().count();
+    if let Some(hub) = get() {
+        hub.root.update(move |_, _| {
+            platform::copy_text(&text);
+        });
+    }
+    toast_done(if lines == 1 {
+        "Copied the text".into()
+    } else {
+        format!("Copied {lines} lines of text")
+    });
+}
+
 fn deliver(shot: Shot) {
     let Some(hub) = get() else { return };
     crate::diag::trace::mark_with(|| format!("captured {}×{}", shot.width, shot.height));
@@ -724,5 +745,18 @@ pub fn open_settings() {
 pub fn quit() {
     if let Some(hub) = get() {
         hub.root.quit();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_text_in_a_capture_is_read_on_the_device() {
+        let shot = crate::editor::render_demo().expect("the demo renders");
+        let found = crate::platform::text::recognize(&shot).expect("Vision runs");
+        assert!(
+            found.text().to_lowercase().contains("ship"),
+            "the demo's text annotation is read: {found:?}"
+        );
     }
 }
