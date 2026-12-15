@@ -50,7 +50,11 @@ impl Turn {
             ann.translate([cx - w / 2.0 - x, cy - h / 2.0 - y]);
             return;
         }
-        for p in [&mut ann.a, &mut ann.b].into_iter().chain(ann.points.iter_mut()) {
+        for p in [&mut ann.a, &mut ann.b]
+            .into_iter()
+            .chain(ann.bend.as_mut())
+            .chain(ann.points.iter_mut())
+        {
             *p = self.point(size, *p);
         }
     }
@@ -210,6 +214,15 @@ mod tests {
         let [nx, ny, nw, nh] = t.bounds();
         assert_eq!((nw, nh), (w, h));
         assert!((nx + nw / 2.0 - (200.0 - x - w / 2.0)).abs() < 1e-3 && (ny - y).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_bend_follows_the_turn() {
+        let mut arrow = Annotation::new(Tool::Arrow, [0.0, 0.0], [0, 0, 0], 4.0);
+        arrow.b = [100.0, 0.0];
+        arrow.bend = Some([50.0, 40.0]);
+        Turn::FlipV.annotation((200.0, 100.0), &mut arrow);
+        assert_eq!(arrow.bend, Some([50.0, 60.0]));
     }
 
     #[test]
