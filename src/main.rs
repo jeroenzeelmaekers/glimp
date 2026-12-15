@@ -220,6 +220,12 @@ fn main() {
                             p.windows = vec![(1, [220.0, 150.0, 640.0, 420.0])];
                             p.over = Some(0);
                         }),
+                        ("precision", |p| {
+                            p.pointer = Some([420.0, 260.0]);
+                            (p.magnifier, p.crosshair) = (true, true);
+                            let size = (p.display[2] as f32, p.display[3] as f32);
+                            p.still = Some(picker::precision::demo_still(size, true));
+                        }),
                         ("countdown", |p| p.countdown = Some(3)),
                     ]),
                 Picker::new(rect),

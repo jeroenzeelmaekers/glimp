@@ -10,7 +10,7 @@ use crate::ui::theme::{Theme, metric, type_};
 use crate::{hub, ui};
 
 use super::geometry::window_under;
-use super::{Gesture, Lock, Picker, Scrolling, on_drag};
+use super::{Gesture, Lock, Picker, Scrolling, on_drag, precision};
 
 const IDLE_VEIL: f32 = 0.01;
 fn scrim(t: &Theme) -> Color {
@@ -492,7 +492,13 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
             }
         })
         .on_secondary_press(|_: &mut Picker, _, _| hub::cancel_pick())
-        .on_drag(on_drag);
+        .on_drag(on_drag)
+        .children(
+            s.still
+                .as_ref()
+                .filter(|still| still.frozen)
+                .map(|still| precision::backdrop(still, (sw, sh))),
+        );
 
     match s.sel {
         Some([x, y, w, h]) => {
@@ -579,6 +585,15 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
                     &t,
                 ));
             }
+        }
+    }
+    if let Some(at) = s.pointer.filter(|_| s.mode != Mode::Window) {
+        if s.crosshair {
+            root = root.children(precision::crosshair(at, (sw, sh), ink.light, ink.dark));
+        }
+        let steady = s.adjusting && s.gesture == Gesture::None || matches!(s.gesture, Gesture::Move { .. });
+        if let (true, false, Some(still)) = (s.magnifier, steady, &s.still) {
+            root = root.child(precision::magnifier(still, at, (sw, sh), ink.light, ink.dark, &t));
         }
     }
     root

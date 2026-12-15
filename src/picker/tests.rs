@@ -538,6 +538,46 @@ fn selection_maps_to_global_points() {
 }
 
 #[test]
+fn the_precision_aids_follow_the_pointer_when_turned_on() {
+    let mut rt = runtime();
+    rt.pointer_move(320.0, 240.0);
+    rt.frame(0.0);
+    assert!(
+        rt.find("magnifier").is_none() && rt.find("cross-v").is_none(),
+        "off by default"
+    );
+    rt.update(|p, _| {
+        (p.magnifier, p.crosshair) = (true, true);
+        p.still = Some(super::precision::demo_still(B, true));
+    });
+    rt.pointer_move(330.0, 250.0);
+    rt.frame(0.0);
+    assert!(
+        rt.find("frozen").is_some(),
+        "the frozen screen is drawn under the picker"
+    );
+    assert!(rt.find("cross-v").is_some() && rt.find("cross-h").is_some());
+    let (x, y) = rt.find("magnifier").expect("the magnifier is shown");
+    assert!(x > 330.0 && y > 250.0, "beside the pointer, not under it");
+    rt.pointer_move(790.0, 590.0);
+    rt.frame(0.0);
+    let (x, y) = rt.find("magnifier").expect("still shown in the corner");
+    assert!(x < 790.0 && y < 590.0, "flipped to stay on the display");
+}
+
+#[test]
+fn the_lens_stays_on_the_display() {
+    use super::precision::{LENS, lens_origin};
+    assert_eq!(
+        lens_origin([100.0, 100.0], B),
+        [124.0, 152.0],
+        "clear of the coordinates"
+    );
+    let [x, y] = lens_origin([790.0, 590.0], B);
+    assert!(x + LENS <= 800.0 && y + LENS <= 600.0);
+}
+
+#[test]
 fn a_locked_ratio_keeps_its_shape_in_any_direction_and_on_the_display() {
     let wide = Lock::Ratio(16.0, 9.0);
     assert_eq!(
