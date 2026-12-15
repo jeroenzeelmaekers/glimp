@@ -1,7 +1,17 @@
 # Development
 
-Requires macOS 14 or later and a Rust toolchain (Rune pins 1.99). The first build compiles
-Rune and takes about six minutes; later builds take seconds.
+Requires macOS 14 or later and Rust 1.99.1, the version Rune pins. `rust-toolchain.toml` names
+it, so rustup installs it with clippy and rustfmt on first use. The first build compiles Rune
+and takes about six minutes; later builds take seconds.
+
+```sh
+scripts/check                  # fmt, file sizes, clippy, tests, the export path, cargo-audit
+```
+
+Run it before merging; CI runs the same script on every pull request and push to `main`.
+`cargo-audit` is skipped locally when it isn't installed (`cargo install cargo-audit`). With a
+cargo that doesn't come from rustup, such as Nix's, add clippy and rustfmt yourself:
+`nix shell nixpkgs#clippy nixpkgs#rustfmt -c scripts/check`.
 
 ```sh
 cargo run                      # debug build, runs from the terminal

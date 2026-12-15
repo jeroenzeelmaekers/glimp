@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The one check: formatting, file sizes, clippy, tests, the export path, the dependency audit
+# and whitespace. Run it before merging; CI runs the same script.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+step() { printf '\n== %s\n' "$*"; }
+step fmt; cargo fmt --all -- --check
+step file size; scripts/file-size.sh
+step clippy; cargo clippy --locked --all-targets -- -D warnings
+step test; cargo test --locked --all-targets
+step render demo; cargo run --locked --quiet -- --render-demo "$(mktemp -d)/demo.png"
+step audit
+if cargo audit --version >/dev/null 2>&1; then cargo audit; else echo "cargo-audit isn't installed here; skipped (CI runs it)"; fi
+step diff; git diff --check

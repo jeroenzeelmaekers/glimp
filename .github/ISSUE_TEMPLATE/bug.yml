@@ -1,0 +1,51 @@
+name: Bug report
+description: Something Glimp does wrong, with steps to reproduce it
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Screenshots can show more than you mean to share. Crop or blur anything private before attaching one.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Press ⌃⇧4 ...
+        2. Drag across ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Glimp version or commit
+      placeholder: 0.1.0, or a commit SHA
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and displays
+      placeholder: macOS 26.1, MacBook Pro built-in Retina + one external 4K
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Optional. Output of `GLIMP_TRACE=1` or `cargo run -- --self-test /tmp/glimp-test.png`, if relevant.
+      render: text

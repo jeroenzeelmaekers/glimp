@@ -1,3 +1,8 @@
 target/
 dist/
 .DS_Store
+
+# Signing material
+*.p12
+*.p8
+.release.env
