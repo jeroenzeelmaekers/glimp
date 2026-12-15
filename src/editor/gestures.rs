@@ -258,6 +258,8 @@ fn drag_draw(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool, t
                 if d.cancelled() {
                 } else if draft.is_degenerate() {
                     s.selected = s.hit(p, 5.0 / k);
+                } else if s.text_only && matches!(draft.tool, Tool::Pixelate | Tool::Blur) {
+                    s.find_text(draft.tool, Some(draft.rect()));
                 } else {
                     let adjustable = !draft.handles().is_empty();
                     s.place(draft);

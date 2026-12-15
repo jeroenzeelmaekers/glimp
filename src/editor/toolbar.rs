@@ -390,7 +390,7 @@ pub(super) fn style_popover(s: &Editor, t: &Theme) -> El {
             )
             .on_press(|s: &mut Editor| s.toggle_fill()),
         ));
-    match style.text {
+    let panel = match style.text {
         Some(_) => panel.child(popover_row(
             "Text",
             t,
@@ -401,7 +401,38 @@ pub(super) fn style_popover(s: &Editor, t: &Theme) -> El {
                 .children(looks),
         )),
         None => panel,
+    };
+    if !matches!(s.tool, Tool::Pixelate | Tool::Blur) {
+        return panel;
     }
+    panel
+        .child(el().w_full().h(0.5).fill(t.separator))
+        .child(popover_row(
+            "Text",
+            t,
+            ui::switch("Text Only", "Cover Only the Text in an Area", s.text_only, t)
+                .on_press(|s: &mut Editor| s.text_only = !s.text_only),
+        ))
+        .child(popover_row(
+            "",
+            t,
+            dimmed(
+                ui::bar_slot("redact-sensitive", "Redact Sensitive Text (⇧⌘R)".into(), false, t)
+                    .w_fit()
+                    .px(10.0)
+                    .child(
+                        text(if s.scanning {
+                            "Finding Text…"
+                        } else {
+                            "Redact Emails and Keys"
+                        })
+                        .font(type_::BODY)
+                        .color(t.label),
+                    ),
+                s.scanning,
+            )
+            .on_press(|s: &mut Editor| s.find_text(s.redact_tool(), None)),
+        ))
 }
 
 pub(super) fn backdrop_popover(s: &Editor, t: &Theme) -> El {

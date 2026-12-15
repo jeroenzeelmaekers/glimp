@@ -8,6 +8,7 @@ pub mod paths;
 pub mod permission;
 pub mod pointer;
 pub mod screen;
+pub mod text;
 
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypePNG, NSPasteboardTypeTIFF};
 use objc2_foundation::{NSData, NSURL};
