@@ -59,9 +59,10 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   Drag it against the screen edge to dismiss it.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
-  opens any image file (`--open`, or **Open With** in Finder). Rectangles and ellipses can be
-  filled, an arrow bends into a curve by its middle handle, and text comes plain, as a label or on
-  a card (**Style**). **Save Project…** keeps the capture and its marks apart in a `.glimp` file
+  opens any image file (`--open`, or **Open With** in Finder), and the image on the clipboard
+  (**Open Clipboard Image** in the menu bar, or a shortcut set in **Settings › Shortcuts**).
+  Rectangles and ellipses can be filled, an arrow bends into a curve by its middle handle, and
+  text comes plain, as a label or on a card (**Style**). **Save Project…** keeps the capture and its marks apart in a `.glimp` file
   that reopens with everything still editable ([format](docs/project-file.md)).
 - **Redaction**: pixelate and blur can cover only the text in an area (**Style › Text Only**),
   and one action finds emails, keys, tokens and card numbers and covers them all. Text is read
@@ -133,6 +134,7 @@ tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 | Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 | Capture previous area | None |
 | Capture with timer | None |
+| Open clipboard image | None |
 | Capture text | None |
 | Pick colour | None |
 

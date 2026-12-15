@@ -353,6 +353,10 @@ fn main() {
                             s.recorders[at].mark_unregistered();
                         }
                     }
+                    if let Some(err) = hub::register_clipboard_shortcut() {
+                        eprintln!("glimp: Open clipboard image shortcut not registered: {err}");
+                        s.clipboard.mark_unregistered();
+                    }
                 });
             }
             let _ = rune::task::spawn("glimp.warm", || {

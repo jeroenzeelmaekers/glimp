@@ -109,6 +109,57 @@ pub fn toast_error(text: String) {
     toast::show(toast::Kind::Error, text);
 }
 
+static CLIPBOARD_SHORTCUT: Mutex<Option<ShortcutId>> = Mutex::new(None);
+
+fn register_clipboard(hub: &Hub, shortcut: Shortcut) -> Result<ShortcutId, ShortcutError> {
+    hub.root.register_shortcut_named(
+        shortcut,
+        "glimp.clipboard".to_string(),
+        "Open clipboard image",
+        |_, _| open_clipboard(),
+    )
+}
+
+pub fn register_clipboard_shortcut() -> Option<ShortcutError> {
+    let hub = get()?;
+    let shortcut = prefs().shortcut_clipboard.parse::<Shortcut>().ok()?;
+    match register_clipboard(hub, shortcut) {
+        Ok(id) => {
+            *CLIPBOARD_SHORTCUT.lock().unwrap_or_else(|e| e.into_inner()) = Some(id);
+            None
+        }
+        Err(err) => Some(err),
+    }
+}
+
+pub fn set_clipboard_shortcut(next: Option<&Shortcut>) -> Result<(), ShortcutError> {
+    let Some(hub) = get() else { return Ok(()) };
+    let new_id = next
+        .map(|shortcut| register_clipboard(hub, shortcut.clone()))
+        .transpose()?;
+    let old = std::mem::replace(
+        &mut *CLIPBOARD_SHORTCUT.lock().unwrap_or_else(|e| e.into_inner()),
+        new_id,
+    );
+    if let Some(old) = old {
+        let _ = hub.root.unregister_shortcut(old);
+    }
+    Ok(())
+}
+
+pub fn open_clipboard() {
+    match platform::clipboard_image() {
+        Some(platform::ClipboardImage::File(path)) => open_image_at(path),
+        Some(platform::ClipboardImage::Bytes(bytes)) => {
+            worker("glimp.clipboard", move || match platform::image::decode_image(&bytes) {
+                Ok(shot) => open_editor_titled(shot, "Clipboard".into()),
+                Err(err) => toast_error(format!("Couldn't open the clipboard image: {err}")),
+            })
+        }
+        None => toast_error("The clipboard holds no image".into()),
+    }
+}
+
 pub fn shortcuts_changed(prefs: &Prefs) {
     crate::surfaces::tray::refresh(prefs);
 }
