@@ -1,3 +1,4 @@
+mod automation;
 mod capture;
 mod diag;
 mod editor;
@@ -110,6 +111,19 @@ fn main() {
         }
         std::process::exit(i32::from(result.is_err()));
     }
+    let capture = match automation::capture_arg(&args) {
+        Some(Err(err)) => {
+            eprintln!("glimp: {err}");
+            std::process::exit(2);
+        }
+        Some(Ok(mode)) => Some(mode),
+        None => None,
+    };
+    if let Some(mode) = capture
+        && automation::hand_to_running(mode)
+    {
+        std::process::exit(0);
+    }
     rune::prewarm_gpu();
     let headless = headless();
     rune::run_windows_with(RunOptions { accessory: true }, move |displays| {
@@ -140,7 +154,8 @@ fn main() {
                 if let Some(path) = paths.first() {
                     hub::open_image_at(path.to_path_buf());
                 }
-            });
+            })
+            .on_open_url(|_, url, _| automation::open_url(url));
 
         let mut pickers = Vec::new();
         let mut bounds = Vec::new();
@@ -470,6 +485,12 @@ fn main() {
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(400));
                     hub::open_image_at(path);
+                });
+            }
+            if let Some(mode) = capture {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(400));
+                    hub::start(mode);
                 });
             }
         }

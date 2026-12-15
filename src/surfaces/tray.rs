@@ -16,7 +16,7 @@ fn glyph() -> TrayIcon {
     }
 }
 
-const ITEMS: [(&str, &str, &str); 16] = [
+const ITEMS: &[(&str, &str, &str)] = &[
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
@@ -133,7 +133,7 @@ mod tests {
     #[test]
     fn every_menu_item_has_its_own_system_symbol() {
         let mut seen = std::collections::HashSet::new();
-        for (id, label, name) in ITEMS {
+        for &(id, label, name) in ITEMS {
             assert!(seen.insert(name), "{name} is used twice");
             assert_eq!(symbol(label), Some(name));
             assert_eq!(item(id, ""), TrayItem::action(id, label));
