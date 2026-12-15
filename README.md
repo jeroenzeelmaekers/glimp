@@ -6,6 +6,14 @@
 
 <p align="center">A menu bar screenshot tool for macOS, written in Rust on <a href="https://github.com/anomalyco/rune">Rune</a>.</p>
 
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#shortcuts">Shortcuts</a> ·
+  <a href="#editor">Editor</a> ·
+  <a href="#command-line">Command line</a> ·
+  <a href="docs/development.md">Development</a>
+</p>
+
 Glimp captures an area, a window, a whole display or a scrolling page, and shows the result as
 a floating thumbnail you can copy, save, drag into another app or annotate.
 
@@ -14,25 +22,30 @@ non-activating `NSPanel` overlays, Liquid Glass toolbars, ScreenCaptureKit for c
 CoreGraphics and CoreText for export. Colours are AppKit's dynamic system colours, and Reduce
 Transparency, Increase Contrast and Reduce Motion are honoured.
 
+> [!NOTE]
+> This is an early version. Capture has been run end to end on one non-Retina display; it has
+> not been tried on a Retina display or with several displays, and Auto-Scroll has not been
+> tried on a real screen.
+
 ## Features
 
-- **Area**: drag and it is captured on release. Shift for a square, Option from the centre,
-  Esc to cancel.
-- **Region**: drag, then adjust with handles, arrow keys and padding, and press Return.
-  Selections snap to window edges, display edges and lines inside apps (⌘ to place freely).
-- **Window** and **fullscreen** (the display under the pointer).
-- **Scrolling**: pick a region, press Start, scroll, press Done. Auto-Scroll does the
-  scrolling for you and stops where the content ends (needs Accessibility access).
-- **Thumbnail**: Copy, Save, drag out as a file, or Annotate.
+- **Area**: drag and it is captured on release. Hold <kbd>⇧</kbd> for a square,
+  <kbd>⌥</kbd> to draw from the centre, <kbd>Esc</kbd> to cancel.
+- **Region**: drag, then adjust with the handles, the arrow keys and padding, and press
+  <kbd>Return</kbd> or double-click inside it. Selections snap to window edges, display edges
+  and lines inside apps; hold <kbd>⌘</kbd> to place freely.
+- **Window**: click the window to capture. While picking an area or region, <kbd>Space</kbd>
+  switches to picking a window and back.
+- **Fullscreen**: the display under the pointer.
+- **Scrolling**: pick a region, press **Start**, scroll, press **Done**. **Auto-Scroll**
+  (<kbd>Space</kbd>) does the scrolling for you and stops where the content ends; it needs
+  Accessibility access.
+- **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; zoom; full undo and redo. It also opens any image file
-  (`--open`, or Open With).
-- **Settings**: after-capture behaviour, save folder, format (PNG, JPEG, HEIC, WebP, AVIF),
-  file name prefix and recordable global shortcuts.
-
-This is an early version. Capture has been run end to end on one non-Retina display; it has
-not been tried on a Retina display or with several displays, and Auto-Scroll has not been tried
-on a real screen.
+  (`--open`, or **Open With** in Finder).
+- **Settings**: what happens after a capture, snapping and padding, the save folder, the format
+  (PNG, JPEG, HEIC, WebP or AVIF), the file name prefix and recordable global shortcuts.
 
 Not built yet: screen recording, pinning a screenshot, a magnifier in the picker, capture
 history, cloud upload, notarization and an Intel build.
@@ -41,13 +54,14 @@ history, cloud upload, notarization and an Intel build.
 
 Glimp needs macOS 14 or later on Apple silicon. There is no packaged release yet, so build it
 from source. [Development › Setup](docs/development.md#setup) covers the toolchain (a Nix dev
-shell or rustup); the first build takes about six minutes:
+shell or rustup); the first build takes about six minutes.
 
 ```sh
 ./scripts/install.sh     # builds, copies to /Applications/Glimp.app and opens it
 ```
 
-Glimp has no Dock icon. Look for the viewfinder in the menu bar.
+Glimp has no Dock icon. Look for the viewfinder in the menu bar; its menu has every capture,
+**Settings…** (<kbd>⌘</kbd> <kbd>,</kbd>) and **Quit Glimp** (<kbd>⌘</kbd> <kbd>Q</kbd>).
 
 Once a release is published it will install with Homebrew:
 
@@ -55,45 +69,112 @@ Once a release is published it will install with Homebrew:
 brew install --cask jeroenzeelmaekers/tap/glimp
 ```
 
-### Screen Recording permission
+### Permissions
 
-macOS asks the first time you capture. Grant it in System Settings › Privacy & Security ›
-Screen & System Audio Recording, then quit and reopen Glimp. Under `cargo run` the permission
-belongs to the terminal. To confirm capture works, or to clear a stale entry:
+> [!IMPORTANT]
+> macOS asks for Screen Recording the first time you capture. Grant it in **System Settings ›
+> Privacy & Security › Screen & System Audio Recording**, then quit and reopen Glimp.
+
+Auto-Scroll also asks for Accessibility, in **System Settings › Privacy & Security ›
+Accessibility**. Glimp asks for nothing else.
+
+<details>
+<summary>Capture still fails after granting the permission</summary>
+
+Under `cargo run` the permission belongs to the terminal, not to Glimp. To confirm capture
+works, run the self-test; it captures a corner of the screen and the front window, and writes
+the first to the path you give it:
 
 ```sh
 cargo run -- --self-test /tmp/glimp-test.png
+```
+
+If macOS still refuses, clear the stale entry and grant it again:
+
+```sh
 tccutil reset ScreenCapture io.github.jeroenzeelmaekers.glimp
 ```
+
+</details>
 
 ## Shortcuts
 
 | Action | Default |
 | --- | --- |
-| Capture region | ⌃⇧2 |
-| Capture fullscreen | ⌃⇧3 |
-| Capture area | ⌃⇧4 |
-| Capture window | ⌃⇧5 |
-| Capture scrolling | ⌃⇧6 |
+| Capture region | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>2</kbd> |
+| Capture fullscreen | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>3</kbd> |
+| Capture area | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>4</kbd> |
+| Capture window | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>5</kbd> |
+| Capture scrolling | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>6</kbd> |
 
-Change them in Settings › Shortcuts. The defaults mirror macOS's own ⌘⇧3, ⌘⇧4 and ⌘⇧5 with ⌃;
-to use the ⌘ versions, turn the system ones off in System Settings › Keyboard › Keyboard
-Shortcuts › Screenshots.
+Change or clear them in **Settings › Shortcuts**.
 
-In the editor:
+> [!TIP]
+> The defaults mirror macOS's own <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>3</kbd>,
+> <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>4</kbd> and <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>5</kbd> with
+> <kbd>⌃</kbd>. To use the <kbd>⌘</kbd> versions, turn the system ones off in **System Settings
+> › Keyboard › Keyboard Shortcuts › Screenshots** first.
+
+While picking:
 
 | Key | Does |
 | --- | --- |
-| `V` `C` | Select, crop |
-| `A` `L` `R` `O` `P` `H` | Arrow, line, rectangle, ellipse, pen, highlighter |
-| `T` `N` | Text, numbered counter |
-| `X` `B` `S` | Pixelate, blur, spotlight |
-| Shift while dragging | 45° lines, squares and circles |
-| ⌫, arrows, ⌘D | Delete, nudge (Shift for 10), duplicate the selection |
-| Return, Esc | Apply or cancel a crop |
-| ⌘Z, ⇧⌘Z | Undo, redo |
-| ⌘C, ⌘S, ⇧⌘S | Copy, save and close, save as |
-| ⌘+, ⌘−, ⌘0, ⌘9 | Zoom in, zoom out, actual size, zoom to fit |
+| <kbd>⇧</kbd> while dragging | Square selection |
+| <kbd>⌥</kbd> while dragging | Draw from the centre |
+| <kbd>⌘</kbd> while dragging | Place freely, without snapping |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Nudge the selection by 1, or 10 with <kbd>⇧</kbd> |
+| <kbd>Space</kbd> | Switch between area and window; in a scrolling capture, turn Auto-Scroll on or off |
+| <kbd>Return</kbd> | Capture the region; in a scrolling capture, start, and a second time stop |
+| <kbd>Esc</kbd> | Cancel |
+
+## Editor
+
+Click **Annotate** on a thumbnail to open it in the editor.
+
+| Key | Does |
+| --- | --- |
+| <kbd>V</kbd> <kbd>C</kbd> | Select, crop |
+| <kbd>A</kbd> <kbd>L</kbd> <kbd>R</kbd> <kbd>O</kbd> <kbd>P</kbd> <kbd>H</kbd> | Arrow, line, rectangle, ellipse, pen, highlighter |
+| <kbd>T</kbd> <kbd>N</kbd> | Text, numbered counter |
+| <kbd>X</kbd> <kbd>B</kbd> <kbd>S</kbd> | Pixelate, blur, spotlight |
+| <kbd>⇧</kbd> while dragging | 45° lines, squares and circles; a square crop |
+| <kbd>⌫</kbd> | Delete the selection |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Nudge the selection by 1, or 10 with <kbd>⇧</kbd> |
+| <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate the selection |
+| <kbd>Return</kbd> | Apply a crop, or edit the selected text |
+| <kbd>Esc</kbd> | Cancel a crop, finish typing, close a popover or deselect |
+| <kbd>⌘</kbd> <kbd>Z</kbd> · <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo, redo |
+| <kbd>⌘</kbd> <kbd>C</kbd> | Copy the image |
+| <kbd>⌘</kbd> <kbd>S</kbd> · <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>S</kbd> | Save to the save folder and close, save as |
+| <kbd>⌘</kbd> <kbd>+</kbd> · <kbd>⌘</kbd> <kbd>−</kbd> | Zoom in, zoom out |
+| <kbd>⌘</kbd> <kbd>0</kbd> · <kbd>⌘</kbd> <kbd>9</kbd> | Actual size, zoom to fit |
+| <kbd>⌘</kbd> <kbd>W</kbd> | Close the editor |
+
+## Command line
+
+The app binary takes a few flags, for opening an image and checking capture without the menu
+bar:
+
+| Flag | Does |
+| --- | --- |
+| `--open <image>` | Open an image file in the editor |
+| `--self-test [out.png]` | Check the Screen Recording permission, capture a corner of the screen and the front window, and write the first to `out.png` |
+| `--bench [image]` | Time each step of the capture pipeline, on a real capture or on an image ([Performance](docs/performance.md)) |
+| `--render-demo [out.png] [--backdrop]` | Draw the demo annotations with the export path, no screen needed |
+
+From a source checkout, pass them after `--`, as in `cargo run -- --open shot.png`. Debug-only
+flags (`--settings`, `--snap`, `--scene`) and the `GLIMP_*` environment variables are in
+[Development](docs/development.md#running) and [Performance](docs/performance.md).
+
+## Files
+
+| Path | What it holds |
+| --- | --- |
+| `~/Desktop` | Screenshots, until you choose another folder in **Settings › Saving** |
+| `~/Library/Application Support/Glimp/prefs.conf` | Preferences |
+| `~/Library/Caches/Glimp` | A thumbnail's file while **Save automatically** is off, for dragging out; removed after a day |
+
+Captures stay on the Mac: Glimp has no network access and no telemetry.
 
 ## More
 
