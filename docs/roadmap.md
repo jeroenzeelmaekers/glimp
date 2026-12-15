@@ -17,7 +17,7 @@ permission beyond Screen Recording and Accessibility.
 
 ## Next
 
-- [ ] **Text recognition**: select an area and copy its text to the clipboard, on-device. Reads QR
+- [x] **Text recognition**: select an area and copy its text to the clipboard, on-device. Reads QR
   codes too. ([#10](https://github.com/jeroenzeelmaekers/glimp/issues/10))
 - [ ] **Precision picker**: a magnifier and crosshair at the pointer, and a frozen screen while
   selecting, for menus, hover states and moving content.
@@ -36,7 +36,7 @@ permission beyond Screen Recording and Accessibility.
 
 ### Picker and capture
 
-- [ ] Colour picker: copy the colour under the pointer, or the average colour of an area
+- [x] Colour picker: copy the colour under the pointer, or the average colour of an area
   ([#16](https://github.com/jeroenzeelmaekers/glimp/issues/16))
 - [ ] Screen ruler: measure the distance between elements and stamp it on the image
   ([#17](https://github.com/jeroenzeelmaekers/glimp/issues/17))
@@ -52,14 +52,14 @@ permission beyond Screen Recording and Accessibility.
   ([#21](https://github.com/jeroenzeelmaekers/glimp/issues/21))
 - [ ] Combine several captures on one canvas
   ([#22](https://github.com/jeroenzeelmaekers/glimp/issues/22))
-- [ ] Redact only the text in an area, and detect emails and keys automatically
+- [x] Redact only the text in an area, and detect emails and keys automatically
   ([#23](https://github.com/jeroenzeelmaekers/glimp/issues/23))
-- [ ] Editable project file: save a capture with its annotations still live
+- [x] Editable project file: save a capture with its annotations still live
   ([#24](https://github.com/jeroenzeelmaekers/glimp/issues/24))
 
 ### Thumbnail
 
-- [ ] Restore a closed thumbnail ([#25](https://github.com/jeroenzeelmaekers/glimp/issues/25))
+- [x] Restore a closed thumbnail ([#25](https://github.com/jeroenzeelmaekers/glimp/issues/25))
 - [x] Swipe to dismiss ([#26](https://github.com/jeroenzeelmaekers/glimp/issues/26))
 - [x] Configurable auto-close ([#27](https://github.com/jeroenzeelmaekers/glimp/issues/27))
 
