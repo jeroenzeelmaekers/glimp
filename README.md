@@ -57,6 +57,9 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   opens any image file (`--open`, or **Open With** in Finder). Rectangles and ellipses can be
   filled, an arrow bends into a curve by its middle handle, and text comes plain, as a label or on
   a card (**Style**).
+- **Redaction**: pixelate and blur can cover only the text in an area (**Style › Text Only**),
+  and one action finds emails, keys, tokens and card numbers and covers them all. Text is read
+  on the Mac with Vision.
 - **Settings**: what happens after a capture, snapping and padding, the save folder, the format
   (PNG, JPEG, HEIC, WebP or AVIF), the file name and recordable global shortcuts. The file name
   is a prefix before the date and time, or a template built from `{date}`, `{time}`, `{app}`
@@ -166,6 +169,7 @@ Click **Annotate** on a thumbnail to open it in the editor.
 | <kbd>⌘</kbd> <kbd>+</kbd> · <kbd>⌘</kbd> <kbd>−</kbd> | Zoom in, zoom out |
 | <kbd>⌘</kbd> <kbd>0</kbd> · <kbd>⌘</kbd> <kbd>9</kbd> | Actual size, zoom to fit |
 | <kbd>⌘</kbd> <kbd>L</kbd> · <kbd>⌘</kbd> <kbd>R</kbd> | Rotate left, rotate right; flipping and resizing are under **Image** |
+| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>R</kbd> | Redact emails, keys and other sensitive text, with pixelate (or blur, while it is the tool) |
 | <kbd>⌘</kbd> <kbd>W</kbd> | Close the editor |
 
 ## Command line
