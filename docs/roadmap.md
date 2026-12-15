@@ -27,9 +27,9 @@ permission beyond Screen Recording and Accessibility.
   ([#12](https://github.com/jeroenzeelmaekers/glimp/issues/12))
 - [ ] **Capture history**: reopen recent captures, with their annotations still editable. Needs a
   retention setting. ([#13](https://github.com/jeroenzeelmaekers/glimp/issues/13))
-- [ ] **Self-timer**: capture after a delay.
+- [x] **Self-timer**: capture after a delay.
   ([#14](https://github.com/jeroenzeelmaekers/glimp/issues/14))
-- [ ] **Retake last selection**: capture the same region again, and lock a region to a fixed size or
+- [x] **Retake last selection**: capture the same region again, and lock a region to a fixed size or
   aspect ratio. ([#15](https://github.com/jeroenzeelmaekers/glimp/issues/15))
 
 ## Later
@@ -48,11 +48,11 @@ permission beyond Screen Recording and Accessibility.
 ### Editor
 
 - [x] Rotate, flip and resize ([#20](https://github.com/jeroenzeelmaekers/glimp/issues/20))
-- [ ] Filled rectangle, curved arrows and text style presets
+- [x] Filled rectangle, curved arrows and text style presets
   ([#21](https://github.com/jeroenzeelmaekers/glimp/issues/21))
 - [ ] Combine several captures on one canvas
   ([#22](https://github.com/jeroenzeelmaekers/glimp/issues/22))
-- [ ] Redact only the text in an area, and detect emails and keys automatically
+- [x] Redact only the text in an area, and detect emails and keys automatically
   ([#23](https://github.com/jeroenzeelmaekers/glimp/issues/23))
 - [ ] Editable project file: save a capture with its annotations still live
   ([#24](https://github.com/jeroenzeelmaekers/glimp/issues/24))
@@ -65,7 +65,7 @@ permission beyond Screen Recording and Accessibility.
 
 ### Saving and automation
 
-- [ ] File name template with date, app name and counter
+- [x] File name template with date, app name and counter
   ([#28](https://github.com/jeroenzeelmaekers/glimp/issues/28))
 - [ ] Capture from the command line (`--capture area`) and a URL scheme
   ([#29](https://github.com/jeroenzeelmaekers/glimp/issues/29))

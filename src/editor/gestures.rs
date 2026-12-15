@@ -51,7 +51,7 @@ fn adjust(s: &mut Editor, p: [f32; 2], shift: bool) {
             let anchor = if grab == Grab::A { ann.b } else { ann.a };
             ann.set_point(
                 grab,
-                if shift {
+                if shift && grab != Grab::Bend {
                     annot::constrain(ann.tool, anchor, p)
                 } else {
                     p
@@ -216,7 +216,9 @@ fn drag_draw(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool, t
                 }
                 Tool::Text => {
                     s.checkpoint();
-                    s.typing = Some(Annotation::new(Tool::Text, p, color, width));
+                    let mut ann = Annotation::new(Tool::Text, p, color, width);
+                    ann.look = s.look;
+                    s.typing = Some(ann);
                     s.field = TextEdit::new("");
                     tx.focus("typing", false);
                 }
@@ -256,6 +258,8 @@ fn drag_draw(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool, t
                 if d.cancelled() {
                 } else if draft.is_degenerate() {
                     s.selected = s.hit(p, 5.0 / k);
+                } else if s.text_only && matches!(draft.tool, Tool::Pixelate | Tool::Blur) {
+                    s.find_text(draft.tool, Some(draft.rect()));
                 } else {
                     let adjustable = !draft.handles().is_empty();
                     s.place(draft);

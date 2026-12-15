@@ -85,6 +85,8 @@ static SCROLL_AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 const AUTO_EVERY: Duration = Duration::from_millis(16);
 const AUTO_STEP: f64 = 0.008;
 const AUTO_END: Duration = Duration::from_millis(900);
+static TIMER: AtomicU64 = AtomicU64::new(0);
+const TICK: Duration = Duration::from_secs(1);
 
 pub fn install(hub: Hub) {
     HUB.set(hub).ok();
@@ -126,6 +128,7 @@ pub fn start(mode: Mode) {
     if SCROLL.load(Ordering::Relaxed) != 0 {
         cancel_pick();
     }
+    TIMER.store(0, Ordering::Relaxed);
     match mode {
         Mode::Fullscreen => {
             let point = platform::pointer::pointer_location();
@@ -155,6 +158,11 @@ pub fn start(mode: Mode) {
             } else {
                 Vec::new()
             };
+            let lock = if region {
+                crate::picker::Lock::parse(&prefs().area_lock)
+            } else {
+                crate::picker::Lock::Free
+            };
             let session = SESSION.fetch_add(1, Ordering::Relaxed) + 1;
             PICKING.store(true, Ordering::Relaxed);
             PICKING_WINDOW.store(mode == Mode::Window, Ordering::Relaxed);
@@ -166,6 +174,7 @@ pub fn start(mode: Mode) {
                     p.begin(mode, local);
                     (p.snap, p.adjust, p.padding, p.session) = (snap, adjust, padding, session);
                     (p.magnifier, p.crosshair, p.still) = (magnifier, crosshair, still);
+                    p.lock = lock;
                 });
                 picker.show();
                 if crate::diag::trace::on() {
@@ -191,6 +200,11 @@ pub fn start(mode: Mode) {
             };
             watch_pick(session, pickers);
         }
+        Mode::Previous => match prefs().last_area {
+            Some(area) => capture(area, mode),
+            None => toast_error("Capture an area or region first, then it can be captured again".into()),
+        },
+        Mode::Timed => count_down(hub, prefs().timer_delay.max(1)),
     }
 }
 
@@ -243,6 +257,62 @@ fn frozen_part(area: [f64; 4]) -> Option<Shot> {
         .and_then(|(d, shot)| shot.crop_points([d[0], d[1]], area))
 }
 
+pub fn set_area_lock(lock: crate::picker::Lock) {
+    let Some(hub) = get() else { return };
+    for picker in &hub.pickers {
+        picker.update(move |p, _| p.lock = lock);
+    }
+    hub.root
+        .update(move |s, _| crate::settings::change(s, |p| p.area_lock = lock.id()));
+}
+
+fn remember_area(area: [f64; 4]) {
+    let Some(hub) = get() else { return };
+    hub.root
+        .update(move |s, _| crate::settings::change(s, |p| p.last_area = Some(area)));
+}
+
+fn count_down(hub: &Hub, seconds: u32) {
+    let session = SESSION.fetch_add(1, Ordering::Relaxed) + 1;
+    TIMER.store(session, Ordering::Relaxed);
+    PICKING.store(false, Ordering::Relaxed);
+    crate::capture::watch::end_any();
+    for picker in &hub.pickers {
+        picker.update_urgent(move |p, _| {
+            p.reset();
+            (p.session, p.countdown) = (session, Some(seconds));
+        });
+        picker.set_input(OverlayInput::Regions);
+        picker.show();
+    }
+    if let Some(first) = hub.pickers.first() {
+        first.request_keys();
+    }
+    tick(session, seconds);
+}
+
+fn tick(session: u64, left: u32) {
+    let _ = rune::task::spawn_after("glimp.timer", TICK, move || {
+        let Some(hub) = get() else { return };
+        if TIMER.load(Ordering::Relaxed) != session {
+            return;
+        }
+        if left > 1 {
+            for picker in &hub.pickers {
+                picker.update(move |p, _| {
+                    if p.session == session {
+                        p.countdown = Some(left - 1);
+                    }
+                });
+            }
+            return tick(session, left - 1);
+        }
+        TIMER.store(0, Ordering::Relaxed);
+        hide_pickers();
+        start(Mode::Fullscreen);
+    });
+}
+
 fn watch_pick(session: u64, snapping: Vec<(OverlayHandle<Picker>, [f64; 4])>) {
     let _ = rune::task::spawn_after("glimp.watch-limit", WATCH_LIMIT, move || {
         if SCROLL.load(Ordering::Relaxed) != session {
@@ -291,6 +361,7 @@ fn hide_pickers() {
 }
 
 pub fn cancel_pick() {
+    TIMER.store(0, Ordering::Relaxed);
     SCROLL_ASKED.store(SCROLL_CANCEL, Ordering::Relaxed);
     hide_pickers();
     crate::capture::watch::end_any();
@@ -378,6 +449,7 @@ pub fn open_image_at(path: std::path::PathBuf) {
 pub fn finish_pick(area: [f64; 4], mode: Mode) {
     let frozen = frozen_part(area);
     hide_pickers();
+    remember_area(area);
     match frozen {
         Some(shot) => {
             crate::capture::watch::end_any();

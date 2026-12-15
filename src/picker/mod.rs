@@ -5,7 +5,7 @@ pub mod snap;
 mod tests;
 mod view;
 
-pub use geometry::{Edges, drag_rect, handle_at, resized, windows_on};
+pub use geometry::{Edges, Lock, drag_rect, handle_at, locked_rect, windows_on};
 pub use view::view;
 
 use std::sync::Arc;
@@ -16,7 +16,7 @@ use crate::capture::Mode;
 use crate::hub;
 use crate::picker::snap::{EdgeMap, Snapped, Snapper, along_edge};
 
-use geometry::{inside, moved, window_under};
+use geometry::{inside, moved, resized_locked, window_under};
 
 const MIN_SIDE: f32 = 4.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -67,6 +67,8 @@ pub struct Picker {
     pub magnifier: bool,
     pub crosshair: bool,
     pub still: Option<precision::Still>,
+    pub lock: Lock,
+    pub countdown: Option<u32>,
 }
 
 impl Picker {
@@ -97,6 +99,8 @@ impl Picker {
             magnifier: false,
             crosshair: false,
             still: None,
+            lock: Lock::Free,
+            countdown: None,
         }
     }
 
@@ -120,6 +124,7 @@ impl Picker {
         self.hover = None;
         self.scroll = None;
         self.still = None;
+        self.countdown = None;
     }
 
     pub fn reset(&mut self) {
@@ -141,6 +146,14 @@ impl Picker {
         let (x0, y0) = ((x - p).max(0.0), (y - p).max(0.0));
         let (x1, y1) = ((x + w + p).min(bw), (y + h + p).min(bh));
         [x0, y0, x1 - x0, y1 - y0]
+    }
+
+    pub fn set_lock(&mut self, lock: Lock) {
+        self.lock = lock;
+        if let Some(rect) = self.sel {
+            self.sel = Some(lock.fit(rect, self.size()));
+            self.selection_changed();
+        }
     }
 
     pub fn confirm(&mut self) {
@@ -297,7 +310,13 @@ fn snapped_edges(s: &Picker) -> [bool; 4] {
     [left, right, top, bottom]
 }
 
-pub fn on_key(_: &mut Picker, ev: &KeyEvent, _: &mut Tx) -> bool {
+pub fn on_key(s: &mut Picker, ev: &KeyEvent, _: &mut Tx) -> bool {
+    if s.countdown.is_some() {
+        if ev.key == Key::Escape {
+            hub::cancel_pick();
+        }
+        return ev.key == Key::Escape;
+    }
     let step = if ev.mods.shift { 10.0 } else { 1.0 };
     match &ev.key {
         Key::Escape => hub::cancel_pick(),
@@ -319,7 +338,10 @@ fn begin_gesture(s: &mut Picker, raw: [f32; 2], clicks: u32, free: bool) {
             return;
         }
         if let Some(edges) = handle_at(rect, raw) {
-            s.gesture = Gesture::Resize { edges, from: rect };
+            s.gesture = match s.lock {
+                Lock::Size(..) => Gesture::Move { from: rect, grab: raw },
+                _ => Gesture::Resize { edges, from: rect },
+            };
             return;
         }
         if inside(rect, raw) {
@@ -375,14 +397,18 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
         Gesture::Draw => {
             let anchor = s.anchor.unwrap_or([d.start_x, d.start_y]);
             s.point_snapped = snapped;
-            s.constrained = mods.shift || mods.alt;
-            let rect = drag_rect(
-                (anchor[0], anchor[1]),
-                (point[0], point[1]),
-                bounds,
-                mods.shift,
-                mods.alt,
-            );
+            s.constrained = mods.shift || mods.alt || s.lock != Lock::Free;
+            let rect = if s.lock == Lock::Free {
+                drag_rect(
+                    (anchor[0], anchor[1]),
+                    (point[0], point[1]),
+                    bounds,
+                    mods.shift,
+                    mods.alt,
+                )
+            } else {
+                locked_rect((anchor[0], anchor[1]), (point[0], point[1]), bounds, s.lock)
+            };
             s.lit = snapped_edges(s);
             match d.phase {
                 Phase::Up => {
@@ -402,7 +428,7 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
             }
         }
         Gesture::Resize { edges, from } => {
-            let rect = resized(from, edges, point, bounds);
+            let rect = resized_locked(from, edges, point, bounds, s.lock);
             s.lit = [
                 edges.left && snapped.x,
                 edges.right && snapped.x,

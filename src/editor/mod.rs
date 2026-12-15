@@ -1,6 +1,7 @@
 pub mod annot;
 mod demo;
 mod gestures;
+mod redact;
 pub mod render;
 mod stage;
 #[cfg(test)]
@@ -19,7 +20,7 @@ use crate::capture::shot::Shot;
 use crate::ui::theme::Theme;
 use crate::{hub, platform};
 
-use annot::{Annotation, Grab, PALETTE, Tool, WIDTHS};
+use annot::{Annotation, Grab, Look, PALETTE, Tool, WIDTHS};
 use render::Backdrop;
 use stage::stage;
 use toolbar::{backdrop_popover, image_popover, runs_under_toolbar, style_popover, toolbar, toolbar_pocket};
@@ -99,6 +100,7 @@ pub struct Editor {
     pub color: usize,
     pub width: usize,
     pub fill: bool,
+    pub look: Look,
     pub doc: Doc,
     undo_stack: Vec<Step>,
     redo_stack: Vec<Step>,
@@ -117,6 +119,8 @@ pub struct Editor {
     stage_size: (f32, f32),
     size_w: TextEdit,
     size_h: TextEdit,
+    pub text_only: bool,
+    scanning: bool,
 }
 
 pub fn init() -> Editor {
@@ -127,6 +131,7 @@ pub fn init() -> Editor {
         color: 0,
         width: 1,
         fill: false,
+        look: Look::Plain,
         doc: Doc::default(),
         undo_stack: Vec::new(),
         redo_stack: Vec::new(),
@@ -145,6 +150,8 @@ pub fn init() -> Editor {
         stage_size: (0.0, 0.0),
         size_w: TextEdit::new(""),
         size_h: TextEdit::new(""),
+        text_only: false,
+        scanning: false,
     }
 }
 
@@ -155,7 +162,9 @@ impl Editor {
 
     pub fn load_titled(&mut self, shot: Shot, title: String) {
         let (tool, color, width, fill) = (self.tool, self.color, self.width, self.fill);
+        let (look, text_only) = (self.look, self.text_only);
         *self = init();
+        (self.look, self.text_only) = (look, text_only);
         self.title = title;
         (self.tool, self.color, self.width, self.fill) =
             (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
@@ -165,7 +174,9 @@ impl Editor {
 
     pub fn unload(&mut self) {
         let (tool, color, width, fill) = (self.tool, self.color, self.width, self.fill);
+        let (look, text_only) = (self.look, self.text_only);
         *self = init();
+        (self.look, self.text_only) = (look, text_only);
         (self.tool, self.color, self.width, self.fill) =
             (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
     }
@@ -377,6 +388,15 @@ impl Editor {
                 self.restyle(|a| a.filled = !filled);
             }
             None => self.fill = !self.fill,
+        }
+    }
+
+    fn set_look(&mut self, look: Look) {
+        self.look = look;
+        if let Some(typing) = &mut self.typing {
+            typing.look = look;
+        } else if self.selected_text().is_some() {
+            self.restyle(|a| a.look = look);
         }
     }
 
@@ -606,6 +626,7 @@ pub fn on_key(s: &mut Editor, ev: &KeyEvent, tx: &mut Tx) -> bool {
             '0' => s.actual_size(),
             '9' => s.zoom_to_fit(),
             'w' => tx.close_window(),
+            'r' if ev.mods.shift => s.find_text(s.redact_tool(), None),
             'l' => s.turn(Turn::Left),
             'r' => s.turn(Turn::Right),
             _ => return false,

@@ -213,7 +213,7 @@ fn what_was_just_drawn_is_adjusted_without_changing_tool() {
     );
     assert!(rt.find("handle-1").is_some());
     drag(&mut rt, [200.0, 100.0], [260.0, 160.0]);
-    drag(&mut rt, [180.0, 130.0], [180.0, 170.0]);
+    drag(&mut rt, [140.0, 115.0], [140.0, 155.0]);
     assert_eq!(rt.state.doc.items.len(), 1, "neither drag drew a second arrow");
     let arrow = &rt.state.doc.items[0];
     assert!(
@@ -652,6 +652,48 @@ fn the_capture_fits_the_stage_and_never_scales_up() {
 }
 
 #[test]
+fn text_takes_a_style_preset_from_the_style_popover() {
+    let mut e = loaded();
+    e.set_tool(Tool::Text);
+    let mut rt = runtime(e);
+    click(&mut rt, "style-button");
+    click(&mut rt, "Label");
+    assert_eq!(rt.state.look, annot::Look::Label);
+    rt.state.popover = None;
+    rt.invalidate();
+    rt.frame(0.0);
+    press(&mut rt, [100.0, 100.0]);
+    rt.state.field = TextEdit::new("Boxed");
+    rt.state.commit_text();
+    assert_eq!(rt.state.doc.items[0].look, annot::Look::Label);
+    rt.invalidate();
+    rt.frame(0.0);
+    assert!(rt.find("text-box-0").is_some(), "the label draws its box");
+    click(&mut rt, "style-button");
+    click(&mut rt, "Card");
+    assert_eq!(
+        rt.state.doc.items[0].look,
+        annot::Look::Card,
+        "the selected text restyles"
+    );
+    rt.state.undo();
+    assert_eq!(rt.state.doc.items[0].look, annot::Look::Label);
+}
+
+#[test]
+fn an_arrow_is_bent_by_its_middle_handle() {
+    let mut rt = runtime(loaded());
+    drag(&mut rt, [100.0, 100.0], [300.0, 100.0]);
+    assert!(rt.find("handle-2").is_some(), "a new arrow shows its bend handle");
+    drag(&mut rt, [200.0, 100.0], [200.0, 160.0]);
+    let arrow = &rt.state.doc.items[0];
+    assert_eq!((arrow.a, arrow.b), ([100.0, 100.0], [300.0, 100.0]), "the ends stay");
+    assert!(annot::dist(arrow.midpoint(), [200.0, 160.0]) < 1.0, "{:?}", arrow.bend);
+    rt.state.undo();
+    assert_eq!(rt.state.doc.items[0].bend, None);
+}
+
+#[test]
 fn the_window_is_sized_to_the_capture_within_bounds() {
     assert_eq!(window_size_for((100.0, 80.0)), MIN_SIZE);
     assert_eq!(window_size_for((5000.0, 4000.0)), (1440.0, 900.0));
@@ -710,4 +752,50 @@ fn the_image_popover_rotates_and_resizes_to_typed_pixels() {
     rt.frame(0.0);
     click(&mut rt, "size-apply");
     assert_eq!(rt.state.shot.as_ref().map(|s| (s.width, s.height)), Some((150, 200)));
+}
+
+#[test]
+fn found_text_is_covered_in_one_undo_step() {
+    let mut e = loaded();
+    let rects = [[10.0, 10.0, 50.0, 20.0], [10.0, 40.0, 50.0, 20.0]];
+    assert_eq!(e.cover(Tool::Blur, &rects), 2);
+    assert_eq!(e.doc.items[1].rect(), rects[1]);
+    assert!(e.patches.iter().all(Option::is_some), "each box is blurred");
+    e.undo();
+    assert!(e.doc.items.is_empty());
+    assert_eq!(e.cover(Tool::Blur, &[]), 0);
+    assert!(e.undo_stack.is_empty(), "finding nothing adds no step");
+}
+
+#[test]
+fn a_text_only_area_looks_for_text_instead_of_covering_it_all() {
+    let mut e = loaded();
+    e.set_tool(Tool::Pixelate);
+    e.text_only = true;
+    let mut rt = runtime(e);
+    click(&mut rt, "style-button");
+    assert!(
+        rt.find("redact-sensitive").is_some(),
+        "redaction tools offer the sensitive pass"
+    );
+    rt.state.popover = None;
+    rt.invalidate();
+    rt.frame(0.0);
+    drag(&mut rt, [50.0, 50.0], [200.0, 120.0]);
+    assert!(rt.state.doc.items.is_empty());
+    assert!(rt.state.scanning, "the area is read for text");
+}
+
+#[test]
+#[ignore = "loads Vision's text model, which takes most of a minute; run with --ignored"]
+fn vision_finds_the_email_in_rendered_text() {
+    let blank = Shot::new(640, 80, vec![255; 640 * 80 * 4], 1.0);
+    let mut line = Annotation::new(Tool::Text, [10.0, 24.0], [0, 0, 0], 4.0);
+    line.text = "write to jane.doe@example.com today".into();
+    let rendered = super::render::flatten(&blank, &[line]).unwrap();
+    let lines = crate::platform::text::recognize(&rendered).unwrap();
+    let rects = super::redact::boxes(&lines, None);
+    assert_eq!(rects.len(), 1, "{lines:?}");
+    let [x, y, w, _] = rects[0];
+    assert!(x > 80.0 && x + w < 520.0 && y > 10.0 && y < 40.0, "{rects:?}");
 }

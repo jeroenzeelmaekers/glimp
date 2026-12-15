@@ -7,7 +7,7 @@ use crate::ui;
 use crate::ui::icons;
 use crate::ui::theme::{Theme, metric, type_};
 
-use super::annot::{PALETTE, Tool, WIDTHS};
+use super::annot::{Look, PALETTE, Tool, WIDTHS};
 use super::render::{BACKDROPS, Backdrop, PADDINGS};
 use super::stage::rgb;
 use super::transform::{SCALES, Turn};
@@ -52,6 +52,7 @@ struct Style {
     width: Option<usize>,
     can_fill: bool,
     filled: bool,
+    text: Option<Look>,
 }
 
 fn style_of(s: &Editor) -> Style {
@@ -65,6 +66,11 @@ fn style_of(s: &Editor) -> Style {
             .or(selected.is_none().then_some(s.width)),
         can_fill: selected.map_or(s.tool.can_fill(), |a| a.tool.can_fill()),
         filled: selected.map_or(s.fill, |a| a.filled),
+        text: match (selected, &s.typing) {
+            (_, Some(typing)) => Some(typing.look),
+            (Some(a), _) => (a.tool == Tool::Text).then_some(a.look),
+            (None, _) => (s.tool == Tool::Text).then_some(s.look),
+        },
     }
 }
 
@@ -344,7 +350,19 @@ pub(super) fn style_popover(s: &Editor, t: &Theme) -> El {
             .on_press(move |s: &mut Editor| s.set_width(i))
             .child(el().size(dot, dot).radius(dot / 2.0).fill(t.label))
     });
-    popover("style-popover", "Style", "style-button", t)
+    let looks = Look::ALL.into_iter().map(|look| {
+        ui::bar_slot(
+            look.label(),
+            format!("{} Text", look.label()),
+            style.text == Some(look),
+            t,
+        )
+        .w_fit()
+        .px(10.0)
+        .on_press(move |s: &mut Editor| s.set_look(look))
+        .child(text(look.label()).font(type_::BODY).color(t.label))
+    });
+    let panel = popover("style-popover", "Style", "style-button", t)
         .child(popover_row(
             "Colour",
             t,
@@ -371,6 +389,49 @@ pub(super) fn style_popover(s: &Editor, t: &Theme) -> El {
                 !style.can_fill,
             )
             .on_press(|s: &mut Editor| s.toggle_fill()),
+        ));
+    let panel = match style.text {
+        Some(_) => panel.child(popover_row(
+            "Text",
+            t,
+            row()
+                .key("looks")
+                .role("radiogroup")
+                .label("Text Style")
+                .children(looks),
+        )),
+        None => panel,
+    };
+    if !matches!(s.tool, Tool::Pixelate | Tool::Blur) {
+        return panel;
+    }
+    panel
+        .child(el().w_full().h(0.5).fill(t.separator))
+        .child(popover_row(
+            "Text",
+            t,
+            ui::switch("Text Only", "Cover Only the Text in an Area", s.text_only, t)
+                .on_press(|s: &mut Editor| s.text_only = !s.text_only),
+        ))
+        .child(popover_row(
+            "",
+            t,
+            dimmed(
+                ui::bar_slot("redact-sensitive", "Redact Sensitive Text (⇧⌘R)".into(), false, t)
+                    .w_fit()
+                    .px(10.0)
+                    .child(
+                        text(if s.scanning {
+                            "Finding Text…"
+                        } else {
+                            "Redact Emails and Keys"
+                        })
+                        .font(type_::BODY)
+                        .color(t.label),
+                    ),
+                s.scanning,
+            )
+            .on_press(|s: &mut Editor| s.find_text(s.redact_tool(), None)),
         ))
 }
 

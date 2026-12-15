@@ -6,7 +6,7 @@ use crate::capture::Mode;
 use crate::picker::snap::EdgeMap;
 use crate::platform::screen::WindowInfo;
 
-use super::geometry::{Edges, drag_rect, handle_at, window_under, windows_on};
+use super::geometry::{Edges, Lock, drag_rect, handle_at, locked_rect, resized_locked, window_under, windows_on};
 use super::{Picker, Scrolling, view};
 
 const B: (f32, f32) = (800.0, 600.0);
@@ -575,4 +575,91 @@ fn the_lens_stays_on_the_display() {
     );
     let [x, y] = lens_origin([790.0, 590.0], B);
     assert!(x + LENS <= 800.0 && y + LENS <= 600.0);
+}
+
+#[test]
+fn a_locked_ratio_keeps_its_shape_in_any_direction_and_on_the_display() {
+    let wide = Lock::Ratio(16.0, 9.0);
+    assert_eq!(
+        locked_rect((100.0, 100.0), (260.0, 120.0), B, wide),
+        [100.0, 100.0, 160.0, 90.0]
+    );
+    assert_eq!(
+        locked_rect((400.0, 400.0), (380.0, 220.0), B, wide),
+        [80.0, 220.0, 320.0, 180.0]
+    );
+    assert_eq!(
+        locked_rect((700.0, 100.0), (900.0, 110.0), B, wide),
+        [700.0, 100.0, 100.0, 56.0],
+        "stopped at the display's edge"
+    );
+    let square = Lock::Ratio(1.0, 1.0);
+    let rect = resized_locked(
+        [100.0, 100.0, 100.0, 100.0],
+        Edges {
+            right: true,
+            ..Edges::default()
+        },
+        [250.0, 150.0],
+        B,
+        square,
+    );
+    assert_eq!(rect, [100.0, 100.0, 150.0, 150.0], "resizing keeps the ratio");
+}
+
+#[test]
+fn a_fixed_size_is_placed_by_a_click_and_only_moves() {
+    let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
+    p.begin(Mode::Region, Vec::new());
+    p.lock = Lock::Size(200.0, 100.0);
+    assert_eq!(
+        locked_rect((700.0, 550.0), (701.0, 551.0), B, p.lock),
+        [600.0, 500.0, 200.0, 100.0]
+    );
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
+    rt.frame(0.0);
+    drag(&mut rt, (100.0, 100.0), (102.0, 101.0));
+    assert_eq!(rt.state.sel, Some([100.0, 100.0, 200.0, 100.0]));
+    assert!(rt.find("handle-0").is_none(), "a fixed size has no handles");
+    assert!(rt.find("adjust-lock").is_some(), "the bar shows the lock");
+    drag(&mut rt, (300.0, 150.0), (350.0, 200.0));
+    assert_eq!(
+        rt.state.sel,
+        Some([150.0, 150.0, 200.0, 100.0]),
+        "its edge moves it instead"
+    );
+}
+
+#[test]
+fn locks_round_trip_through_their_ids_and_refit_the_selection() {
+    for lock in [Lock::Free, Lock::Ratio(16.0, 9.0), Lock::Size(640.0, 400.0)] {
+        assert_eq!(Lock::parse(&lock.id()), lock);
+    }
+    assert_eq!(Lock::parse("nonsense"), Lock::Free);
+    let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
+    p.sel = Some([100.0, 100.0, 400.0, 100.0]);
+    p.set_lock(Lock::Ratio(4.0, 3.0));
+    assert_eq!(p.sel, Some([100.0, 100.0, 400.0, 300.0]));
+}
+
+#[test]
+fn a_countdown_shows_the_seconds_left_and_lets_clicks_through() {
+    let mut rt = runtime();
+    rt.update(|p, _| p.countdown = Some(3));
+    rt.frame(0.0);
+    assert!(rt.find("countdown").is_some(), "the seconds left are shown");
+    let (x, y) = rt.find("countdown-cancel").expect("with a way to cancel");
+    assert!(y > 300.0 && (0.0..=800.0).contains(&x), "below the dial");
+    drag(&mut rt, (100.0, 100.0), (300.0, 250.0));
+    assert_eq!(rt.state.sel, None, "a drag doesn't start a selection");
+    rt.state.reset();
+    assert_eq!(rt.state.countdown, None, "ending it clears the countdown");
 }
