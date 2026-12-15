@@ -41,6 +41,7 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   (<kbd>Space</kbd>) does the scrolling for you and stops where the content ends; it needs
   Accessibility access.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file.
+  **Restore Thumbnail** in the menu bar brings back the one closed last.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; zoom; full undo and redo. It also opens any image file
   (`--open`, or **Open With** in Finder).
@@ -61,6 +62,7 @@ shell or rustup); the first build takes about six minutes.
 ```
 
 Glimp has no Dock icon. Look for the viewfinder in the menu bar; its menu has every capture,
+**Restore Thumbnail**,
 **Settings…** (<kbd>⌘</kbd> <kbd>,</kbd>) and **Quit Glimp** (<kbd>⌘</kbd> <kbd>Q</kbd>).
 
 Once a release is published it will install with Homebrew:
