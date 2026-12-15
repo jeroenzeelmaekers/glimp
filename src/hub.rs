@@ -142,7 +142,7 @@ pub fn start(mode: Mode) {
                 capture(display, mode);
             }
         }
-        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Ruler => {
+        Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling | Mode::Colour | Mode::Ruler => {
             let windows = platform::screen::window_list();
             let region = matches!(mode, Mode::Region | Mode::Scrolling);
             let (snap, adjust, padding) = {
@@ -362,13 +362,16 @@ pub fn open_image_at(path: std::path::PathBuf) {
     worker("glimp.open", move || {
         match std::fs::read(&path)
             .map_err(|e| e.to_string())
-            .and_then(|bytes| platform::image::decode_image(&bytes))
+            .and_then(|bytes| editor::project::read_any(&bytes))
         {
-            Ok(shot) => {
+            Ok((shot, doc)) => {
                 let name = path
                     .file_stem()
                     .map_or_else(|| "Image".to_string(), |n| n.to_string_lossy().into_owned());
-                open_editor_titled(shot, name)
+                open_editor_titled(shot, name);
+                if let (Some(doc), Some(hub)) = (doc, get()) {
+                    hub.editor.update(move |e, _| e.restore_doc(doc));
+                }
             }
             Err(err) => toast::show(
                 toast::Kind::Error,
@@ -404,6 +407,7 @@ fn capture(area: [f64; 4], mode: Mode) {
         };
         crate::capture::watch::end_any();
         match shot {
+            Ok(shot) if mode == Mode::Colour => copy_colour(&shot),
             Ok(shot) if mode == Mode::Ruler => stamp(shot),
             Ok(shot) => deliver(shot),
             Err(err) => capture_failed(format!("Couldn't capture: {err}")),
@@ -589,6 +593,16 @@ fn capture_failed(message: String) {
     } else {
         toast::show(toast::Kind::Error, message);
     }
+}
+
+fn copy_colour(shot: &Shot) {
+    let hex = crate::capture::colour::hex(crate::capture::colour::average(shot));
+    let Some(hub) = get() else { return };
+    let copied = hex.clone();
+    hub.root.update(move |_, _| {
+        platform::copy_text(&copied);
+    });
+    toast_done(format!("Copied {hex}"));
 }
 
 pub fn stamp_ruler(area: [f64; 4], line: [[f32; 2]; 2], label: String) {

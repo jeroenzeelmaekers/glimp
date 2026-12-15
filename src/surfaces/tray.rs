@@ -16,7 +16,7 @@ fn glyph() -> TrayIcon {
     }
 }
 
-const ITEMS: [(&str, &str, &str); 10] = [
+const ITEMS: [(&str, &str, &str); 12] = [
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
@@ -24,8 +24,10 @@ const ITEMS: [(&str, &str, &str); 10] = [
     ("scrolling", "Capture Scrolling", "arrow.up.and.down.square"),
     ("settings", "Settings…", "gear"),
     ("quit", "Quit Glimp", "xmark.rectangle"),
+    ("restore", "Restore Thumbnail", "arrow.uturn.backward.square"),
     ("previous", "Capture Previous Area", "arrow.counterclockwise.square"),
     ("timed", "Capture with Timer", "timer"),
+    ("colour", "Pick Colour", "eyedropper"),
     ("ruler", "Measure", "ruler"),
 ];
 
@@ -57,6 +59,9 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("scrolling", &prefs.shortcut_scrolling),
         item("previous", &prefs.shortcut_previous),
         item("timed", &prefs.shortcut_timed),
+        item("colour", &prefs.shortcut_colour),
+        TrayItem::Separator,
+        item("restore", ""),
         item("ruler", &prefs.shortcut_ruler),
         TrayItem::Separator,
         item("settings", "cmd+,"),
@@ -89,9 +94,11 @@ pub fn install(prefs: &Prefs) {
                 "scrolling" => hub::start(Mode::Scrolling),
                 "previous" => hub::start(Mode::Previous),
                 "timed" => hub::start(Mode::Timed),
+                "colour" => hub::start(Mode::Colour),
                 "ruler" => hub::start(Mode::Ruler),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
+                "restore" => crate::surfaces::quick::restore(),
                 _ => {}
             }
         }

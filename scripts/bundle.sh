@@ -63,6 +63,24 @@ cat > "$APP/Contents/Info.plist" <<PLIST
             <key>LSHandlerRank</key><string>Alternate</string>
             <key>LSItemContentTypes</key><array><string>public.image</string></array>
         </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Glimp Project</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>LSHandlerRank</key><string>Owner</string>
+            <key>LSItemContentTypes</key><array><string>io.github.jeroenzeelmaekers.glimp.project</string></array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>io.github.jeroenzeelmaekers.glimp.project</string>
+            <key>UTTypeDescription</key><string>Glimp Project</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>glimp</string></array>
+            </dict>
+        </dict>
     </array>
 </dict>
 </plist>

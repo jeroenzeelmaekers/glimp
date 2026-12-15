@@ -1,3 +1,4 @@
+pub mod colour;
 pub mod file;
 pub mod scroll;
 pub mod shot;
@@ -12,11 +13,12 @@ pub enum Mode {
     Scrolling,
     Previous,
     Timed,
+    Colour,
     Ruler,
 }
 
 impl Mode {
-    pub const SHORTCUT_ORDER: [Mode; 8] = [
+    pub const SHORTCUT_ORDER: [Mode; 9] = [
         Mode::Area,
         Mode::Region,
         Mode::Window,
@@ -24,6 +26,7 @@ impl Mode {
         Mode::Scrolling,
         Mode::Previous,
         Mode::Timed,
+        Mode::Colour,
         Mode::Ruler,
     ];
 
@@ -36,6 +39,7 @@ impl Mode {
             Mode::Scrolling => "Capture scrolling",
             Mode::Previous => "Capture previous area",
             Mode::Timed => "Capture with timer",
+            Mode::Colour => "Pick colour",
             Mode::Ruler => "Measure",
         }
     }
