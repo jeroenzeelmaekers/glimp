@@ -60,11 +60,16 @@ GLIMP_TRACE=1 target/release/glimp             # one line per step, with millise
 GLIMP_TRACE=1 GLIMP_AUTO=area,w1500,release,w1500,fullscreen target/release/glimp
 ```
 
-`GLIMP_AUTO` runs steps without a hand on the mouse, for tracing: `area`, `region`, `window`,
-`fullscreen` and `scrolling` start a capture, `release` and `release-all` let go of a selection (a part of
-the main display, or all of it), `cancel` dismisses the picker, `confirm` is Return (which
-starts a scrolling capture, and a second time ends it), `auto` turns on its Auto-Scroll, `settings` and `quit` do
-what they say, and `w250` waits 250 ms. `drag:300:400:900:800:350` drags on the first
-display's picker from one point to another over 350 ms, through the picker's own pointer
-handling and without moving the real pointer. It captures for real: thumbnails appear, and the clipboard
-is written if the preferences say so.
+`GLIMP_AUTO` runs steps without a hand on the mouse, for tracing. It captures for real:
+thumbnails appear, and the clipboard is written if the preferences say so.
+
+| Step | Does |
+| --- | --- |
+| `area`, `region`, `window`, `fullscreen`, `scrolling` | Start a capture |
+| `release`, `release-all` | Let go of a selection: a part of the main display, or all of it |
+| `cancel` | Dismiss the picker |
+| `confirm` | Return: starts a scrolling capture, and a second time ends it |
+| `auto` | Turn on the scrolling capture's Auto-Scroll |
+| `settings`, `quit` | Open Settings, quit |
+| `w250` | Wait 250 ms |
+| `drag:300:400:900:800:350` | Drag on the first display's picker from (300, 400) to (900, 800) over 350 ms, through the picker's own pointer handling, without moving the real pointer |

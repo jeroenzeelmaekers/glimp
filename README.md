@@ -40,7 +40,8 @@ history, cloud upload, notarization and an Intel build.
 ## Install
 
 Glimp needs macOS 14 or later on Apple silicon. There is no packaged release yet, so build it
-from source (Rust 1.99; the first build takes about six minutes):
+from source. [Development › Setup](docs/development.md#setup) covers the toolchain (a Nix dev
+shell or rustup); the first build takes about six minutes:
 
 ```sh
 ./scripts/install.sh     # builds, copies to /Applications/Glimp.app and opens it
@@ -97,8 +98,11 @@ In the editor:
 ## More
 
 - [Performance](docs/performance.md): what keeps Glimp fast and small, and how to measure it.
-- [Development](docs/development.md): building, testing, headless snapshots and the source layout.
+- [Development](docs/development.md): setup, `scripts/check`, headless snapshots and the source
+  layout.
 - [Releasing](docs/releasing.md): building a release, the Homebrew cask, signing and notarization.
+- [Security](SECURITY.md): reporting a vulnerability, and what Glimp can access.
+- [AGENTS.md](AGENTS.md): the rules for changing the code, for people and coding agents alike.
 
 ## License
 

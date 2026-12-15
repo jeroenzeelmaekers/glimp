@@ -9,20 +9,19 @@ The engineering contract for Glimp. `README.md` describes what users see; `docs/
   read it. Run cargo inside that shell (`nix develop -c …` when direnv hasn't loaded it), not with a global cargo.
 - The dev shell links with Xcode's `/usr/bin/clang`, not Nix's clang: a binary linked against `/nix/store` won't run
   on other Macs. Keep `otool -L target/debug/glimp` free of `/nix/store` paths.
-- Check interface changes with headless snapshots (`--window … --scene … --snap`, see
-  [docs/development.md](docs/development.md)) before and after, and the export path with `--render-demo`.
-- Code shape: Rust files stay under 800 non-test lines (1,500 hard cap, 1,000 for test files; `scripts/file-size.sh`).
+- Snapshot interface changes before and after ([docs/development.md › Headless
+  snapshots](docs/development.md#headless-snapshots)).
+- Code shape: when a Rust file nears 800 non-test lines, split a module out (`scripts/file-size.sh` fails it at 1,500).
 
 ## Architecture
 
-- Layout and dependency direction are in [docs/development.md](docs/development.md): `platform` and `capture` know
-  nothing of the interface, `ui` knows only `platform`, and anything spanning several surfaces goes through `hub`.
+- Keep to the one-way module dependencies in [docs/development.md › Source layout](docs/development.md#source-layout);
+  read it before adding a module or an import across modules.
 - macOS calls live in `src/platform/`, one file per thing asked of the system; shared C declarations go in `ffi.rs`.
   Keep `unsafe` inside those wrappers, behind safe functions.
 - AppKit, Rune windows, the status item and the pasteboard stay on the main thread. Slow work (export, encoding,
   saving prefs) runs on a spawned thread and posts back through `hub.root.update` or `hub::toast_*`.
-- Rune is pinned to one revision: its `rune`, `rune-headless` and `[patch.crates-io]` entries in `Cargo.toml` move
-  together. Rune is built with only the features Glimp uses; a new feature is added there deliberately.
+- Before touching the Rune dependency or its features, read [docs/development.md › Rune](docs/development.md#rune).
 - Performance budget (binary size, start-up, memory) is in [docs/performance.md](docs/performance.md); measure with
   `--bench` when a change could affect it.
 

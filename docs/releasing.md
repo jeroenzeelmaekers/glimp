@@ -1,6 +1,7 @@
 # Releasing
 
-Pushing a version tag publishes a release. Set the new version in `Cargo.toml`, then:
+Pushing a version tag publishes a release. Tag a commit on `main` whose CI run is green, after
+setting the new version in `Cargo.toml`:
 
 ```sh
 cargo build                          # writes the version into Cargo.lock
