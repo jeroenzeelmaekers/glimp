@@ -40,7 +40,9 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Scrolling**: pick a region, press **Start**, scroll, press **Done**. **Auto-Scroll**
   (<kbd>Space</kbd>) does the scrolling for you and stops where the content ends; it needs
   Accessibility access.
-- **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file.
+- **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
+  stays until closed, or closes on its own after a time set in **Settings › General**, but
+  not while the pointer is on it.
   Drag it against the screen edge to dismiss it.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; zoom; full undo and redo. It also opens any image file
