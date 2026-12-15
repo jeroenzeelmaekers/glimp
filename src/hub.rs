@@ -199,6 +199,11 @@ pub fn start(mode: Mode) {
                 let p = prefs();
                 (region && p.snap_area, region, p.area_padding)
             };
+            let lock = if region {
+                crate::picker::Lock::parse(&prefs().area_lock)
+            } else {
+                crate::picker::Lock::Free
+            };
             let session = SESSION.fetch_add(1, Ordering::Relaxed) + 1;
             PICKING.store(true, Ordering::Relaxed);
             PICKING_WINDOW.store(mode == Mode::Window, Ordering::Relaxed);
@@ -208,6 +213,7 @@ pub fn start(mode: Mode) {
                 picker.update_urgent(move |p, _| {
                     p.begin(mode, local);
                     (p.snap, p.adjust, p.padding, p.session) = (snap, adjust, padding, session);
+                    p.lock = lock;
                 });
                 picker.show();
                 if crate::diag::trace::on() {
@@ -230,8 +236,27 @@ pub fn start(mode: Mode) {
             };
             watch_pick(session, pickers);
         }
+        Mode::Previous => match prefs().last_area {
+            Some(area) => capture(area, mode),
+            None => toast_error("Capture an area or region first, then it can be captured again".into()),
+        },
         Mode::Timed => count_down(hub, prefs().timer_delay.max(1)),
     }
+}
+
+pub fn set_area_lock(lock: crate::picker::Lock) {
+    let Some(hub) = get() else { return };
+    for picker in &hub.pickers {
+        picker.update(move |p, _| p.lock = lock);
+    }
+    hub.root
+        .update(move |s, _| crate::settings::change(s, |p| p.area_lock = lock.id()));
+}
+
+fn remember_area(area: [f64; 4]) {
+    let Some(hub) = get() else { return };
+    hub.root
+        .update(move |s, _| crate::settings::change(s, |p| p.last_area = Some(area)));
 }
 
 fn count_down(hub: &Hub, seconds: u32) {
@@ -409,6 +434,7 @@ pub fn open_image_at(path: std::path::PathBuf) {
 
 pub fn finish_pick(area: [f64; 4], mode: Mode) {
     hide_pickers();
+    remember_area(area);
     capture(area, mode);
 }
 
