@@ -10,7 +10,8 @@ const BLEND_COPY: i32 = 17;
 
 pub fn decode_image(bytes: &[u8]) -> Result<Shot, String> {
     unsafe {
-        let data = CFDataCreateWithBytesNoCopy(std::ptr::null(), bytes.as_ptr(), bytes.len() as isize, kCFAllocatorNull);
+        let data =
+            CFDataCreateWithBytesNoCopy(std::ptr::null(), bytes.as_ptr(), bytes.len() as isize, kCFAllocatorNull);
         if data.is_null() {
             return Err("out of memory".into());
         }
@@ -38,8 +39,25 @@ pub fn encode_image(shot: &Shot, format: Format) -> Result<Vec<u8>, String> {
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
         let mut buf = Vec::new();
         let image = if shot.opaque {
-            let provider = CGDataProviderCreateWithData(std::ptr::null_mut(), shot.rgba.as_ptr().cast(), shot.rgba.len(), std::ptr::null());
-            let image = CGImageCreate(w, h, 8, 32, w * 4, space, ALPHA_NONE_SKIP_LAST, provider, std::ptr::null(), false, 0);
+            let provider = CGDataProviderCreateWithData(
+                std::ptr::null_mut(),
+                shot.rgba.as_ptr().cast(),
+                shot.rgba.len(),
+                std::ptr::null(),
+            );
+            let image = CGImageCreate(
+                w,
+                h,
+                8,
+                32,
+                w * 4,
+                space,
+                ALPHA_NONE_SKIP_LAST,
+                provider,
+                std::ptr::null(),
+                false,
+                0,
+            );
             CGDataProviderRelease(provider);
             image
         } else {
@@ -49,7 +67,11 @@ pub fn encode_image(shot: &Shot, format: Format) -> Result<Vec<u8>, String> {
                 let a = px[3] as u32;
                 if a != 255 {
                     for c in &mut px[..3] {
-                        *c = if opaque { ((*c as u32 * a + 255 * (255 - a) + 127) / 255) as u8 } else { ((*c as u32 * a + 127) / 255) as u8 };
+                        *c = if opaque {
+                            ((*c as u32 * a + 255 * (255 - a) + 127) / 255) as u8
+                        } else {
+                            ((*c as u32 * a + 127) / 255) as u8
+                        };
                     }
                     if opaque {
                         px[3] = 255;
@@ -82,7 +104,11 @@ pub fn encode_image(shot: &Shot, format: Format) -> Result<Vec<u8>, String> {
         let (quality, dpi) = (LOSSY_QUALITY, 72.0 * shot.scale as f64);
         let number = |v: &f64| CFNumberCreate(std::ptr::null(), CF_NUMBER_F64, (v as *const f64).cast());
         let values = [number(&quality), number(&dpi), number(&dpi)];
-        let keys = [kCGImageDestinationLossyCompressionQuality, kCGImagePropertyDPIWidth, kCGImagePropertyDPIHeight];
+        let keys = [
+            kCGImageDestinationLossyCompressionQuality,
+            kCGImagePropertyDPIWidth,
+            kCGImagePropertyDPIHeight,
+        ];
         let props = CFDictionaryCreate(
             std::ptr::null(),
             keys.as_ptr(),
@@ -99,7 +125,11 @@ pub fn encode_image(shot: &Shot, format: Format) -> Result<Vec<u8>, String> {
         CFRelease(props);
         CFRelease(dest);
         CGImageRelease(image);
-        let out = if ok { Ok(std::slice::from_raw_parts(CFDataGetBytePtr(data), CFDataGetLength(data) as usize).to_vec()) } else { Err(format!("couldn't encode {}", format.label())) };
+        let out = if ok {
+            Ok(std::slice::from_raw_parts(CFDataGetBytePtr(data), CFDataGetLength(data) as usize).to_vec())
+        } else {
+            Err(format!("couldn't encode {}", format.label()))
+        };
         CFRelease(data);
         drop(buf);
         out
@@ -113,7 +143,11 @@ const ALPHA_NONE_SKIP_FIRST: u32 = 6;
 
 pub(super) unsafe fn rgba_from_capture(image: *const c_void, scale: f32) -> Result<Shot, String> {
     unsafe {
-        let (w, h, stride) = (CGImageGetWidth(image), CGImageGetHeight(image), CGImageGetBytesPerRow(image));
+        let (w, h, stride) = (
+            CGImageGetWidth(image),
+            CGImageGetHeight(image),
+            CGImageGetBytesPerRow(image),
+        );
         let alpha = CGImageGetAlphaInfo(image);
         let name = CGColorSpaceCopyName(CGImageGetColorSpace(image));
         let srgb = !name.is_null() && CFEqual(name, kCGColorSpaceSRGB);
@@ -164,7 +198,15 @@ unsafe fn rgba_from_image(image: *const c_void, scale: f32) -> Result<Shot, Stri
         let mut buf = Shot::buffer(w * h * 4);
         let pixels = Shot::pixels_mut(&mut buf);
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        let ctx = CGBitmapContextCreate(pixels.as_mut_ptr().cast(), w, h, 8, w * 4, space, ALPHA_PREMULTIPLIED_LAST);
+        let ctx = CGBitmapContextCreate(
+            pixels.as_mut_ptr().cast(),
+            w,
+            h,
+            8,
+            w * 4,
+            space,
+            ALPHA_PREMULTIPLIED_LAST,
+        );
         CGColorSpaceRelease(space);
         if ctx.is_null() {
             return Err("could not allocate a bitmap for the screenshot".into());
@@ -215,7 +257,13 @@ mod tests {
         let shot = Shot::new(6, 4, px, 1.0);
         let back = decode_image(&shot.png().unwrap()).unwrap();
         assert_eq!((back.width, back.height), (6, 4));
-        let off = shot.rgba.iter().zip(back.rgba.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
+        let off = shot
+            .rgba
+            .iter()
+            .zip(back.rgba.iter())
+            .map(|(a, b)| (*a as i32 - *b as i32).abs())
+            .max()
+            .unwrap();
         assert!(off <= 2, "sRGB in, sRGB out: the worst channel is off by {off}");
     }
 

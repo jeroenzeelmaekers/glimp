@@ -9,7 +9,8 @@ use objc2_core_foundation::{CFString, CGRect};
 use objc2_core_graphics::CGImage;
 use objc2_foundation::{NSArray, NSError};
 use objc2_screen_capture_kit::{
-    SCCaptureResolutionType, SCContentFilter, SCDisplay, SCScreenshotManager, SCShareableContent, SCStreamConfiguration, SCWindow,
+    SCCaptureResolutionType, SCContentFilter, SCDisplay, SCScreenshotManager, SCShareableContent,
+    SCStreamConfiguration, SCWindow,
 };
 
 use super::ffi::*;
@@ -34,14 +35,24 @@ pub(super) fn shareable_content() -> Result<Retained<SCShareableContent>, String
         let res = unsafe { Retained::retain(content) }.ok_or_else(|| error_text(err));
         let _ = tx.send(res.map(SendPtr));
     });
-    unsafe { SCShareableContent::getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler(false, false, &block) };
-    rx.recv_timeout(CAPTURE_TIMEOUT).map_err(|_| "timed out asking macOS what can be captured".to_string())?.map(|p| p.0)
+    unsafe {
+        SCShareableContent::getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler(
+            false, false, &block,
+        )
+    };
+    rx.recv_timeout(CAPTURE_TIMEOUT)
+        .map_err(|_| "timed out asking macOS what can be captured".to_string())?
+        .map(|p| p.0)
 }
 
 static LISTING: Mutex<Option<SendPtr<Retained<SCShareableContent>>>> = Mutex::new(None);
 
 fn listing() -> Option<Retained<SCShareableContent>> {
-    LISTING.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|l| l.0.clone())
+    LISTING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|l| l.0.clone())
 }
 
 pub fn refresh_listing() -> Result<(), String> {
@@ -75,7 +86,11 @@ pub(crate) fn census() -> Census {
             census.own.push(id);
         } else if layer == MENU_BAR_LAYER && r.size.width > 0.0 && r.size.height > 0.0 {
             census.menu_bars.push(bounds);
-        } else if layer >= INDICATOR_LAYER && r.size.width <= INDICATOR_SIDE && r.size.height <= INDICATOR_SIDE && r.size.width > 0.0 {
+        } else if layer >= INDICATOR_LAYER
+            && r.size.width <= INDICATOR_SIDE
+            && r.size.height <= INDICATOR_SIDE
+            && r.size.width > 0.0
+        {
             census.indicators.push((id, bounds));
         }
     });
@@ -88,7 +103,10 @@ pub(crate) fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
 
 pub(crate) fn listing_with(own: &[u32]) -> Result<Retained<SCShareableContent>, String> {
     let has_all = |content: &SCShareableContent| {
-        let ids: Vec<u32> = unsafe { content.windows() }.iter().map(|w| unsafe { w.windowID() }).collect();
+        let ids: Vec<u32> = unsafe { content.windows() }
+            .iter()
+            .map(|w| unsafe { w.windowID() })
+            .collect();
         own.iter().all(|id| ids.contains(id))
     };
     match listing().filter(|content| has_all(content)) {
@@ -121,12 +139,22 @@ impl Plan {
             let h = (area[1] + area[3]).min(f.origin.y + f.size.height) - area[1].max(f.origin.y);
             w.max(0.0) * h.max(0.0)
         };
-        let display = displays.iter().max_by(|a, b| overlap(a).total_cmp(&overlap(b))).filter(|d| overlap(d) > 0.0)?;
+        let display = displays
+            .iter()
+            .max_by(|a, b| overlap(a).total_cmp(&overlap(b)))
+            .filter(|d| overlap(d) > 0.0)?;
         let frame = unsafe { display.frame() };
-        if display_bounds(unsafe { display.displayID() }) != [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height] {
+        if display_bounds(unsafe { display.displayID() })
+            != [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height]
+        {
             return None;
         }
-        let indicators: Vec<u32> = census.indicators.iter().filter(|(_, at)| overlaps(*at, area)).map(|(id, _)| *id).collect();
+        let indicators: Vec<u32> = census
+            .indicators
+            .iter()
+            .filter(|(_, at)| overlaps(*at, area))
+            .map(|(id, _)| *id)
+            .collect();
         let (mut own, mut dots) = (0, 0);
         let excluded: Vec<Retained<SCWindow>> = unsafe { content.windows() }
             .iter()
@@ -138,7 +166,11 @@ impl Plan {
                 is_own || is_dot
             })
             .collect();
-        (own == census.own.len() && (lenient || dots == indicators.len())).then_some(Plan { display, frame, excluded })
+        (own == census.own.len() && (lenient || dots == indicators.len())).then_some(Plan {
+            display,
+            frame,
+            excluded,
+        })
     }
 }
 
@@ -163,7 +195,8 @@ pub fn capture_rect(area: [f64; 4]) -> Result<Shot, String> {
     };
     let (display, frame) = (plan.display, plan.frame);
     let excluded = NSArray::from_retained_slice(&plan.excluded);
-    let filter = unsafe { SCContentFilter::initWithDisplay_excludingWindows(SCContentFilter::alloc(), &display, &excluded) };
+    let filter =
+        unsafe { SCContentFilter::initWithDisplay_excludingWindows(SCContentFilter::alloc(), &display, &excluded) };
     let scale = unsafe { filter.pointPixelScale() } as f64;
     let scale = if scale > 0.0 { scale } else { 1.0 };
 
@@ -198,7 +231,10 @@ pub fn window_list() -> Vec<WindowInfo> {
     let mut out = Vec::new();
     each_window_on_screen(|id, layer, owner, alpha, r| {
         if layer == 0 && owner != pid && alpha > 0.01 && r.size.width >= 40.0 && r.size.height >= 40.0 {
-            out.push(WindowInfo { id, bounds: [r.origin.x, r.origin.y, r.size.width, r.size.height] });
+            out.push(WindowInfo {
+                id,
+                bounds: [r.origin.x, r.origin.y, r.size.width, r.size.height],
+            });
         }
     });
     out
@@ -233,7 +269,13 @@ fn each_window_on_screen(mut f: impl FnMut(u32, i64, i64, f64, CGRect)) {
             if bounds.is_null() || !CGRectMakeWithDictionaryRepresentation(bounds, &raw mut r) {
                 continue;
             }
-            let (Some(id), Some(layer), Some(owner)) = (int(dict, kCGWindowNumber), int(dict, kCGWindowLayer), int(dict, kCGWindowOwnerPID)) else { continue };
+            let (Some(id), Some(layer), Some(owner)) = (
+                int(dict, kCGWindowNumber),
+                int(dict, kCGWindowLayer),
+                int(dict, kCGWindowOwnerPID),
+            ) else {
+                continue;
+            };
             f(id as u32, layer, owner, alpha, r);
         }
         CFRelease(list);
@@ -241,7 +283,11 @@ fn each_window_on_screen(mut f: impl FnMut(u32, i64, i64, f64, CGRect)) {
 }
 
 pub fn capture_window(id: u32) -> Result<Shot, String> {
-    let find = |content: &SCShareableContent| unsafe { content.windows() }.iter().find(|w| unsafe { w.windowID() } == id);
+    let find = |content: &SCShareableContent| {
+        unsafe { content.windows() }
+            .iter()
+            .find(|w| unsafe { w.windowID() } == id)
+    };
     let window = match listing().and_then(|content| find(&content)) {
         Some(window) => window,
         None => find(&*relist()?).ok_or("that window is no longer on screen")?,
@@ -276,8 +322,11 @@ fn capture_with(filter: &SCContentFilter, config: &SCStreamConfiguration, scale:
         };
         let _ = tx.send(res);
     });
-    unsafe { SCScreenshotManager::captureImageWithFilter_configuration_completionHandler(filter, config, Some(&block)) };
-    rx.recv_timeout(CAPTURE_TIMEOUT).map_err(|_| "timed out waiting for the screenshot".to_string())?
+    unsafe {
+        SCScreenshotManager::captureImageWithFilter_configuration_completionHandler(filter, config, Some(&block))
+    };
+    rx.recv_timeout(CAPTURE_TIMEOUT)
+        .map_err(|_| "timed out waiting for the screenshot".to_string())?
 }
 
 #[cfg(test)]

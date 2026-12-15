@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use rune::{Anim, Cx, El, Spring, SpringPair, Transition, col, icon, row, text};
 
-use crate::ui::theme::{Theme, metric, type_};
 use crate::hub;
+use crate::ui::theme::{Theme, metric, type_};
 use crate::ui::{self, icons};
 
 pub const SIZE: (f32, f32) = (460.0, 76.0);
@@ -64,8 +64,20 @@ pub fn view(s: &Toast, cx: &mut Cx<Toast>) -> El {
         .gap(6.0)
         .center()
         .transition(enter)
-        .transition_motion(if t.reduce_motion { Spring::new(0.15, 0.0) } else { Spring::new(0.25, 0.1) }, Anim::INSTANT)
+        .transition_motion(
+            if t.reduce_motion {
+                Spring::new(0.15, 0.0)
+            } else {
+                Spring::new(0.25, 0.1)
+            },
+            Anim::INSTANT,
+        )
         .child(icon(glyph, 14.0).color(tint))
         .child(text(s.text.as_str()).font(type_::BODY).color(t.label));
-    col().key("toast").w_full().h_full().center().child(ui::system_glass(pill, metric::CONTROL_XL_H / 2.0, &t))
+    col()
+        .key("toast")
+        .w_full()
+        .h_full()
+        .center()
+        .child(ui::system_glass(pill, metric::CONTROL_XL_H / 2.0, &t))
 }

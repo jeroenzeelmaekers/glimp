@@ -24,7 +24,13 @@ unsafe extern "C" {
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
     fn CFRelease(cf: *const c_void);
-    fn CFStringCreateWithBytes(alloc: *const c_void, bytes: *const u8, len: isize, encoding: u32, external: bool) -> *const c_void;
+    fn CFStringCreateWithBytes(
+        alloc: *const c_void,
+        bytes: *const u8,
+        len: isize,
+        encoding: u32,
+        external: bool,
+    ) -> *const c_void;
     fn CFDictionaryCreate(
         alloc: *const c_void,
         keys: *const *const c_void,
@@ -33,7 +39,11 @@ unsafe extern "C" {
         key_callbacks: *const c_void,
         value_callbacks: *const c_void,
     ) -> *const c_void;
-    fn CFAttributedStringCreate(alloc: *const c_void, string: *const c_void, attributes: *const c_void) -> *const c_void;
+    fn CFAttributedStringCreate(
+        alloc: *const c_void,
+        string: *const c_void,
+        attributes: *const c_void,
+    ) -> *const c_void;
     static kCFTypeDictionaryKeyCallBacks: u8;
     static kCFTypeDictionaryValueCallBacks: u8;
     static kCFBooleanTrue: *const c_void;
@@ -69,7 +79,14 @@ impl Line {
             }
             let keys = [kCTFontAttributeName, kCTForegroundColorFromContextAttributeName];
             let values = [font, kCFBooleanTrue];
-            let attrs = CFDictionaryCreate(std::ptr::null(), keys.as_ptr(), values.as_ptr(), 2, (&raw const kCFTypeDictionaryKeyCallBacks).cast(), (&raw const kCFTypeDictionaryValueCallBacks).cast());
+            let attrs = CFDictionaryCreate(
+                std::ptr::null(),
+                keys.as_ptr(),
+                values.as_ptr(),
+                2,
+                (&raw const kCFTypeDictionaryKeyCallBacks).cast(),
+                (&raw const kCFTypeDictionaryValueCallBacks).cast(),
+            );
             let attributed = CFAttributedStringCreate(std::ptr::null(), string, attrs);
             let line = CTLineCreateWithAttributedString(attributed);
             CFRelease(attributed);
@@ -80,7 +97,14 @@ impl Line {
     }
 
     pub(super) fn width(&self) -> f64 {
-        unsafe { CTLineGetTypographicBounds(self.line, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) }
+        unsafe {
+            CTLineGetTypographicBounds(
+                self.line,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        }
     }
 
     pub(super) fn ascent(&self) -> f64 {
@@ -93,7 +117,17 @@ impl Line {
 
     pub(super) fn draw(&self, ctx: Ctx, x: f64, y: f64) {
         unsafe {
-            CGContextSetTextMatrix(ctx, CGAffineTransform { a: 1.0, b: 0.0, c: 0.0, d: -1.0, tx: 0.0, ty: 0.0 });
+            CGContextSetTextMatrix(
+                ctx,
+                CGAffineTransform {
+                    a: 1.0,
+                    b: 0.0,
+                    c: 0.0,
+                    d: -1.0,
+                    tx: 0.0,
+                    ty: 0.0,
+                },
+            );
             CGContextSetTextPosition(ctx, x, y);
             CTLineDraw(self.line, ctx);
         }
@@ -111,7 +145,11 @@ impl Drop for Line {
 
 pub fn text_size(text: &str, size: f32) -> (f32, f32) {
     let lines = text.lines().count().max(1);
-    let width = text.lines().filter_map(|l| Line::new(l, size)).map(|l| l.width()).fold(0.0, f64::max);
+    let width = text
+        .lines()
+        .filter_map(|l| Line::new(l, size))
+        .map(|l| l.width())
+        .fold(0.0, f64::max);
     (width as f32, lines as f32 * line_height(size))
 }
 

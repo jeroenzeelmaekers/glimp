@@ -27,11 +27,17 @@ const ITEMS: [(&str, &str, &str); 7] = [
 ];
 
 fn symbol(title: &str) -> Option<&'static str> {
-    ITEMS.iter().find(|(_, label, _)| *label == title).map(|(_, _, symbol)| *symbol)
+    ITEMS
+        .iter()
+        .find(|(_, label, _)| *label == title)
+        .map(|(_, _, symbol)| *symbol)
 }
 
 fn item(id: &str, shortcut: &str) -> TrayItem {
-    let label = ITEMS.iter().find(|(key, _, _)| *key == id).map_or(id, |(_, label, _)| *label);
+    let label = ITEMS
+        .iter()
+        .find(|(key, _, _)| *key == id)
+        .map_or(id, |(_, label, _)| *label);
     let item = TrayItem::action(id, label);
     match shortcut.parse::<rune::Shortcut>() {
         Ok(parsed) if !shortcut.is_empty() => item.key_equivalent(parsed),
@@ -63,7 +69,10 @@ pub fn refresh(prefs: &Prefs) {
 
 pub fn install(prefs: &Prefs) {
     platform::appearance::decorate_tray_menus(symbol);
-    let spec = TraySpec::new("io.github.jeroenzeelmaekers.glimp", "Glimp", glyph()).tooltip("Glimp").menu(menu(prefs)).menu_on_primary_click(true);
+    let spec = TraySpec::new("io.github.jeroenzeelmaekers.glimp", "Glimp", glyph())
+        .tooltip("Glimp")
+        .menu(menu(prefs))
+        .menu_on_primary_click(true);
     match Tray::new(spec, |event| {
         if let TrayEvent::Menu(id) = event {
             match id.as_str() {

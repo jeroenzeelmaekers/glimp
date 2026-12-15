@@ -69,12 +69,24 @@ pub struct Shot {
 impl Shot {
     pub fn new(width: u32, height: u32, rgba: Vec<u8>, scale: f32) -> Shot {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
-        Shot { width, height, rgba: rgba.into(), scale, opaque: false }
+        Shot {
+            width,
+            height,
+            rgba: rgba.into(),
+            scale,
+            opaque: false,
+        }
     }
 
     pub fn from_shared(width: u32, height: u32, rgba: Arc<[u8]>, scale: f32, opaque: bool) -> Shot {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
-        Shot { width, height, rgba, scale, opaque }
+        Shot {
+            width,
+            height,
+            rgba,
+            scale,
+            opaque,
+        }
     }
 
     #[allow(unsafe_code)]
@@ -111,7 +123,10 @@ impl Shot {
         if k <= 1.0 {
             return self.clone();
         }
-        let (w, h) = (((self.width as f32 / k).round() as u32).max(1), ((self.height as f32 / k).round() as u32).max(1));
+        let (w, h) = (
+            ((self.width as f32 / k).round() as u32).max(1),
+            ((self.height as f32 / k).round() as u32).max(1),
+        );
         let (w, h) = (w as usize, h as usize);
         let (sw, sh) = (self.width as usize, self.height as usize);
         let mut buffer = Shot::buffer(w * h * 4);
@@ -171,7 +186,11 @@ impl Shot {
             enc.set_compression(png::Compression::Fast);
             enc.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
             let ppm = (72.0 * self.scale as f64 / 0.0254).round() as u32;
-            enc.set_pixel_dims(Some(png::PixelDimensions { xppu: ppm, yppu: ppm, unit: png::Unit::Meter }));
+            enc.set_pixel_dims(Some(png::PixelDimensions {
+                xppu: ppm,
+                yppu: ppm,
+                unit: png::Unit::Meter,
+            }));
             let mut writer = enc.write_header().map_err(|e| e.to_string())?;
             writer.write_image_data(&self.rgba).map_err(|e| e.to_string())?;
         }
@@ -185,7 +204,6 @@ impl Shot {
             .map_err(|e| e.to_string())?;
         Ok(out)
     }
-
 }
 
 #[inline]
@@ -248,7 +266,10 @@ mod tests {
             }
         }
         let general = Shot::new(160, 90, px, 2.0);
-        let opaque = Shot { opaque: true, ..general.clone() };
+        let opaque = Shot {
+            opaque: true,
+            ..general.clone()
+        };
         let (a, b) = (general.thumbnail(48, 48), opaque.thumbnail(48, 48));
         assert_eq!((a.width, a.height), (b.width, b.height));
         assert_eq!(&a.rgba[..], &b.rgba[..]);
@@ -263,7 +284,11 @@ mod tests {
         let at = buffer.as_ptr();
         let shot = Shot::from_shared(4, 2, buffer, 1.0, true);
         assert_eq!((shot.rgba.as_ptr(), shot.rgba[5]), (at, 9));
-        assert_eq!(shot.crop([0, 0, 4, 2]).rgba.as_ptr(), at, "a crop to the whole image shares it");
+        assert_eq!(
+            shot.crop([0, 0, 4, 2]).rgba.as_ptr(),
+            at,
+            "a crop to the whole image shares it"
+        );
     }
 
     #[test]

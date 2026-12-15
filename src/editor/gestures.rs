@@ -11,7 +11,13 @@ fn corners_of([x, y, w, h]: [f32; 4]) -> [[f32; 2]; 4] {
 }
 
 fn nearest(points: &[[f32; 2]], p: [f32; 2], within: f32) -> Option<usize> {
-    points.iter().enumerate().map(|(i, h)| (i, annot::dist(*h, p))).filter(|(_, d)| *d <= within).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i)
+    points
+        .iter()
+        .enumerate()
+        .map(|(i, h)| (i, annot::dist(*h, p)))
+        .filter(|(_, d)| *d <= within)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
 }
 
 fn grab_selected(s: &mut Editor, p: [f32; 2], k: f32, body: bool) -> bool {
@@ -24,7 +30,10 @@ fn grab_selected(s: &mut Editor, p: [f32; 2], k: f32, body: bool) -> bool {
     }
     if body && s.doc.items[sel].hit(p, 5.0 / k) {
         s.checkpoint();
-        s.action = Action::Move { last: p, changed: false };
+        s.action = Action::Move {
+            last: p,
+            changed: false,
+        };
         return true;
     }
     false
@@ -40,7 +49,14 @@ fn adjust(s: &mut Editor, p: [f32; 2], shift: bool) {
         Action::Resize { grab, .. } => {
             let ann = &mut s.doc.items[i];
             let anchor = if grab == Grab::A { ann.b } else { ann.a };
-            ann.set_point(grab, if shift { annot::constrain(ann.tool, anchor, p) } else { p });
+            ann.set_point(
+                grab,
+                if shift {
+                    annot::constrain(ann.tool, anchor, p)
+                } else {
+                    p
+                },
+            );
             s.action = Action::Resize { grab, changed: true };
         }
         _ => {}
@@ -49,7 +65,10 @@ fn adjust(s: &mut Editor, p: [f32; 2], shift: bool) {
 }
 
 fn adjust_end(s: &mut Editor, cancelled: bool) {
-    let changed = matches!(s.action, Action::Move { changed: true, .. } | Action::Resize { changed: true, .. });
+    let changed = matches!(
+        s.action,
+        Action::Move { changed: true, .. } | Action::Resize { changed: true, .. }
+    );
     if matches!(s.action, Action::Move { .. } | Action::Resize { .. }) {
         if cancelled {
             let keep = s.selected;
@@ -78,7 +97,10 @@ fn drag_select(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool,
                 return;
             }
             s.checkpoint();
-            s.action = Action::Move { last: p, changed: false };
+            s.action = Action::Move {
+                last: p,
+                changed: false,
+            };
         }
         Phase::Move => adjust(s, p, shift),
         Phase::Up => adjust_end(s, d.cancelled()),
@@ -86,13 +108,21 @@ fn drag_select(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool,
 }
 
 pub(super) fn crop_edge_at([x, y, w, h]: [f32; 4], p: [f32; 2], reach: f32) -> Option<usize> {
-    let (along_x, along_y) = (p[0] >= x - reach && p[0] <= x + w + reach, p[1] >= y - reach && p[1] <= y + h + reach);
-    [(p[0] - x, along_y), (p[0] - x - w, along_y), (p[1] - y, along_x), (p[1] - y - h, along_x)]
-        .into_iter()
-        .enumerate()
-        .filter(|(_, (off, along))| *along && off.abs() <= reach)
-        .min_by(|a, b| a.1.0.abs().total_cmp(&b.1.0.abs()))
-        .map(|(edge, _)| edge)
+    let (along_x, along_y) = (
+        p[0] >= x - reach && p[0] <= x + w + reach,
+        p[1] >= y - reach && p[1] <= y + h + reach,
+    );
+    [
+        (p[0] - x, along_y),
+        (p[0] - x - w, along_y),
+        (p[1] - y, along_x),
+        (p[1] - y - h, along_x),
+    ]
+    .into_iter()
+    .enumerate()
+    .filter(|(_, (off, along))| *along && off.abs() <= reach)
+    .min_by(|a, b| a.1.0.abs().total_cmp(&b.1.0.abs()))
+    .map(|(edge, _)| edge)
 }
 
 fn drag_crop(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool) {
@@ -102,10 +132,17 @@ fn drag_crop(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool) {
         Phase::Down => {
             let corners = corners_of(draft);
             s.action = if let Some(i) = nearest(&corners, p, HANDLE_REACH / k) {
-                Action::CropNew { anchor: corners[(i + 2) % 4] }
+                Action::CropNew {
+                    anchor: corners[(i + 2) % 4],
+                }
             } else if let Some(edge) = crop_edge_at(draft, p, HANDLE_REACH / k) {
                 Action::CropEdge { edge }
-            } else if draft != full && p[0] > draft[0] && p[0] < draft[0] + draft[2] && p[1] > draft[1] && p[1] < draft[1] + draft[3] {
+            } else if draft != full
+                && p[0] > draft[0]
+                && p[0] < draft[0] + draft[2]
+                && p[1] > draft[1]
+                && p[1] < draft[1] + draft[3]
+            {
                 Action::CropMove { last: p }
             } else {
                 Action::CropNew { anchor: p }
@@ -113,7 +150,11 @@ fn drag_crop(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool) {
         }
         Phase::Move => match s.action {
             Action::CropNew { anchor } => {
-                let to = if shift { annot::constrain(Tool::Rect, anchor, p) } else { p };
+                let to = if shift {
+                    annot::constrain(Tool::Rect, anchor, p)
+                } else {
+                    p
+                };
                 let to = [to[0].clamp(0.0, full[2]), to[1].clamp(0.0, full[3])];
                 s.crop_draft = Some(annot::rect_of(anchor, to));
             }
@@ -155,7 +196,10 @@ fn drag_draw(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool, t
         Phase::Down => {
             s.commit_text();
             s.action = Action::None;
-            if let Some(i) = s.hit(p, 5.0 / k).filter(|i| s.doc.items[*i].tool == Tool::Text && (s.tool == Tool::Text || d.clicks >= 2)) {
+            if let Some(i) = s
+                .hit(p, 5.0 / k)
+                .filter(|i| s.doc.items[*i].tool == Tool::Text && (s.tool == Tool::Text || d.clicks >= 2))
+            {
                 s.edit_text(i, tx);
                 return;
             }
@@ -193,7 +237,11 @@ fn drag_draw(s: &mut Editor, d: &rune::Drag, p: [f32; 2], k: f32, shift: bool, t
                         draft.points.push(p);
                     }
                 } else {
-                    draft.b = if shift { annot::constrain(draft.tool, draft.a, p) } else { p };
+                    draft.b = if shift {
+                        annot::constrain(draft.tool, draft.a, p)
+                    } else {
+                        p
+                    };
                     s.draft_patch = patch_for(&shot, draft);
                 }
             }

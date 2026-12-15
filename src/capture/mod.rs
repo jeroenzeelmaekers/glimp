@@ -13,7 +13,13 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub const SHORTCUT_ORDER: [Mode; 5] = [Mode::Area, Mode::Region, Mode::Window, Mode::Fullscreen, Mode::Scrolling];
+    pub const SHORTCUT_ORDER: [Mode; 5] = [
+        Mode::Area,
+        Mode::Region,
+        Mode::Window,
+        Mode::Fullscreen,
+        Mode::Scrolling,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {

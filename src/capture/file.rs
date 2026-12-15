@@ -31,7 +31,11 @@ impl Shot {
 
 pub fn file_name(prefix: &str, stamp: &str, format: Format) -> String {
     let prefix = prefix.trim();
-    if prefix.is_empty() { format!("{stamp}.{}", format.extension()) } else { format!("{prefix} {stamp}.{}", format.extension()) }
+    if prefix.is_empty() {
+        format!("{stamp}.{}", format.extension())
+    } else {
+        format!("{prefix} {stamp}.{}", format.extension())
+    }
 }
 
 pub fn default_path(dir: &Path, prefix: &str, format: Format) -> PathBuf {
@@ -51,8 +55,14 @@ mod tests {
 
     #[test]
     fn file_names_drop_an_empty_prefix() {
-        assert_eq!(file_name("Glimp", "2026-12-14 at 15.42.10", Format::Png), "Glimp 2026-12-14 at 15.42.10.png");
-        assert_eq!(file_name("  ", "2026-12-14 at 15.42.10", Format::Jpeg), "2026-12-14 at 15.42.10.jpg");
+        assert_eq!(
+            file_name("Glimp", "2026-12-14 at 15.42.10", Format::Png),
+            "Glimp 2026-12-14 at 15.42.10.png"
+        );
+        assert_eq!(
+            file_name("  ", "2026-12-14 at 15.42.10", Format::Jpeg),
+            "2026-12-14 at 15.42.10.jpg"
+        );
         assert_eq!(file_name("Shot", "x", Format::Heic), "Shot x.heic");
     }
 
@@ -70,7 +80,10 @@ mod tests {
             let back = platform::image::decode_image(&bytes).unwrap_or_else(|e| panic!("{format:?}: {e}"));
             assert_eq!((back.width, back.height), (48, 32), "{format:?}");
             let mid = ((16 * 48 + 24) * 4) as usize;
-            let off = (0..3).map(|c| (back.rgba[mid + c] as i32 - shot.rgba[mid + c] as i32).abs()).max().unwrap();
+            let off = (0..3)
+                .map(|c| (back.rgba[mid + c] as i32 - shot.rgba[mid + c] as i32).abs())
+                .max()
+                .unwrap();
             assert!(off <= 12, "{format:?} keeps the colours: off by {off}");
         }
         let webp = platform::image::decode_image(&shot.encode(Format::Webp).unwrap()).unwrap();
@@ -81,6 +94,10 @@ mod tests {
             }
         }
         let jpeg = platform::image::decode_image(&shot.encode(Format::Jpeg).unwrap()).unwrap();
-        assert!(jpeg.rgba[..4].iter().take(3).all(|&c| c > 230), "JPEG lays transparency on white: {:?}", &jpeg.rgba[..4]);
+        assert!(
+            jpeg.rgba[..4].iter().take(3).all(|&c| c > 230),
+            "JPEG lays transparency on white: {:?}",
+            &jpeg.rgba[..4]
+        );
     }
 }

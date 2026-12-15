@@ -25,33 +25,58 @@ pub struct EdgeMap {
 impl EdgeMap {
     pub fn from_shot(shot: &Shot) -> EdgeMap {
         let luma = shot.rgba.chunks_exact(4).map(|px| luma(px[0], px[1], px[2])).collect();
-        EdgeMap { w: shot.width as usize, h: shot.height as usize, scale: shot.scale.max(1.0), luma }
+        EdgeMap {
+            w: shot.width as usize,
+            h: shot.height as usize,
+            scale: shot.scale.max(1.0),
+            luma,
+        }
     }
 
     pub fn from_luma(w: usize, h: usize, scale: f32, luma: Vec<u8>) -> EdgeMap {
         debug_assert_eq!(luma.len(), w * h);
-        EdgeMap { w, h, scale: scale.max(1.0), luma }
+        EdgeMap {
+            w,
+            h,
+            scale: scale.max(1.0),
+            luma,
+        }
     }
 
     fn edges(&self, vertical: bool, across: f32, along: f32) -> Vec<f32> {
         let (n_across, n_along) = if vertical { (self.w, self.h) } else { (self.h, self.w) };
-        let get = |c: usize, r: usize| -> i32 { if vertical { self.luma[r * self.w + c] as i32 } else { self.luma[c * self.w + r] as i32 } };
+        let get = |c: usize, r: usize| -> i32 {
+            if vertical {
+                self.luma[r * self.w + c] as i32
+            } else {
+                self.luma[c * self.w + r] as i32
+            }
+        };
         let s = self.scale;
         let reach = (LINE_REACH * s) as usize;
         let at_along = ((along * s) as usize).min(n_along.saturating_sub(1));
-        let (lo, hi) = (at_along.saturating_sub(reach), (at_along + reach).min(n_along.saturating_sub(1)));
+        let (lo, hi) = (
+            at_along.saturating_sub(reach),
+            (at_along + reach).min(n_along.saturating_sub(1)),
+        );
         let first = ((across - RADIUS) * s).max(1.0) as usize;
         let last = (((across + RADIUS) * s) as usize).min(n_across.saturating_sub(1));
         if first > last || lo > hi {
             return Vec::new();
         }
-        let (from, to) = (first.saturating_sub(SURROUND).max(1), (last + SURROUND).min(n_across.saturating_sub(1)));
+        let (from, to) = (
+            first.saturating_sub(SURROUND).max(1),
+            (last + SURROUND).min(n_across.saturating_sub(1)),
+        );
         let steps: Vec<(f32, f32)> = (from..=to)
             .map(|c| {
                 let diffs = (lo..=hi).map(|r| (get(c - 1, r) - get(c, r)) as f32);
                 let n = (hi - lo + 1) as f32;
                 let mean = diffs.clone().sum::<f32>() / n;
-                let agree = diffs.filter(|d| d.abs() >= MIN_STEP && d.signum() == mean.signum()).count() as f32 / n;
+                let agree = diffs
+                    .filter(|d| d.abs() >= MIN_STEP && d.signum() == mean.signum())
+                    .count() as f32
+                    / n;
                 (mean.abs(), agree)
             })
             .collect();
@@ -72,7 +97,8 @@ impl EdgeMap {
                 let mut v: Vec<i32> = (lo..=hi).map(|r| get(side, r)).collect();
                 v.sort_unstable();
                 let typical = v[v.len() / 2];
-                v.iter().filter(|x| (**x - typical).abs() <= EVEN_TOLERANCE).count() as f32 >= v.len() as f32 * EVEN_SHARE
+                v.iter().filter(|x| (**x - typical).abs() <= EVEN_TOLERANCE).count() as f32
+                    >= v.len() as f32 * EVEN_SHARE
             };
             if strength >= SHARPNESS * median && even(c - 1) && even(c) {
                 out.push(c as f32 / s);
@@ -143,11 +169,15 @@ pub struct Snapped {
 
 impl Snapper<'_> {
     fn hidden(&self, i: usize, p: [f32; 2]) -> bool {
-        self.windows[..i].iter().any(|r| p[0] > r[0] + 0.5 && p[0] < r[0] + r[2] - 0.5 && p[1] > r[1] + 0.5 && p[1] < r[1] + r[3] - 0.5)
+        self.windows[..i]
+            .iter()
+            .any(|r| p[0] > r[0] + 0.5 && p[0] < r[0] + r[2] - 0.5 && p[1] > r[1] + 0.5 && p[1] < r[1] + r[3] - 0.5)
     }
 
     fn nearest(at: f32, candidates: impl Iterator<Item = f32>) -> Option<f32> {
-        candidates.filter(|c| (c - at).abs() <= RADIUS).min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
+        candidates
+            .filter(|c| (c - at).abs() <= RADIUS)
+            .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
     }
 
     fn snap_x(&self, [x, y]: [f32; 2]) -> Option<f32> {
@@ -155,9 +185,14 @@ impl Snapper<'_> {
         let windows = self.windows.iter().enumerate().flat_map(move |(i, r)| {
             let within = y >= r[1] - RADIUS && y <= r[1] + r[3] + RADIUS;
             let along = y.clamp(r[1], r[1] + r[3]);
-            [r[0], r[0] + r[2]].into_iter().filter(move |&edge| within && !self.hidden(i, [edge, along]))
+            [r[0], r[0] + r[2]]
+                .into_iter()
+                .filter(move |&edge| within && !self.hidden(i, [edge, along]))
         });
-        let lines = self.edges.into_iter().flat_map(move |map| map.edges(true, x, y).into_iter().chain(map.alignments(x, y)));
+        let lines = self
+            .edges
+            .into_iter()
+            .flat_map(move |map| map.edges(true, x, y).into_iter().chain(map.alignments(x, y)));
         Self::nearest(x, display.chain(windows).chain(lines))
     }
 
@@ -166,7 +201,9 @@ impl Snapper<'_> {
         let windows = self.windows.iter().enumerate().flat_map(move |(i, r)| {
             let within = x >= r[0] - RADIUS && x <= r[0] + r[2] + RADIUS;
             let along = x.clamp(r[0], r[0] + r[2]);
-            [r[1], r[1] + r[3]].into_iter().filter(move |&edge| within && !self.hidden(i, [along, edge]))
+            [r[1], r[1] + r[3]]
+                .into_iter()
+                .filter(move |&edge| within && !self.hidden(i, [along, edge]))
         });
         let lines = self.edges.into_iter().flat_map(move |map| map.edges(false, y, x));
         Self::nearest(y, display.chain(windows).chain(lines))
@@ -179,7 +216,13 @@ impl Snapper<'_> {
     pub fn snap_along(&self, p: [f32; 2], ys: &[f32], xs: &[f32]) -> ([f32; 2], Snapped) {
         let x = Self::nearest(p[0], ys.iter().filter_map(|&y| self.snap_x([p[0], y])));
         let y = Self::nearest(p[1], xs.iter().filter_map(|&x| self.snap_y([x, p[1]])));
-        ([x.unwrap_or(p[0]), y.unwrap_or(p[1])], Snapped { x: x.is_some(), y: y.is_some() })
+        (
+            [x.unwrap_or(p[0]), y.unwrap_or(p[1])],
+            Snapped {
+                x: x.is_some(),
+                y: y.is_some(),
+            },
+        )
     }
 }
 
@@ -196,7 +239,11 @@ mod tests {
     const DISPLAY: (f32, f32) = (800.0, 600.0);
 
     fn snapper(windows: &[[f32; 4]]) -> Snapper<'_> {
-        Snapper { display: DISPLAY, windows, edges: None }
+        Snapper {
+            display: DISPLAY,
+            windows,
+            edges: None,
+        }
     }
 
     #[test]
@@ -205,7 +252,11 @@ mod tests {
         let (p, s) = snapper(&w).snap([105.0, 150.0]);
         assert_eq!((p, s), ([100.0, 150.0], Snapped { x: true, y: false }));
         let (p, s) = snapper(&w).snap([396.0, 297.0]);
-        assert_eq!((p, s), ([400.0, 300.0], Snapped { x: true, y: true }), "the bottom-right corner");
+        assert_eq!(
+            (p, s),
+            ([400.0, 300.0], Snapped { x: true, y: true }),
+            "the bottom-right corner"
+        );
     }
 
     #[test]
@@ -243,7 +294,10 @@ mod tests {
     #[test]
     fn a_press_just_outside_a_corner_catches_both_edges() {
         let w = [[100.0, 100.0, 300.0, 200.0]];
-        assert_eq!(snapper(&w).snap([96.0, 95.0]), ([100.0, 100.0], Snapped { x: true, y: true }));
+        assert_eq!(
+            snapper(&w).snap([96.0, 95.0]),
+            ([100.0, 100.0], Snapped { x: true, y: true })
+        );
     }
 
     fn screen(w: u32, h: u32, line_x: u32, top: u32, bottom: u32, line_y: u32) -> Shot {
@@ -265,25 +319,41 @@ mod tests {
     #[test]
     fn hairlines_on_screen_snap() {
         let map = EdgeMap::from_shot(&screen(200, 150, 60, 0, 150, 90));
-        let s = Snapper { display: (200.0, 150.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (200.0, 150.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         let (p, snapped) = s.snap([64.0, 40.0]);
         assert!(snapped.x && (p[0] - 60.0).abs() <= 1.0, "onto the vertical line: {p:?}");
         let (p, snapped) = s.snap([120.0, 86.0]);
-        assert!(snapped.y && (p[1] - 90.0).abs() <= 1.0, "onto the horizontal line: {p:?}");
+        assert!(
+            snapped.y && (p[1] - 90.0).abs() <= 1.0,
+            "onto the horizontal line: {p:?}"
+        );
     }
 
     fn panel(w: usize, h: usize, left: usize, top: usize) -> EdgeMap {
-        let luma = (0..w * h).map(|i| if i % w >= left && i / w >= top { 100 } else { 255 }).collect();
+        let luma = (0..w * h)
+            .map(|i| if i % w >= left && i / w >= top { 100 } else { 255 })
+            .collect();
         EdgeMap::from_luma(w, h, 1.0, luma)
     }
 
     #[test]
     fn a_corner_snaps_to_both_edges_of_a_panels_corner() {
         let map = panel(300, 200, 60, 90);
-        let s = Snapper { display: (300.0, 200.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (300.0, 200.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         for at in [[63.0, 93.0], [56.0, 86.0], [64.0, 85.0], [55.0, 95.0]] {
             let point = s.snap(at).1;
-            assert!(!(point.x && point.y), "at {at:?} the lines end, so a point alone can't catch both");
+            assert!(
+                !(point.x && point.y),
+                "at {at:?} the lines end, so a point alone can't catch both"
+            );
             let got = s.snap_along(at, &along_edge(at[1], 180.0), &along_edge(at[0], 260.0));
             assert_eq!(got, ([60.0, 90.0], Snapped { x: true, y: true }), "from {at:?}");
         }
@@ -299,7 +369,11 @@ mod tests {
     #[test]
     fn short_strokes_like_letters_do_not_snap() {
         let map = EdgeMap::from_shot(&screen(200, 150, 60, 36, 44, 1000));
-        let s = Snapper { display: (200.0, 150.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (200.0, 150.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         assert!(!s.snap([63.0, 40.0]).1.x);
     }
 
@@ -322,11 +396,18 @@ mod tests {
     #[test]
     fn faint_table_rows_snap() {
         let map = EdgeMap::from_shot(&table(300, 200));
-        let s = Snapper { display: (300.0, 200.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (300.0, 200.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         for at in [[150.0, 45.0], [10.0, 51.0], [150.0, 70.0]] {
             let (p, snapped) = s.snap(at);
             let want = (at[1] / 24.0).round() * 24.0;
-            assert!(snapped.y && (p[1] - want).abs() < 0.01, "{at:?} snaps to the row edge at {want}: {p:?}");
+            assert!(
+                snapped.y && (p[1] - want).abs() < 0.01,
+                "{at:?} snaps to the row edge at {want}: {p:?}"
+            );
         }
     }
 
@@ -344,7 +425,11 @@ mod tests {
             }
         }
         let map = EdgeMap::from_shot(&Shot::new(pw, ph, px, 2.0));
-        let s = Snapper { display: (200.0, 100.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (200.0, 100.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         assert!(!s.snap([100.0, 37.0]).1.y, "the top of the text isn't an edge");
         assert!(!s.snap([100.0, 42.0]).1.y, "nor is its baseline");
     }
@@ -358,7 +443,9 @@ mod tests {
             let in_line = (y % 48) >= 16 && (y % 48) < 34;
             let (name_end, num_start) = (80 + 20 * (row as u32 % 4) * 2, 400 - 30 - 12 * (row as u32 % 3) * 2);
             for x in 0..pw {
-                let glyph = |from: u32, to: u32| x >= from && x < to && (x - from + row as u32) % 4 < 2 || (x + 1 == to && x >= from);
+                let glyph = |from: u32, to: u32| {
+                    x >= from && x < to && (x - from + row as u32) % 4 < 2 || (x + 1 == to && x >= from)
+                };
                 let ink = in_line && (glyph(80, name_end + 80) || glyph(num_start, 400));
                 let v = if ink { 220 } else { shade };
                 let o = ((y * pw + x) * 4) as usize;
@@ -371,19 +458,33 @@ mod tests {
     #[test]
     fn the_edges_of_aligned_columns_snap() {
         let map = EdgeMap::from_shot(&list(260, 200));
-        let s = Snapper { display: (260.0, 200.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (260.0, 200.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         for y in [30.0, 75.0, 140.0] {
             let (p, snapped) = s.snap([44.0, y]);
-            assert!(snapped.x && (p[0] - 40.0).abs() < 0.01, "the names start at 40, near y {y}: {p:?}");
+            assert!(
+                snapped.x && (p[0] - 40.0).abs() < 0.01,
+                "the names start at 40, near y {y}: {p:?}"
+            );
             let (p, snapped) = s.snap([195.0, y]);
-            assert!(snapped.x && (p[0] - 200.0).abs() < 0.01, "the numbers end at 200, near y {y}: {p:?}");
+            assert!(
+                snapped.x && (p[0] - 200.0).abs() < 0.01,
+                "the numbers end at 200, near y {y}: {p:?}"
+            );
         }
     }
 
     #[test]
     fn the_gaps_inside_ragged_text_do_not_snap() {
         let map = EdgeMap::from_shot(&list(260, 200));
-        let s = Snapper { display: (260.0, 200.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (260.0, 200.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         for x in [70.0, 100.0, 160.0] {
             assert!(!s.snap([x, 75.0]).1.x, "nothing lines up at {x}");
         }
@@ -401,7 +502,11 @@ mod tests {
             }
         }
         let map = EdgeMap::from_shot(&Shot::new(pw, ph, px, 2.0));
-        let s = Snapper { display: (100.0, 150.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (100.0, 150.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         assert!(!s.snap([50.0, 70.0]).1.y, "a gradient has no edge");
     }
 
@@ -409,21 +514,37 @@ mod tests {
     #[ignore]
     fn probe_a_real_screenshot() {
         let path = std::env::var("GLIMP_PROBE_IMAGE").expect("GLIMP_PROBE_IMAGE");
-        let scale: f32 = std::env::var("GLIMP_PROBE_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
-        let x: f32 = std::env::var("GLIMP_PROBE_X").ok().and_then(|v| v.parse().ok()).unwrap_or(100.0);
+        let scale: f32 = std::env::var("GLIMP_PROBE_SCALE")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1.0);
+        let x: f32 = std::env::var("GLIMP_PROBE_X")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(100.0);
         let mut shot = crate::platform::image::decode_image(&std::fs::read(path).unwrap()).unwrap();
         shot.scale = scale;
         let map = EdgeMap::from_shot(&shot);
         let (w, h) = shot.point_size();
-        let s = Snapper { display: (w, h), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (w, h),
+            windows: &[],
+            edges: Some(&map),
+        };
         let mut last = None;
         if std::env::var("GLIMP_PROBE_AXIS").as_deref() == Ok("x") {
-            let y: f32 = std::env::var("GLIMP_PROBE_Y").ok().and_then(|v| v.parse().ok()).unwrap_or(h / 2.0);
+            let y: f32 = std::env::var("GLIMP_PROBE_Y")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(h / 2.0);
             for x in 0..w as usize {
                 let (p, snapped) = s.snap([x as f32, y]);
                 let hit = snapped.x.then_some(p[0]);
                 if hit != last {
-                    println!("pointer x {x:>4} -> {}", hit.map_or("free".to_string(), |v| format!("snaps to {v}")));
+                    println!(
+                        "pointer x {x:>4} -> {}",
+                        hit.map_or("free".to_string(), |v| format!("snaps to {v}"))
+                    );
                     last = hit;
                 }
             }
@@ -433,7 +554,10 @@ mod tests {
             let (p, snapped) = s.snap([x, y as f32]);
             let hit = snapped.y.then_some(p[1]);
             if hit != last {
-                println!("pointer y {y:>4} -> {}", hit.map_or("free".to_string(), |v| format!("snaps to {v}")));
+                println!(
+                    "pointer y {y:>4} -> {}",
+                    hit.map_or("free".to_string(), |v| format!("snaps to {v}"))
+                );
                 last = hit;
             }
         }
@@ -442,7 +566,11 @@ mod tests {
     #[test]
     fn a_line_snaps_only_where_it_runs() {
         let map = EdgeMap::from_shot(&screen(200, 150, 60, 0, 50, 1000));
-        let s = Snapper { display: (200.0, 150.0), windows: &[], edges: Some(&map) };
+        let s = Snapper {
+            display: (200.0, 150.0),
+            windows: &[],
+            edges: Some(&map),
+        };
         assert!(s.snap([63.0, 30.0]).1.x);
         assert!(!s.snap([63.0, 120.0]).1.x);
     }

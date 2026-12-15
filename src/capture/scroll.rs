@@ -56,7 +56,10 @@ impl Stitcher {
 
     pub fn finish(self) -> Shot {
         let rows = self.rows();
-        Shot { opaque: true, ..Shot::new(self.width as u32, rows as u32, self.canvas, self.scale) }
+        Shot {
+            opaque: true,
+            ..Shot::new(self.width as u32, rows as u32, self.canvas, self.scale)
+        }
     }
 
     pub fn push(&mut self, frame: &Shot) -> Step {
@@ -67,11 +70,15 @@ impl Stitcher {
             return Step::Lost;
         }
         let sigs = signatures(frame, self.cols);
-        let Some(change) = Change::between(&self.sigs, &sigs, self.cols) else { return Step::Same };
+        let Some(change) = Change::between(&self.sigs, &sigs, self.cols) else {
+            return Step::Same;
+        };
         if change.len() < MIN_BAND {
             return Step::Same;
         }
-        let Some(shift) = change.shift(&self.sigs, &sigs, self.cols) else { return Step::Lost };
+        let Some(shift) = change.shift(&self.sigs, &sigs, self.cols) else {
+            return Step::Lost;
+        };
         let step = self.place(frame, &change, shift);
         self.sigs = sigs;
         step
@@ -90,7 +97,10 @@ impl Stitcher {
             let take = new.min(room);
             let from = top + new - take;
             let edge = redrawn(new);
-            self.canvas.splice(top * stride..(top + edge) * stride, frame.rgba[from * stride..(top + new + edge) * stride].iter().copied());
+            self.canvas.splice(
+                top * stride..(top + edge) * stride,
+                frame.rgba[from * stride..(top + new + edge) * stride].iter().copied(),
+            );
             self.pos = 0;
             self.full = take < new;
             return if self.full { Step::Full } else { Step::Grew };
@@ -106,8 +116,10 @@ impl Stitcher {
         let take = new.min(self.max_rows - rows);
         self.canvas.truncate((rows - bottom - edge) * stride);
         let from = self.height - bottom - new - edge;
-        self.canvas.extend_from_slice(&frame.rgba[from * stride..(from + edge + take) * stride]);
-        self.canvas.extend_from_slice(&frame.rgba[(self.height - bottom) * stride..]);
+        self.canvas
+            .extend_from_slice(&frame.rgba[from * stride..(from + edge + take) * stride]);
+        self.canvas
+            .extend_from_slice(&frame.rgba[(self.height - bottom) * stride..]);
         self.full = take < new;
         if self.full { Step::Full } else { Step::Grew }
     }
@@ -124,7 +136,10 @@ fn signatures(shot: &Shot, cols: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(cols * h);
     for row in shot.rgba.chunks_exact(w * 4) {
         for cell in offsets.chunks_exact(SAMPLES) {
-            let sum: u32 = cell.iter().map(|&at| 77 * row[at] as u32 + 150 * row[at + 1] as u32 + 29 * row[at + 2] as u32).sum();
+            let sum: u32 = cell
+                .iter()
+                .map(|&at| 77 * row[at] as u32 + 150 * row[at + 1] as u32 + 29 * row[at + 2] as u32)
+                .sum();
             out.push((sum / (256 * SAMPLES as u32)) as u8);
         }
     }
@@ -168,7 +183,11 @@ impl Change {
     }
 
     fn distance(&self, a: &[u8], b: &[u8]) -> u32 {
-        a.iter().zip(b).zip(&self.mask).map(|((a, b), m)| (a.abs_diff(*b) & m) as u32).sum()
+        a.iter()
+            .zip(b)
+            .zip(&self.mask)
+            .map(|((a, b), m)| (a.abs_diff(*b) & m) as u32)
+            .sum()
     }
 
     fn shift(&self, old: &[u8], new: &[u8], cols: usize) -> Option<isize> {
@@ -185,7 +204,11 @@ impl Change {
         let mut best: Option<(isize, u32, u32)> = None;
         for by in 1..=len.saturating_sub(least) {
             for up in [true, false] {
-                let info = if up { carrying[len] - carrying[by] } else { carrying[len - by] };
+                let info = if up {
+                    carrying[len] - carrying[by]
+                } else {
+                    carrying[len - by]
+                };
                 if info < 2 {
                     continue;
                 }
@@ -255,7 +278,10 @@ mod tests {
         }
         assert_eq!(s.rows(), 1000);
         let shot = s.finish();
-        assert_eq!((shot.width, shot.height, shot.scale, shot.opaque), (W as u32, 1000, 2.0, true));
+        assert_eq!(
+            (shot.width, shot.height, shot.scale, shot.opaque),
+            (W as u32, 1000, 2.0, true)
+        );
         assert!(shot.rgba[..] == page[..], "the capture is the page, pixel for pixel");
     }
 
@@ -276,10 +302,18 @@ mod tests {
         let page = page(700);
         let mut s = Stitcher::new(&view(&page, 300));
         assert_eq!(s.push(&view(&page, 360)), Step::Grew);
-        assert_eq!(s.push(&view(&page, 250)), Step::Grew, "past the start: rows go in above");
+        assert_eq!(
+            s.push(&view(&page, 250)),
+            Step::Grew,
+            "past the start: rows go in above"
+        );
         assert_eq!(s.push(&view(&page, 120)), Step::Grew);
         assert_eq!(s.push(&view(&page, 400)), Step::Lost, "further than the frames overlap");
-        assert_eq!(s.push(&view(&page, 200)), Step::Moved, "and picked up again on the way back");
+        assert_eq!(
+            s.push(&view(&page, 200)),
+            Step::Moved,
+            "and picked up again on the way back"
+        );
         assert_eq!(s.rows(), 440);
         assert!(s.finish().rgba[..] == page[120 * W * 4..560 * W * 4]);
     }
@@ -294,9 +328,18 @@ mod tests {
         assert_eq!(s.rows(), 600);
         let shot = s.finish();
         let row = |y: usize| &shot.rgba[y * W * 4..(y + 1) * W * 4];
-        assert!((0..24).all(|y| row(y).iter().all(|&b| b == 40)), "the header is at the top");
-        assert!((584..600).all(|y| row(y).iter().all(|&b| b == 90)), "the footer is at the bottom");
-        assert!(shot.rgba[24 * W * 4..584 * W * 4] == page[24 * W * 4..584 * W * 4], "and the page runs unbroken between them");
+        assert!(
+            (0..24).all(|y| row(y).iter().all(|&b| b == 40)),
+            "the header is at the top"
+        );
+        assert!(
+            (584..600).all(|y| row(y).iter().all(|&b| b == 90)),
+            "the footer is at the bottom"
+        );
+        assert!(
+            shot.rgba[24 * W * 4..584 * W * 4] == page[24 * W * 4..584 * W * 4],
+            "and the page runs unbroken between them"
+        );
     }
 
     #[test]
@@ -316,7 +359,10 @@ mod tests {
         }
         assert_eq!(s.rows(), 600);
         let shot = s.finish();
-        assert!(shot.rgba[W * 4..599 * W * 4] == page[121 * W * 4..719 * W * 4], "only the image's own edges show the border");
+        assert!(
+            shot.rgba[W * 4..599 * W * 4] == page[121 * W * 4..719 * W * 4],
+            "only the image's own edges show the border"
+        );
     }
 
     #[test]
@@ -330,7 +376,17 @@ mod tests {
             Shot::new(W as u32, 200, px, 2.0)
         };
         let mut s = Stitcher::new(&boxed(0, false));
-        for (at, shown) in [(20, false), (40, true), (60, true), (80, true), (100, true), (120, false), (140, false), (200, false), (260, false)] {
+        for (at, shown) in [
+            (20, false),
+            (40, true),
+            (60, true),
+            (80, true),
+            (100, true),
+            (120, false),
+            (140, false),
+            (200, false),
+            (260, false),
+        ] {
             assert_eq!(s.push(&boxed(at, shown)), Step::Grew, "at {at}");
         }
         assert!(s.finish().rgba[..] == page[..460 * W * 4], "the page, without the box");
@@ -354,7 +410,10 @@ mod tests {
         assert_eq!(s.rows(), 390);
         let shot = s.finish();
         let right = |px: &[u8], y: usize| px[(y * W + W / 2) * 4..(y + 1) * W * 4].to_vec();
-        assert!((0..390).all(|y| right(&shot.rgba, y) == right(&page, y)), "the scrolling part is the page");
+        assert!(
+            (0..390).all(|y| right(&shot.rgba, y) == right(&page, y)),
+            "the scrolling part is the page"
+        );
     }
 
     #[test]
@@ -379,7 +438,13 @@ mod tests {
         let mut page = vec![255u8; 800 * W * 4];
         for line in (0..800).step_by(20).filter(|l| !(300..400).contains(l)) {
             for y in line..line + 6 {
-                let ink = |x: &usize| ((*x as u32).wrapping_mul(2_654_435_761) ^ ((line + y) as u32).wrapping_mul(40_503)).wrapping_mul(2_246_822_519) >> 20 & 3 < 2;
+                let ink = |x: &usize| {
+                    ((*x as u32).wrapping_mul(2_654_435_761) ^ ((line + y) as u32).wrapping_mul(40_503))
+                        .wrapping_mul(2_246_822_519)
+                        >> 20
+                        & 3
+                        < 2
+                };
                 for x in (0..W).filter(ink) {
                     page[(y * W + x) * 4..(y * W + x) * 4 + 3].fill(20);
                 }
@@ -409,7 +474,10 @@ mod tests {
         assert_eq!(s.push(&view(&page, 100)), Step::Grew);
         assert_eq!(s.push(&view(&page, 200)), Step::Full);
         assert_eq!(s.rows(), 330);
-        assert!(s.finish().rgba[..] == page[..330 * W * 4], "what it has is still the page");
+        assert!(
+            s.finish().rgba[..] == page[..330 * W * 4],
+            "what it has is still the page"
+        );
         let mut s = Stitcher::new(&view(&page, 500));
         s.max_rows = 260;
         assert_eq!(s.push(&view(&page, 400)), Step::Full);

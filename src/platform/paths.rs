@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 
 pub fn bundle_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Path::to_path_buf)
+    exe.ancestors()
+        .find(|p| p.extension().is_some_and(|e| e == "app"))
+        .map(Path::to_path_buf)
 }
 
 pub fn home_dir() -> PathBuf {

@@ -23,7 +23,15 @@ struct Size {
 unsafe extern "C" {
     fn CGColorSpaceCreateWithName(name: *const c_void) -> *mut c_void;
     fn CGColorSpaceRelease(space: *mut c_void);
-    fn CGBitmapContextCreate(data: *mut c_void, w: usize, h: usize, bpc: usize, bpr: usize, space: *mut c_void, info: u32) -> Ctx;
+    fn CGBitmapContextCreate(
+        data: *mut c_void,
+        w: usize,
+        h: usize,
+        bpc: usize,
+        bpr: usize,
+        space: *mut c_void,
+        info: u32,
+    ) -> Ctx;
     fn CGContextRelease(ctx: Ctx);
     fn CGContextTranslateCTM(ctx: Ctx, tx: f64, ty: f64);
     fn CGContextScaleCTM(ctx: Ctx, sx: f64, sy: f64);
@@ -41,7 +49,12 @@ unsafe extern "C" {
     fn CGContextSetShadowWithColor(ctx: Ctx, offset: Size, blur: f64, color: *const c_void);
     fn CGColorCreateSRGB(r: f64, g: f64, b: f64, a: f64) -> *const c_void;
     fn CGColorRelease(color: *const c_void);
-    fn CGGradientCreateWithColorComponents(space: *mut c_void, components: *const f64, locations: *const f64, count: usize) -> *const c_void;
+    fn CGGradientCreateWithColorComponents(
+        space: *mut c_void,
+        components: *const f64,
+        locations: *const f64,
+        count: usize,
+    ) -> *const c_void;
     fn CGGradientRelease(gradient: *const c_void);
     fn CGContextDrawLinearGradient(ctx: Ctx, gradient: *const c_void, start: Point, end: Point, options: u32);
     fn CGPathCreateMutable() -> MPath;
@@ -78,7 +91,11 @@ fn squircle() -> MPath {
             let (ct, st) = (t.cos(), t.sin());
             let x = c + r * ct.signum() * ct.abs().powf(2.0 / n);
             let y = c + r * st.signum() * st.abs().powf(2.0 / n);
-            if i == 0 { CGPathMoveToPoint(path, std::ptr::null(), x, y) } else { CGPathAddLineToPoint(path, std::ptr::null(), x, y) }
+            if i == 0 {
+                CGPathMoveToPoint(path, std::ptr::null(), x, y)
+            } else {
+                CGPathAddLineToPoint(path, std::ptr::null(), x, y)
+            }
         }
         CGPathCloseSubpath(path);
         path
@@ -106,7 +123,13 @@ unsafe fn corner(path: MPath, x: f64, y: f64, dx: f64, dy: f64, arm: f64, elbow:
 fn mark(size: f64) -> (f64, f64, f64, f64, f64) {
     let span = size * MARK_SHARE;
     let unit = span / MARK_SPAN;
-    (512.0 - span / 2.0, 512.0 + span / 2.0, MARK_ARM * unit, MARK_ELBOW * unit, MARK_WEIGHT * unit)
+    (
+        512.0 - span / 2.0,
+        512.0 + span / 2.0,
+        MARK_ARM * unit,
+        MARK_ELBOW * unit,
+        MARK_WEIGHT * unit,
+    )
 }
 
 fn draw(px: usize) -> Vec<u8> {
@@ -136,9 +159,15 @@ fn draw(px: usize) -> Vec<u8> {
         gradient(
             ctx,
             space,
-            &[(0.0, [PAPER_TOP[0], PAPER_TOP[1], PAPER_TOP[2], 1.0]), (1.0, [PAPER_BOTTOM[0], PAPER_BOTTOM[1], PAPER_BOTTOM[2], 1.0])],
+            &[
+                (0.0, [PAPER_TOP[0], PAPER_TOP[1], PAPER_TOP[2], 1.0]),
+                (1.0, [PAPER_BOTTOM[0], PAPER_BOTTOM[1], PAPER_BOTTOM[2], 1.0]),
+            ],
             Point { x: 512.0, y: INSET },
-            Point { x: 512.0, y: INSET + BODY },
+            Point {
+                x: 512.0,
+                y: INSET + BODY,
+            },
         );
         CGContextRestoreGState(ctx);
 
@@ -189,11 +218,19 @@ fn mark_svg() -> String {
         ro = e + h,
         ri = e - h,
     );
-    let mut out = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">"#);
+    let mut out =
+        String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">"#);
     out.push('\n');
-    let ink = format!("#{:02X}{:02X}{:02X}", (INK[0] * 255.0).round() as u8, (INK[1] * 255.0).round() as u8, (INK[2] * 255.0).round() as u8);
+    let ink = format!(
+        "#{:02X}{:02X}{:02X}",
+        (INK[0] * 255.0).round() as u8,
+        (INK[1] * 255.0).round() as u8,
+        (INK[2] * 255.0).round() as u8
+    );
     for (x, y, sx, sy) in [(lo, lo, 1, 1), (hi, lo, -1, 1), (hi, hi, -1, -1), (lo, hi, 1, -1)] {
-        out.push_str(&format!(r#"  <path fill="{ink}" transform="translate({x:.2} {y:.2}) scale({sx} {sy})" d="{d}"/>"#));
+        out.push_str(&format!(
+            r#"  <path fill="{ink}" transform="translate({x:.2} {y:.2}) scale({sx} {sy})" d="{d}"/>"#
+        ));
         out.push('\n');
     }
     out.push_str("</svg>\n");
@@ -211,7 +248,11 @@ fn draw_menubar(px: usize) -> Vec<u8> {
         CGContextScaleCTM(ctx, k, -k);
 
         let hinted = px <= 18;
-        let (lo, hi, arm, elbow, width) = if hinted { (3.0, 15.0, 4.0, 1.5, 2.0) } else { (2.5, 15.5, 4.5, 1.875, MARK_WEIGHT) };
+        let (lo, hi, arm, elbow, width) = if hinted {
+            (3.0, 15.0, 4.0, 1.5, 2.0)
+        } else {
+            (2.5, 15.5, 4.5, 1.875, MARK_WEIGHT)
+        };
         let frame = CGPathCreateMutable();
         corner(frame, lo, lo, 1.0, 1.0, arm, elbow);
         corner(frame, hi, lo, -1.0, 1.0, arm, elbow);
@@ -243,8 +284,14 @@ fn write_png(path: &Path, px: usize, rgba: &[u8], dpi: u32) {
     enc.set_depth(png::BitDepth::Eight);
     enc.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
     let ppm = (dpi as f64 / 0.0254).round() as u32;
-    enc.set_pixel_dims(Some(png::PixelDimensions { xppu: ppm, yppu: ppm, unit: png::Unit::Meter }));
-    enc.write_header().and_then(|mut w| w.write_image_data(rgba)).expect("PNG written");
+    enc.set_pixel_dims(Some(png::PixelDimensions {
+        xppu: ppm,
+        yppu: ppm,
+        unit: png::Unit::Meter,
+    }));
+    enc.write_header()
+        .and_then(|mut w| w.write_image_data(rgba))
+        .expect("PNG written");
 }
 
 fn main() {

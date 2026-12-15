@@ -7,7 +7,14 @@ unsafe extern "C" {
     pub(super) fn CGPreflightScreenCaptureAccess() -> bool;
     pub(super) fn CGPreflightPostEventAccess() -> bool;
     pub(super) fn CGRequestPostEventAccess() -> bool;
-    pub(super) fn CGEventCreateScrollWheelEvent2(source: *const c_void, units: u32, wheels: u32, wheel1: i32, wheel2: i32, wheel3: i32) -> *mut c_void;
+    pub(super) fn CGEventCreateScrollWheelEvent2(
+        source: *const c_void,
+        units: u32,
+        wheels: u32,
+        wheel1: i32,
+        wheel2: i32,
+        wheel3: i32,
+    ) -> *mut c_void;
     pub(super) fn CGEventSetLocation(event: *mut c_void, at: CGPoint);
     pub(super) fn CGEventPost(tap: u32, event: *mut c_void);
     pub(super) fn CGWarpMouseCursorPosition(to: CGPoint) -> i32;
@@ -36,7 +43,12 @@ unsafe extern "C" {
     pub(super) fn CGImageGetDataProvider(image: *const c_void) -> *const c_void;
     pub(super) fn CGColorSpaceCopyName(space: *const c_void) -> *const c_void;
     pub(super) fn CGDataProviderCopyData(provider: *const c_void) -> *const c_void;
-    pub(super) fn CGDataProviderCreateWithData(info: *mut c_void, data: *const c_void, size: usize, release: *const c_void) -> *const c_void;
+    pub(super) fn CGDataProviderCreateWithData(
+        info: *mut c_void,
+        data: *const c_void,
+        size: usize,
+        release: *const c_void,
+    ) -> *const c_void;
     pub(super) fn CGDataProviderRelease(provider: *const c_void);
     pub(super) fn CGImageCreate(
         width: usize,
@@ -70,14 +82,23 @@ unsafe extern "C" {
 
 #[link(name = "ImageIO", kind = "framework")]
 unsafe extern "C" {
-    pub(super) fn CGImageDestinationCreateWithData(data: *const c_void, uti: *const c_void, count: usize, options: *const c_void) -> *const c_void;
+    pub(super) fn CGImageDestinationCreateWithData(
+        data: *const c_void,
+        uti: *const c_void,
+        count: usize,
+        options: *const c_void,
+    ) -> *const c_void;
     pub(super) fn CGImageDestinationAddImage(dest: *const c_void, image: *const c_void, properties: *const c_void);
     pub(super) fn CGImageDestinationFinalize(dest: *const c_void) -> bool;
     pub(super) static kCGImageDestinationLossyCompressionQuality: *const c_void;
     pub(super) static kCGImagePropertyDPIWidth: *const c_void;
     pub(super) static kCGImagePropertyDPIHeight: *const c_void;
     pub(super) fn CGImageSourceCreateWithData(data: *const c_void, options: *const c_void) -> *const c_void;
-    pub(super) fn CGImageSourceCreateImageAtIndex(source: *const c_void, index: usize, options: *const c_void) -> *const c_void;
+    pub(super) fn CGImageSourceCreateImageAtIndex(
+        source: *const c_void,
+        index: usize,
+        options: *const c_void,
+    ) -> *const c_void;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -88,12 +109,23 @@ unsafe extern "C" {
     pub(super) fn CFArrayGetValueAtIndex(array: *const c_void, index: isize) -> *const c_void;
     pub(super) fn CFDictionaryGetValue(dict: *const c_void, key: *const c_void) -> *const c_void;
     pub(super) fn CFNumberGetValue(number: *const c_void, kind: isize, out: *mut c_void) -> bool;
-    pub(super) fn CFDataCreateWithBytesNoCopy(alloc: *const c_void, bytes: *const u8, len: isize, deallocator: *const c_void) -> *const c_void;
+    pub(super) fn CFDataCreateWithBytesNoCopy(
+        alloc: *const c_void,
+        bytes: *const u8,
+        len: isize,
+        deallocator: *const c_void,
+    ) -> *const c_void;
     pub(super) static kCFAllocatorNull: *const c_void;
     pub(super) fn CFDataCreateMutable(alloc: *const c_void, capacity: isize) -> *const c_void;
     pub(super) fn CFDataGetLength(data: *const c_void) -> isize;
     pub(super) fn CFDataGetBytePtr(data: *const c_void) -> *const u8;
-    pub(super) fn CFStringCreateWithBytes(alloc: *const c_void, bytes: *const u8, len: isize, encoding: u32, external: bool) -> *const c_void;
+    pub(super) fn CFStringCreateWithBytes(
+        alloc: *const c_void,
+        bytes: *const u8,
+        len: isize,
+        encoding: u32,
+        external: bool,
+    ) -> *const c_void;
     pub(super) fn CFNumberCreate(alloc: *const c_void, kind: isize, value: *const c_void) -> *const c_void;
     pub(super) fn CFDictionaryCreate(
         alloc: *const c_void,
@@ -111,5 +143,8 @@ pub(super) const CF_NUMBER_I64: isize = 4;
 pub(super) const CF_NUMBER_F64: isize = 6;
 
 pub(super) fn rect(x: f64, y: f64, w: f64, h: f64) -> CGRect {
-    CGRect { origin: CGPoint { x, y }, size: CGSize { width: w, height: h } }
+    CGRect {
+        origin: CGPoint { x, y },
+        size: CGSize { width: w, height: h },
+    }
 }

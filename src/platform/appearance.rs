@@ -21,9 +21,16 @@ pub struct SystemColors {
 }
 
 fn srgb(color: &NSColor) -> [f32; 4] {
-    color.colorUsingColorSpace(&NSColorSpace::sRGBColorSpace()).map_or([0.0, 0.0, 0.0, 1.0], |c| {
-        [c.redComponent() as f32, c.greenComponent() as f32, c.blueComponent() as f32, c.alphaComponent() as f32]
-    })
+    color
+        .colorUsingColorSpace(&NSColorSpace::sRGBColorSpace())
+        .map_or([0.0, 0.0, 0.0, 1.0], |c| {
+            [
+                c.redComponent() as f32,
+                c.greenComponent() as f32,
+                c.blueComponent() as f32,
+                c.alphaComponent() as f32,
+            ]
+        })
 }
 
 pub fn system_colors(dark: bool, high_contrast: bool) -> SystemColors {
@@ -49,7 +56,9 @@ pub fn system_colors(dark: bool, high_contrast: bool) -> SystemColors {
         quaternary_fill: srgb(&NSColor::quaternarySystemFillColor()),
         red: srgb(&NSColor::systemRedColor()),
     };
-    let Some(appearance) = NSAppearance::appearanceNamed(name) else { return read() };
+    let Some(appearance) = NSAppearance::appearanceNamed(name) else {
+        return read();
+    };
     let out = std::cell::Cell::new(None);
     let block = block2::StackBlock::new(|| out.set(Some(read())));
     appearance.performAsCurrentDrawingAppearance(&block);
@@ -57,7 +66,11 @@ pub fn system_colors(dark: bool, high_contrast: bool) -> SystemColors {
 }
 
 pub fn menus_show_symbols() -> bool {
-    let at_least = objc2_foundation::NSOperatingSystemVersion { majorVersion: 26, minorVersion: 0, patchVersion: 0 };
+    let at_least = objc2_foundation::NSOperatingSystemVersion {
+        majorVersion: 26,
+        minorVersion: 0,
+        patchVersion: 0,
+    };
     objc2_foundation::NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(at_least)
 }
 
@@ -77,14 +90,20 @@ pub fn decorate_tray_menus(symbol_for: fn(&str) -> Option<&'static str>) {
                 return;
             }
             let note = unsafe { note.as_ref() };
-            let Some(menu) = note.object().and_then(|o| o.downcast::<NSMenu>().ok()) else { return };
+            let Some(menu) = note.object().and_then(|o| o.downcast::<NSMenu>().ok()) else {
+                return;
+            };
             for i in 0..menu.numberOfItems() {
                 let Some(item) = menu.itemAtIndex(i) else { continue };
                 if item.action() != Some(sel!(runeTrayMenuPick:)) || item.image().is_some() {
                     continue;
                 }
-                let Some(name) = symbol_for(&item.title().to_string()) else { continue };
-                if let Some(image) = NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None) {
+                let Some(name) = symbol_for(&item.title().to_string()) else {
+                    continue;
+                };
+                if let Some(image) =
+                    NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None)
+                {
                     item.setImage(Some(&image));
                 }
             }
@@ -109,11 +128,29 @@ mod tests {
     fn system_colours_resolve_per_appearance() {
         let (light, dark) = (system_colors(false, false), system_colors(true, false));
         let luma = |c: [f32; 4]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-        assert!(luma(light.window_background) > 0.7, "light windows are light: {:?}", light.window_background);
-        assert!(luma(dark.window_background) < 0.3, "dark windows are dark: {:?}", dark.window_background);
-        assert!(luma(light.label) < 0.2 && luma(dark.label) > 0.8, "labels contrast with them");
-        assert!(light.secondary_label[3] < light.label[3], "secondary labels are quieter");
-        assert!(light.red[0] > 0.8 && light.red[1] < 0.4, "system red is red: {:?}", light.red);
+        assert!(
+            luma(light.window_background) > 0.7,
+            "light windows are light: {:?}",
+            light.window_background
+        );
+        assert!(
+            luma(dark.window_background) < 0.3,
+            "dark windows are dark: {:?}",
+            dark.window_background
+        );
+        assert!(
+            luma(light.label) < 0.2 && luma(dark.label) > 0.8,
+            "labels contrast with them"
+        );
+        assert!(
+            light.secondary_label[3] < light.label[3],
+            "secondary labels are quieter"
+        );
+        assert!(
+            light.red[0] > 0.8 && light.red[1] < 0.4,
+            "system red is red: {:?}",
+            light.red
+        );
         if std::env::var_os("GLIMP_PRINT_COLORS").is_some() {
             println!("light {light:#?}\ndark {dark:#?}");
         }

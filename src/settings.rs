@@ -1,9 +1,12 @@
-use rune::{Color, Cx, El, Shadow, Shortcut, SystemMaterial, ShortcutError, Spring, TextEdit, Titlebar, Tx, col, el, icon, row, text, text_input};
+use rune::{
+    Color, Cx, El, Shadow, Shortcut, ShortcutError, Spring, SystemMaterial, TextEdit, Titlebar, Tx, col, el, icon, row,
+    text, text_input,
+};
 use rune_headless::{ShortcutRecorder, ShortcutRecorderState, shortcut_error_message};
 
 use crate::capture::Mode;
-use crate::prefs::Prefs;
 use crate::capture::shot::Format;
+use crate::prefs::Prefs;
 use crate::ui::theme::{Theme, metric, type_};
 use crate::ui::{self, icons};
 use crate::{hub, platform};
@@ -84,9 +87,17 @@ pub struct Root {
 impl Root {
     pub fn new(prefs: Prefs, permission: bool) -> Root {
         let pane = Pane::from_id(&prefs.settings_pane);
-        let recorders = Mode::SHORTCUT_ORDER.map(|m| ShortcutRecorderState::new(prefs.shortcut(m).parse::<Shortcut>().ok()));
+        let recorders =
+            Mode::SHORTCUT_ORDER.map(|m| ShortcutRecorderState::new(prefs.shortcut(m).parse::<Shortcut>().ok()));
         let prefix = TextEdit::new(prefs.file_prefix.as_str());
-        Root { prefs, permission, pane, recorders, prefix, focused: true }
+        Root {
+            prefs,
+            permission,
+            pane,
+            recorders,
+            prefix,
+            focused: true,
+        }
     }
 }
 
@@ -189,11 +200,21 @@ fn header(s: &Root, t: &Theme) -> El {
         .px(metric::WINDOW_MARGIN + 4.0)
         .items_center()
         .window_drag_only()
-        .child(text(s.pane.title()).key("title").font(type_::TITLE3_EMPHASIZED).color(t.label))
+        .child(
+            text(s.pane.title())
+                .key("title")
+                .font(type_::TITLE3_EMPHASIZED)
+                .color(t.label),
+        )
 }
 
 fn footnote(note: &'static str, t: &Theme) -> El {
-    text(note).w_full().wrap().font(type_::SUBHEADLINE).color(t.secondary).px(4.0)
+    text(note)
+        .w_full()
+        .wrap()
+        .font(type_::SUBHEADLINE)
+        .color(t.secondary)
+        .px(4.0)
 }
 
 fn permission_banner(t: &Theme) -> El {
@@ -291,7 +312,13 @@ fn padding_choice(points: f32) -> &'static str {
     }
 }
 
-fn segmented(key: &'static str, label: &'static str, options: &[(&'static str, bool)], t: &Theme, pick: fn(&mut Root, usize)) -> El {
+fn segmented(
+    key: &'static str,
+    label: &'static str,
+    options: &[(&'static str, bool)],
+    t: &Theme,
+    pick: fn(&mut Root, usize),
+) -> El {
     const INSET: f32 = 2.0;
     let inner_h = metric::CONTROL_H - 2.0 * INSET;
     let inner_r = metric::concentric(metric::CONTROL_H / 2.0, INSET);
@@ -316,7 +343,12 @@ fn segmented(key: &'static str, label: &'static str, options: &[(&'static str, b
                 .continuous_corners()
                 .fill(if t.dark { Color::WHITE.alpha(0.26) } else { Color::WHITE })
                 .border(if t.increase_contrast { 1.0 } else { 0.0 }, t.contrast_border)
-                .box_shadow(Shadow::core_animation(0.0, 0.5, 1.5, Color::BLACK.alpha(if t.dark { 0.3 } else { 0.16 })))
+                .box_shadow(Shadow::core_animation(
+                    0.0,
+                    0.5,
+                    1.5,
+                    Color::BLACK.alpha(if t.dark { 0.3 } else { 0.16 }),
+                ))
                 .motion(t.spring(SLIDE)),
         );
     }
@@ -341,7 +373,10 @@ fn segmented(key: &'static str, label: &'static str, options: &[(&'static str, b
 
 fn saving(s: &Root, t: &Theme) -> El {
     let p = &s.prefs;
-    let folder = p.save_dir.file_name().map_or_else(|| p.save_dir.display().to_string(), |n| n.to_string_lossy().into_owned());
+    let folder = p.save_dir.file_name().map_or_else(
+        || p.save_dir.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
     let formats: Vec<(&'static str, bool)> = Format::ALL.iter().map(|f| (f.label(), *f == p.format)).collect();
     let example = crate::capture::file::file_name(&p.file_prefix, "2026-12-14 at 15.42.10", p.format);
     col().w_full().gap(20.0).child(
@@ -349,17 +384,31 @@ fn saving(s: &Root, t: &Theme) -> El {
             ui::group(t)
                 .child(
                     ui::row("Save screenshots to", t)
-                        .child(text(folder).font(type_::BODY).color(t.secondary).truncate_middle().max_w(180.0))
-                        .child(ui::button("choose-folder", "Choose…", ui::ButtonKind::Normal, t).on_press(|_: &mut Root, tx: &mut Tx| {
-                            tx.open_folder(rune::FileDialogOptions::default(), |s: &mut Root, result, _| {
-                                if let Ok(Some(path)) = result {
-                                    change(s, |p| p.save_dir = path);
-                                }
-                            });
-                        })),
+                        .child(
+                            text(folder)
+                                .font(type_::BODY)
+                                .color(t.secondary)
+                                .truncate_middle()
+                                .max_w(180.0),
+                        )
+                        .child(
+                            ui::button("choose-folder", "Choose…", ui::ButtonKind::Normal, t).on_press(
+                                |_: &mut Root, tx: &mut Tx| {
+                                    tx.open_folder(rune::FileDialogOptions::default(), |s: &mut Root, result, _| {
+                                        if let Ok(Some(path)) = result {
+                                            change(s, |p| p.save_dir = path);
+                                        }
+                                    });
+                                },
+                            ),
+                        ),
                 )
                 .child(ui::divider(t))
-                .child(ui::row("Format", t).child(segmented("format", "Format", &formats, t, |s, i| change(s, |p| p.format = Format::ALL[i]))))
+                .child(
+                    ui::row("Format", t).child(segmented("format", "Format", &formats, t, |s, i| {
+                        change(s, |p| p.format = Format::ALL[i])
+                    })),
+                )
                 .child(ui::divider(t))
                 .child(
                     ui::row("File name prefix", t).child(
@@ -371,7 +420,14 @@ fn saving(s: &Root, t: &Theme) -> El {
                             .radius(metric::CONTROL_RADIUS)
                             .continuous_corners()
                             .fill(t.control_background)
-                            .border(if t.increase_contrast { 1.0 } else { 0.5 }, if t.increase_contrast { t.contrast_border } else { t.separator })
+                            .border(
+                                if t.increase_contrast { 1.0 } else { 0.5 },
+                                if t.increase_contrast {
+                                    t.contrast_border
+                                } else {
+                                    t.separator
+                                },
+                            )
                             .child(
                                 text_input(&s.prefix, type_::BODY)
                                     .key("prefix")
@@ -388,7 +444,16 @@ fn saving(s: &Root, t: &Theme) -> El {
                     ),
                 )
                 .child(ui::divider(t))
-                .child(ui::row("Example", t).child(text(example).key("example").font(type_::BODY).color(t.secondary).truncate_middle().max_w(300.0))),
+                .child(
+                    ui::row("Example", t).child(
+                        text(example)
+                            .key("example")
+                            .font(type_::BODY)
+                            .color(t.secondary)
+                            .truncate_middle()
+                            .max_w(300.0),
+                    ),
+                ),
         ),
     )
 }
@@ -425,10 +490,22 @@ fn shortcut_field(s: &Root, i: usize, t: &Theme) -> El {
         .continuous_corners()
         .fill(t.fill3)
         .border(
-            if recording { 2.0 } else if t.increase_contrast { 1.0 } else { 0.0 },
+            if recording {
+                2.0
+            } else if t.increase_contrast {
+                1.0
+            } else {
+                0.0
+            },
             if recording { t.accent } else { t.contrast_border },
         )
-        .child(text(label).font(type_::BODY.features("'tnum' 1")).color(ink).grow(1.0).truncate());
+        .child(
+            text(label)
+                .font(type_::BODY.features("'tnum' 1"))
+                .color(ink)
+                .grow(1.0)
+                .truncate(),
+        );
     let recorder = ShortcutRecorder::new(format!("shortcut-{i}"), state, field, recorder_lens(i))
         .label(mode.title())
         .on_change(move |s: &mut Root, next, _| record(s, mode, next))
@@ -445,11 +522,21 @@ fn shortcut_field(s: &Root, i: usize, t: &Theme) -> El {
                     s.recorders[i] = ShortcutRecorderState::new(None);
                 }
             })
-            .child(el().size(14.0, 14.0).center().radius(7.0).fill(t.tertiary).hover_fill(t.secondary).child(icon(&icons::CLOSE, 8.0).color(t.window)))
+            .child(
+                el().size(14.0, 14.0)
+                    .center()
+                    .radius(7.0)
+                    .fill(t.tertiary)
+                    .hover_fill(t.secondary)
+                    .child(icon(&icons::CLOSE, 8.0).color(t.window)),
+            )
     });
     let mut wrap = el().key(format!("shortcut-wrap-{i}")).child(recorder);
     if let Some(clear) = clear {
-        wrap = wrap.child(clear.absolute(132.0 - 2.0 - metric::HIT_MIN, (metric::CONTROL_H - metric::HIT_MIN) / 2.0));
+        wrap = wrap.child(clear.absolute(
+            132.0 - 2.0 - metric::HIT_MIN,
+            (metric::CONTROL_H - metric::HIT_MIN) / 2.0,
+        ));
     }
     wrap
 }
@@ -487,20 +574,22 @@ pub fn view(s: &Root, cx: &mut Cx<Root>) -> El {
         Pane::Saving => saving(s, &t),
         Pane::Shortcuts => shortcuts(s, &t),
     };
-    row()
-        .key("settings")
-        .w_full()
-        .min_h(MIN_H)
-        .child(sidebar(s, &t))
-        .child(
-            col()
-                .key("content")
-                .grow(1.0)
-                .self_stretch()
-                .fill(t.window)
-                .child(header(s, &t))
-                .child(col().key("page").w_full().px(metric::WINDOW_MARGIN).pb(metric::WINDOW_MARGIN).child(pane.key(s.pane.id().to_owned() + "-pane"))),
-        )
+    row().key("settings").w_full().min_h(MIN_H).child(sidebar(s, &t)).child(
+        col()
+            .key("content")
+            .grow(1.0)
+            .self_stretch()
+            .fill(t.window)
+            .child(header(s, &t))
+            .child(
+                col()
+                    .key("page")
+                    .w_full()
+                    .px(metric::WINDOW_MARGIN)
+                    .pb(metric::WINDOW_MARGIN)
+                    .child(pane.key(s.pane.id().to_owned() + "-pane")),
+            ),
+    )
 }
 
 #[cfg(test)]
@@ -509,7 +598,15 @@ mod tests {
 
     fn runtime() -> rune::Runtime<Root> {
         let root = Root::new(Prefs::default(), true);
-        let mut rt = rune::Runtime::new(root, view, SIZE, rune::Env { system_dark: false, scale: 2.0 });
+        let mut rt = rune::Runtime::new(
+            root,
+            view,
+            SIZE,
+            rune::Env {
+                system_dark: false,
+                scale: 2.0,
+            },
+        );
         rt.frame(0.0);
         rt
     }
@@ -563,7 +660,10 @@ mod tests {
         }
         rt.frame(0.0);
         assert_eq!(rt.state.prefs.file_prefix, "", "the prefix can be removed");
-        assert_eq!(crate::capture::file::file_name(&rt.state.prefs.file_prefix, "x", rt.state.prefs.format), "x.heic");
+        assert_eq!(
+            crate::capture::file::file_name(&rt.state.prefs.file_prefix, "x", rt.state.prefs.format),
+            "x.heic"
+        );
     }
 
     #[test]
@@ -574,7 +674,10 @@ mod tests {
         assert!(rt.state.recorders[0].is_recording());
         assert!(rt.find("shortcut-0").is_some());
         rt.state.recorders[0].finish_change(Some("alt+shift+a".parse().unwrap()), Ok(()));
-        assert_eq!(rt.state.recorders[0].shortcut().map(ToString::to_string).as_deref(), Some("alt+shift+a"));
+        assert_eq!(
+            rt.state.recorders[0].shortcut().map(ToString::to_string).as_deref(),
+            Some("alt+shift+a")
+        );
         click(&mut rt, "shortcuts");
         assert!(rt.find("clear-0").is_some(), "a set shortcut can be cleared");
         click(&mut rt, "clear-0");

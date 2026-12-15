@@ -1,4 +1,7 @@
-use rune::{Color, Cursor, Cx, El, PopupItem, PopupMenu, Shadow, Spring, SpringPair, TextStyle, Transition, Tx, el, icon, row, text};
+use rune::{
+    Color, Cursor, Cx, El, PopupItem, PopupMenu, Shadow, Spring, SpringPair, TextStyle, Transition, Tx, el, icon, row,
+    text,
+};
 
 use crate::capture::Mode;
 use crate::prefs::{AREA_PADDINGS, padding_label};
@@ -27,16 +30,28 @@ struct Ink {
 impl Ink {
     fn of(t: &Theme) -> Ink {
         if t.increase_contrast {
-            Ink { light: Color::WHITE, dark: Color::BLACK.alpha(0.9), dark_w: 1.5 }
+            Ink {
+                light: Color::WHITE,
+                dark: Color::BLACK.alpha(0.9),
+                dark_w: 1.5,
+            }
         } else {
-            Ink { light: Color::WHITE.alpha(0.95), dark: Color::BLACK.alpha(0.45), dark_w: 1.0 }
+            Ink {
+                light: Color::WHITE.alpha(0.95),
+                dark: Color::BLACK.alpha(0.45),
+                dark_w: 1.0,
+            }
         }
     }
 }
 
 fn surface(element: El, radius: f32, t: &Theme) -> El {
     if t.increase_contrast {
-        element.radius(radius).continuous_corners().fill(t.window.alpha(1.0)).border(1.0, t.contrast_border)
+        element
+            .radius(radius)
+            .continuous_corners()
+            .fill(t.window.alpha(1.0))
+            .border(1.0, t.contrast_border)
     } else {
         ui::system_glass(element, radius, t)
     }
@@ -47,33 +62,60 @@ const READOUT_LABEL: TextStyle = TextStyle::new(11.0, 500.0).lh(15.0);
 const READOUT_GAP: f32 = 16.0;
 const READOUT_H: f32 = 26.0;
 
-fn readout(key: &'static str, parts: &[(&'static str, String)], at: [f32; 2], toward: [f32; 2], stage: (f32, f32), t: &Theme) -> El {
-    let chars: f32 = parts.iter().map(|(l, v)| (l.chars().count() + v.chars().count()) as f32 + 1.5).sum();
+fn readout(
+    key: &'static str,
+    parts: &[(&'static str, String)],
+    at: [f32; 2],
+    toward: [f32; 2],
+    stage: (f32, f32),
+    t: &Theme,
+) -> El {
+    let chars: f32 = parts
+        .iter()
+        .map(|(l, v)| (l.chars().count() + v.chars().count()) as f32 + 1.5)
+        .sum();
     let w = (chars * 7.4 + 20.0).ceil();
     let after = |p: f32, size: f32, dir: f32, room: f32| {
         let (fwd, back) = (p + READOUT_GAP, p - READOUT_GAP - size);
         let fits_fwd = fwd + size <= room;
         let fits_back = back >= 0.0;
-        if (dir >= 0.0 && fits_fwd) || !fits_back { fwd } else { back }
+        if (dir >= 0.0 && fits_fwd) || !fits_back {
+            fwd
+        } else {
+            back
+        }
     };
     let x = after(at[0], w, toward[0], stage.0).clamp(4.0, (stage.0 - w - 4.0).max(4.0));
     let y = after(at[1], READOUT_H, toward[1], stage.1).clamp(4.0, (stage.1 - READOUT_H - 4.0).max(4.0));
-    surface(row().key(key).absolute(x, y).w(w).h(READOUT_H).center().gap(10.0), READOUT_H / 2.0, t)
-        .inert()
-        .children(parts.iter().map(|(label, value)| {
-            row()
-                .gap(4.0)
-                .items_center()
-                .children((!label.is_empty()).then(|| text(*label).font(READOUT_LABEL).color(t.secondary)))
-                .child(text(value.as_str()).font(READOUT).color(t.label))
-        }))
+    surface(
+        row().key(key).absolute(x, y).w(w).h(READOUT_H).center().gap(10.0),
+        READOUT_H / 2.0,
+        t,
+    )
+    .inert()
+    .children(parts.iter().map(|(label, value)| {
+        row()
+            .gap(4.0)
+            .items_center()
+            .children((!label.is_empty()).then(|| text(*label).font(READOUT_LABEL).color(t.secondary)))
+            .child(text(value.as_str()).font(READOUT).color(t.label))
+    }))
 }
 
 const HANDLE: f32 = 10.0;
 
 fn handles([x, y, w, h]: [f32; 4], t: &Theme) -> Vec<El> {
     let ink = Ink::of(t);
-    let spots = [(x, y), (x + w / 2.0, y), (x + w, y), (x + w, y + h / 2.0), (x + w, y + h), (x + w / 2.0, y + h), (x, y + h), (x, y + h / 2.0)];
+    let spots = [
+        (x, y),
+        (x + w / 2.0, y),
+        (x + w, y),
+        (x + w, y + h / 2.0),
+        (x + w, y + h),
+        (x + w / 2.0, y + h),
+        (x, y + h),
+        (x, y + h / 2.0),
+    ];
     spots
         .iter()
         .enumerate()
@@ -109,7 +151,11 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
         .on_press(|s: &mut Picker, tx: &mut Tx| {
             let Some(at) = tx.press_point() else { return };
             let current = s.padding;
-            let menu = PopupMenu::new().items(AREA_PADDINGS.iter().map(|p| PopupItem::new(format!("{p}"), padding_label(*p)).checked(*p == current)));
+            let menu = PopupMenu::new().items(
+                AREA_PADDINGS
+                    .iter()
+                    .map(|p| PopupItem::new(format!("{p}"), padding_label(*p)).checked(*p == current)),
+            );
             tx.popup_menu(menu, at.window(), |s: &mut Picker, picked, _| {
                 if let Some(v) = picked.and_then(|v| v.parse::<f32>().ok()) {
                     s.padding = v;
@@ -121,9 +167,24 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
         .child(icon(&icons::PADDING, 14.0).color(t.label))
         .child(text(padding_text.clone()).font(type_::BODY).color(t.label))
         .child(icon(&icons::CHEVRON_UP_DOWN, 9.0).color(t.secondary));
-    let piece = |key: &'static str| surface(row().key(key).h(bar_h).px(metric::BAR_INSET).items_center(), bar_h / 2.0, t).hit().cursor(Cursor::Default);
+    let piece = |key: &'static str| {
+        surface(
+            row().key(key).h(bar_h).px(metric::BAR_INSET).items_center(),
+            bar_h / 2.0,
+            t,
+        )
+        .hit()
+        .cursor(Cursor::Default)
+    };
     let selection = piece("adjust-selection")
-        .child(text(size.clone()).key("adjust-size").font(type_::BODY.features("'tnum' 1")).color(t.secondary).pl(10.0).pr(4.0))
+        .child(
+            text(size.clone())
+                .key("adjust-size")
+                .font(type_::BODY.features("'tnum' 1"))
+                .color(t.secondary)
+                .pl(10.0)
+                .pr(4.0),
+        )
         .child(padding);
     let cancel = piece("adjust-cancel-group").child(
         ui::bar_slot("adjust-cancel", "Cancel (Escape)".into(), false, t)
@@ -134,22 +195,45 @@ fn adjust_bar(s: &Picker, sel: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El 
             .on_press(|_: &mut Picker| hub::cancel_pick())
             .child(text("Cancel").font(type_::BODY).color(t.label)),
     );
-    let (verb, help) = if s.mode == Mode::Scrolling { ("Start", "Start Scrolling Capture (Return)") } else { ("Capture", "Capture (Return)") };
+    let (verb, help) = if s.mode == Mode::Scrolling {
+        ("Start", "Start Scrolling Capture (Return)")
+    } else {
+        ("Capture", "Capture (Return)")
+    };
     let capture = surface(el().key("adjust-capture-glass").h(bar_h), bar_h / 2.0, t)
         .hit()
         .cursor(Cursor::Default)
-        .child(ui::bar_prominent("adjust-capture", verb, t).help(help).on_press(|s: &mut Picker| s.confirm()));
+        .child(
+            ui::bar_prominent("adjust-capture", verb, t)
+                .help(help)
+                .on_press(|s: &mut Picker| s.confirm()),
+        );
 
     let est = 2.0 * metric::BAR_INSET * 3.0
         + 2.0 * metric::BAR_GAP
         + 7.6 * (size.chars().count() + padding_text.chars().count()) as f32
-        + 14.0 + 9.0 + 10.0 + 20.0 + 14.0
+        + 14.0
+        + 9.0
+        + 10.0
+        + 20.0
+        + 14.0
         + 70.0
-        + 7.6 * 7.0 + 36.0;
-    place_bar("adjust-bar", "Selection", est, [x, y, w, h], (sw, sh), t).child(selection).child(cancel).child(capture)
+        + 7.6 * 7.0
+        + 36.0;
+    place_bar("adjust-bar", "Selection", est, [x, y, w, h], (sw, sh), t)
+        .child(selection)
+        .child(cancel)
+        .child(capture)
 }
 
-fn place_bar(key: &'static str, label: &'static str, est: f32, [x, y, w, h]: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El {
+fn place_bar(
+    key: &'static str,
+    label: &'static str,
+    est: f32,
+    [x, y, w, h]: [f32; 4],
+    (sw, sh): (f32, f32),
+    t: &Theme,
+) -> El {
     let bar_h = metric::BAR_H;
     let top = if y + h + BAR_OFFSET + bar_h <= sh - BAR_MARGIN {
         y + h + BAR_OFFSET
@@ -160,13 +244,23 @@ fn place_bar(key: &'static str, label: &'static str, est: f32, [x, y, w, h]: [f3
     };
     let mid = x + w / 2.0;
     let half = (mid - BAR_MARGIN).min(sw - BAR_MARGIN - mid).max(0.0);
-    let bar = row().key(key).role("toolbar").label(label).gap(metric::BAR_GAP).items_center().h(bar_h);
+    let bar = row()
+        .key(key)
+        .role("toolbar")
+        .label(label)
+        .gap(metric::BAR_GAP)
+        .items_center()
+        .h(bar_h);
     let bar = if est <= 2.0 * half {
         bar.absolute(mid - half, top).w(2.0 * half).justify_center()
     } else if mid < sw / 2.0 {
-        bar.absolute(BAR_MARGIN, top).w((sw - 2.0 * BAR_MARGIN).max(0.0)).justify_start()
+        bar.absolute(BAR_MARGIN, top)
+            .w((sw - 2.0 * BAR_MARGIN).max(0.0))
+            .justify_start()
     } else {
-        bar.absolute(BAR_MARGIN, top).w((sw - 2.0 * BAR_MARGIN).max(0.0)).justify_end()
+        bar.absolute(BAR_MARGIN, top)
+            .w((sw - 2.0 * BAR_MARGIN).max(0.0))
+            .justify_end()
     };
     let appear = if t.reduce_motion {
         Transition::opacity()
@@ -188,9 +282,28 @@ fn scroll_bar(scroll: Scrolling, area: [f32; 4], stage: (f32, f32), t: &Theme) -
         (false, false, false) => "Scroll to capture".to_string(),
         (false, false, true) => size,
     };
-    let piece = |key: &'static str| surface(row().key(key).h(bar_h).px(metric::BAR_INSET).items_center(), bar_h / 2.0, t).hit().cursor(Cursor::Default);
-    let (auto_label, auto_help) = if scroll.auto { ("Stop Scrolling", "Stop Scrolling Here (Space)") } else { ("Auto-Scroll", "Scroll Automatically (Space)") };
-    let est = 2.0 * metric::BAR_INSET * 3.0 + 2.0 * metric::BAR_GAP + 7.6 * (status.chars().count() + auto_label.len()) as f32 + 24.0 + 24.0 + 70.0 + 7.6 * 4.0 + 36.0;
+    let piece = |key: &'static str| {
+        surface(
+            row().key(key).h(bar_h).px(metric::BAR_INSET).items_center(),
+            bar_h / 2.0,
+            t,
+        )
+        .hit()
+        .cursor(Cursor::Default)
+    };
+    let (auto_label, auto_help) = if scroll.auto {
+        ("Stop Scrolling", "Stop Scrolling Here (Space)")
+    } else {
+        ("Auto-Scroll", "Scroll Automatically (Space)")
+    };
+    let est = 2.0 * metric::BAR_INSET * 3.0
+        + 2.0 * metric::BAR_GAP
+        + 7.6 * (status.chars().count() + auto_label.len()) as f32
+        + 24.0
+        + 24.0
+        + 70.0
+        + 7.6 * 4.0
+        + 36.0;
     let auto = ui::bar_slot("scroll-auto", auto_help.into(), scroll.auto, t)
         .label(auto_label)
         .w_fit()
@@ -199,7 +312,19 @@ fn scroll_bar(scroll: Scrolling, area: [f32; 4], stage: (f32, f32), t: &Theme) -
         .on_press(|s: &mut Picker| hub::set_autoscroll(!s.scroll.is_some_and(|scroll| scroll.auto)))
         .child(text(auto_label).font(type_::BODY).color(t.label));
     let progress = piece("scroll-status-group")
-        .child(text(status).key("scroll-status").role("status").font(type_::BODY.features("'tnum' 1")).color(if scroll.lost || scroll.auto { t.label } else { t.secondary }).pl(10.0).pr(8.0))
+        .child(
+            text(status)
+                .key("scroll-status")
+                .role("status")
+                .font(type_::BODY.features("'tnum' 1"))
+                .color(if scroll.lost || scroll.auto {
+                    t.label
+                } else {
+                    t.secondary
+                })
+                .pl(10.0)
+                .pr(8.0),
+        )
         .child(auto);
     let cancel = piece("scroll-cancel-group").child(
         ui::bar_slot("scroll-cancel", "Cancel (Escape)".into(), false, t)
@@ -213,8 +338,15 @@ fn scroll_bar(scroll: Scrolling, area: [f32; 4], stage: (f32, f32), t: &Theme) -
     let done = surface(el().key("scroll-done-glass").h(bar_h), bar_h / 2.0, t)
         .hit()
         .cursor(Cursor::Default)
-        .child(ui::bar_prominent("scroll-done", "Done", t).help("Finish Capture (Return)").on_press(|s: &mut Picker| s.confirm()));
-    place_bar("scroll-bar", "Scrolling capture", est, area, stage, t).child(progress).child(cancel).child(done)
+        .child(
+            ui::bar_prominent("scroll-done", "Done", t)
+                .help("Finish Capture (Return)")
+                .on_press(|s: &mut Picker| s.confirm()),
+        );
+    place_bar("scroll-bar", "Scrolling capture", est, area, stage, t)
+        .child(progress)
+        .child(cancel)
+        .child(done)
 }
 
 fn scrolling_view(scroll: Scrolling, [x, y, w, h]: [f32; 4], (sw, sh): (f32, f32), t: &Theme) -> El {
@@ -226,7 +358,14 @@ fn scrolling_view(scroll: Scrolling, [x, y, w, h]: [f32; 4], (sw, sh): (f32, f32
         .child(dim(0.0, y + h, sw, sh - y - h, t))
         .child(dim(0.0, y, x, h, t))
         .child(dim(x + w, y, sw - x - w, h, t))
-        .child(el().key("selection").absolute(x - 1.0, y - 1.0).size(w + 2.0, h + 2.0).border(1.0, ink.light).outline(ink.dark_w, 0.0, ink.dark).inert())
+        .child(
+            el().key("selection")
+                .absolute(x - 1.0, y - 1.0)
+                .size(w + 2.0, h + 2.0)
+                .border(1.0, ink.light)
+                .outline(ink.dark_w, 0.0, ink.dark)
+                .inert(),
+        )
         .child(scroll_bar(scroll, [x, y, w, h], (sw, sh), t))
 }
 
@@ -249,7 +388,11 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
             let (at, snapped) = s.snap_point([p.window_x, p.window_y], tx.mods().cmd);
             s.pointer = Some([at[0].round(), at[1].round()]);
             s.point_snapped = snapped;
-            s.over = if s.mode == Mode::Window { window_under(&s.windows, p.window_x, p.window_y) } else { None };
+            s.over = if s.mode == Mode::Window {
+                window_under(&s.windows, p.window_x, p.window_y)
+            } else {
+                None
+            };
         })
         .on_hover_change(|s: &mut Picker, on, _| {
             if !on && !s.dragging {
@@ -265,7 +408,13 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
         Some([x, y, w, h]) => {
             let [px, py, pw, ph] = s.padded([x, y, w, h]);
             let dashes = |key: &'static str, color: Color, phase: f32| {
-                el().key(key).absolute(px, py).size(pw, ph).border(1.0, color).border_dash(4.0, 4.0).border_dash_phase(phase).inert()
+                el().key(key)
+                    .absolute(px, py)
+                    .size(pw, ph)
+                    .border(1.0, color)
+                    .border_dash(4.0, 4.0)
+                    .border_dash_phase(phase)
+                    .inert()
             };
             root = root
                 .child(dim(0.0, 0.0, sw, py, &t))
@@ -274,20 +423,41 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
                 .child(dim(px + pw, py, sw - px - pw, ph, &t))
                 .children((s.padding > 0.0).then(|| dashes("padding", ink.light, 0.0)))
                 .children((s.padding > 0.0).then(|| dashes("padding-dark", ink.dark, 4.0)))
-                .child(el().key("selection").absolute(x, y).size(w, h).border(1.0, ink.light).outline(ink.dark_w, 0.0, ink.dark).inert());
+                .child(
+                    el().key("selection")
+                        .absolute(x, y)
+                        .size(w, h)
+                        .border(1.0, ink.light)
+                        .outline(ink.dark_w, 0.0, ink.dark)
+                        .inert(),
+                );
             let [left, right, top, bottom] = s.lit;
-            let edge = |key: &'static str, ex: f32, ey: f32, ew: f32, eh: f32| el().key(key).absolute(ex, ey).size(ew, eh).fill(t.accent).inert();
+            let edge = |key: &'static str, ex: f32, ey: f32, ew: f32, eh: f32| {
+                el().key(key).absolute(ex, ey).size(ew, eh).fill(t.accent).inert()
+            };
             root = root
                 .children(left.then(|| edge("snap-left", x - 1.0, y - 1.0, 2.0, h + 2.0)))
                 .children(right.then(|| edge("snap-right", x + w - 1.0, y - 1.0, 2.0, h + 2.0)))
                 .children(top.then(|| edge("snap-top", x - 1.0, y - 1.0, w + 2.0, 2.0)))
                 .children(bottom.then(|| edge("snap-bottom", x - 1.0, y + h - 1.0, w + 2.0, 2.0)));
             if s.adjusting && s.gesture == Gesture::None {
-                root = root.children(handles([x, y, w, h], &t)).child(adjust_bar(s, [x, y, w, h], (sw, sh), &t));
+                root = root
+                    .children(handles([x, y, w, h], &t))
+                    .child(adjust_bar(s, [x, y, w, h], (sw, sh), &t));
             } else {
                 let at = s.pointer.unwrap_or([x + w, y + h]);
-                let toward = [if at[0] >= x + w / 2.0 { 1.0 } else { -1.0 }, if at[1] >= y + h / 2.0 { 1.0 } else { -1.0 }];
-                root = root.child(readout("size", &[("", format!("{} × {}", pw as i32, ph as i32))], at, toward, (sw, sh), &t));
+                let toward = [
+                    if at[0] >= x + w / 2.0 { 1.0 } else { -1.0 },
+                    if at[1] >= y + h / 2.0 { 1.0 } else { -1.0 },
+                ];
+                root = root.child(readout(
+                    "size",
+                    &[("", format!("{} × {}", pw as i32, ph as i32))],
+                    at,
+                    toward,
+                    (sw, sh),
+                    &t,
+                ));
             }
         }
         None => {
@@ -302,10 +472,21 @@ pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
                     .fill(t.accent.alpha(0.24))
                     .border(2.0, t.accent)
                     .inert();
-                root = root.child(if t.increase_contrast { highlight.outline(ink.dark_w, 0.0, ink.dark) } else { highlight });
+                root = root.child(if t.increase_contrast {
+                    highlight.outline(ink.dark_w, 0.0, ink.dark)
+                } else {
+                    highlight
+                });
             }
             if let Some([px, py]) = s.pointer.filter(|_| s.mode != Mode::Window && !s.adjusting) {
-                root = root.child(readout("coordinates", &[("X", format!("{}", px as i32)), ("Y", format!("{}", py as i32))], [px, py], [1.0, 1.0], (sw, sh), &t));
+                root = root.child(readout(
+                    "coordinates",
+                    &[("X", format!("{}", px as i32)), ("Y", format!("{}", py as i32))],
+                    [px, py],
+                    [1.0, 1.0],
+                    (sw, sh),
+                    &t,
+                ));
             }
         }
     }

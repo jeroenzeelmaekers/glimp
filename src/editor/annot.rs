@@ -75,7 +75,10 @@ impl Tool {
     }
 
     pub fn is_box(self) -> bool {
-        matches!(self, Tool::Rect | Tool::Ellipse | Tool::Highlight | Tool::Pixelate | Tool::Blur | Tool::Spotlight)
+        matches!(
+            self,
+            Tool::Rect | Tool::Ellipse | Tool::Highlight | Tool::Pixelate | Tool::Blur | Tool::Spotlight
+        )
     }
 
     pub fn can_fill(self) -> bool {
@@ -130,7 +133,17 @@ pub struct Annotation {
 
 impl Annotation {
     pub fn new(tool: Tool, at: [f32; 2], color: [u8; 3], width: f32) -> Annotation {
-        Annotation { tool, a: at, b: at, points: if tool == Tool::Pen { vec![at] } else { Vec::new() }, color, width, text: String::new(), number: 0, filled: false }
+        Annotation {
+            tool,
+            a: at,
+            b: at,
+            points: if tool == Tool::Pen { vec![at] } else { Vec::new() },
+            color,
+            width,
+            text: String::new(),
+            number: 0,
+            filled: false,
+        }
     }
 
     pub fn rect(&self) -> [f32; 4] {
@@ -166,7 +179,11 @@ impl Annotation {
                     lo = [lo[0].min(p[0]), lo[1].min(p[1])];
                     hi = [hi[0].max(p[0]), hi[1].max(p[1])];
                 }
-                if self.points.is_empty() { [self.a[0], self.a[1], 0.0, 0.0] } else { [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]] }
+                if self.points.is_empty() {
+                    [self.a[0], self.a[1], 0.0, 0.0]
+                } else {
+                    [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]]
+                }
             }
             Tool::Text => {
                 let (w, h) = super::typeset::text_size(&self.text, self.font_size());
@@ -265,7 +282,9 @@ pub fn pixel_rect(shot: &Shot, rect: [f32; 4]) -> Option<[usize; 4]> {
     let x0 = (rect[0] * shot.scale).round().clamp(0.0, shot.width as f32) as usize;
     let y0 = (rect[1] * shot.scale).round().clamp(0.0, shot.height as f32) as usize;
     let x1 = ((rect[0] + rect[2]) * shot.scale).round().clamp(0.0, shot.width as f32) as usize;
-    let y1 = ((rect[1] + rect[3]) * shot.scale).round().clamp(0.0, shot.height as f32) as usize;
+    let y1 = ((rect[1] + rect[3]) * shot.scale)
+        .round()
+        .clamp(0.0, shot.height as f32) as usize;
     (x1 > x0 && y1 > y0).then_some([x0, y0, x1 - x0, y1 - y0])
 }
 
@@ -280,12 +299,23 @@ impl Mean {
 
     fn over(r: usize) -> Mean {
         let window = (2 * r + 1) as u32;
-        Mean { window, reciprocal: if window < 128 { (1 << Mean::SHIFT) / window + 1 } else { 0 } }
+        Mean {
+            window,
+            reciprocal: if window < 128 {
+                (1 << Mean::SHIFT) / window + 1
+            } else {
+                0
+            },
+        }
     }
 
     #[inline(always)]
     fn of(self, sum: u32) -> u8 {
-        if self.reciprocal != 0 { ((sum * self.reciprocal) >> Mean::SHIFT) as u8 } else { (sum / self.window) as u8 }
+        if self.reciprocal != 0 {
+            ((sum * self.reciprocal) >> Mean::SHIFT) as u8
+        } else {
+            (sum / self.window) as u8
+        }
     }
 }
 
@@ -363,7 +393,14 @@ pub fn arrow(a: [f32; 2], b: [f32; 2], width: f32) -> ([f32; 2], [[f32; 2]; 3]) 
     let half = head * 0.42;
     let base = [b[0] - ux * head, b[1] - uy * head];
     let shaft_end = [b[0] - ux * head * 0.8, b[1] - uy * head * 0.8];
-    (shaft_end, [b, [base[0] - uy * half, base[1] + ux * half], [base[0] + uy * half, base[1] - ux * half]])
+    (
+        shaft_end,
+        [
+            b,
+            [base[0] - uy * half, base[1] + ux * half],
+            [base[0] + uy * half, base[1] - ux * half],
+        ],
+    )
 }
 
 pub fn ellipse([x, y, w, h]: [f32; 4], segments: usize) -> Vec<[f32; 2]> {
@@ -429,12 +466,20 @@ mod tests {
 
     fn box_pass_reference(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, horizontal: bool) {
         let (lines, len) = if horizontal { (h, w) } else { (w, h) };
-        let at = |line: usize, i: usize| if horizontal { (line * w + i) * 4 } else { (i * w + line) * 4 };
+        let at = |line: usize, i: usize| {
+            if horizontal {
+                (line * w + i) * 4
+            } else {
+                (i * w + line) * 4
+            }
+        };
         let window = (2 * r + 1) as u32;
         for line in 0..lines {
             for c in 0..4 {
                 for i in 0..len {
-                    let sum: u32 = (0..=2 * r).map(|j| src[at(line, (i + j).saturating_sub(r).min(len - 1)) + c] as u32).sum();
+                    let sum: u32 = (0..=2 * r)
+                        .map(|j| src[at(line, (i + j).saturating_sub(r).min(len - 1)) + c] as u32)
+                        .sum();
                     dst[at(line, i) + c] = (sum / window) as u8;
                 }
             }
@@ -464,7 +509,14 @@ mod tests {
         }
         for r in 1..=63 {
             let mean = Mean::over(r);
-            for sum in [0, 1, mean.window - 1, mean.window, 255 * mean.window - 1, 255 * mean.window] {
+            for sum in [
+                0,
+                1,
+                mean.window - 1,
+                mean.window,
+                255 * mean.window - 1,
+                255 * mean.window,
+            ] {
                 assert_eq!(mean.of(sum) as u32, sum / mean.window, "{sum} over {}", mean.window);
             }
         }
@@ -474,7 +526,10 @@ mod tests {
     fn arrow_head_points_at_the_end() {
         let (shaft, [tip, l, r]) = arrow([0.0, 0.0], [100.0, 0.0], 4.0);
         assert_eq!(tip, [100.0, 0.0]);
-        assert!(shaft[0] < 100.0 && shaft[0] > 70.0, "the shaft stops inside the head: {shaft:?}");
+        assert!(
+            shaft[0] < 100.0 && shaft[0] > 70.0,
+            "the shaft stops inside the head: {shaft:?}"
+        );
         assert!((l[0] - r[0]).abs() < 1e-4, "the base is perpendicular to the shaft");
         assert!((l[1] + r[1]).abs() < 1e-4, "and symmetric about it");
     }
@@ -490,7 +545,10 @@ mod tests {
         let pts = ellipse([10.0, 20.0, 100.0, 50.0], 32);
         assert_eq!(pts.len(), 33);
         assert!(dist(pts[0], pts[32]) < 1e-3);
-        assert!(pts.iter().all(|p| p[0] >= 9.99 && p[0] <= 110.01 && p[1] >= 19.99 && p[1] <= 70.01));
+        assert!(
+            pts.iter()
+                .all(|p| p[0] >= 9.99 && p[0] <= 110.01 && p[1] >= 19.99 && p[1] <= 70.01)
+        );
     }
 
     #[test]
@@ -500,8 +558,14 @@ mod tests {
         a.b = [50.0, 40.0];
         assert!(!a.is_degenerate());
         assert_eq!(a.rect(), [5.0, 5.0, 45.0, 35.0]);
-        assert!(!Annotation::new(Tool::Counter, [0.0, 0.0], [0, 0, 0], 2.0).is_degenerate(), "a counter is placed by a click");
-        assert!(Annotation::new(Tool::Text, [0.0, 0.0], [0, 0, 0], 2.0).is_degenerate(), "empty text is nothing");
+        assert!(
+            !Annotation::new(Tool::Counter, [0.0, 0.0], [0, 0, 0], 2.0).is_degenerate(),
+            "a counter is placed by a click"
+        );
+        assert!(
+            Annotation::new(Tool::Text, [0.0, 0.0], [0, 0, 0], 2.0).is_degenerate(),
+            "empty text is nothing"
+        );
     }
 
     #[test]
@@ -523,7 +587,11 @@ mod tests {
     fn pixel_grid_stays_inside_the_image() {
         let (x, y, cols, rows) = pixel_grid([-20.0, 5.0, 60.0, 500.0], (100.0, 50.0));
         assert_eq!((x, y), (0.0, 5.0));
-        assert_eq!((cols, rows), (4, 4), "40 pt wide; 45 pt tall rounds to 5 cells, but only 4 fit");
+        assert_eq!(
+            (cols, rows),
+            (4, 4),
+            "40 pt wide; 45 pt tall rounds to 5 cells, but only 4 fit"
+        );
     }
 
     fn boxed(tool: Tool, a: [f32; 2], b: [f32; 2]) -> Annotation {
@@ -562,22 +630,41 @@ mod tests {
         assert_eq!(r.handles().len(), 4);
         let grab = r.grab(0);
         r.set_point(grab, [30.0, 40.0]);
-        assert_eq!(r.rect(), [30.0, 40.0, 80.0, 50.0], "the bottom-right corner stayed at (110, 90)");
+        assert_eq!(
+            r.rect(),
+            [30.0, 40.0, 80.0, 50.0],
+            "the bottom-right corner stayed at (110, 90)"
+        );
         let mut arrow = boxed(Tool::Arrow, [0.0, 0.0], [50.0, 0.0]);
         let tail = arrow.grab(0);
         arrow.set_point(tail, [0.0, 20.0]);
-        assert_eq!((arrow.a, arrow.b), ([0.0, 20.0], [50.0, 0.0]), "an arrow keeps its direction");
-        assert!(Annotation::new(Tool::Counter, [0.0, 0.0], [0, 0, 0], 2.0).handles().is_empty());
+        assert_eq!(
+            (arrow.a, arrow.b),
+            ([0.0, 20.0], [50.0, 0.0]),
+            "an arrow keeps its direction"
+        );
+        assert!(
+            Annotation::new(Tool::Counter, [0.0, 0.0], [0, 0, 0], 2.0)
+                .handles()
+                .is_empty()
+        );
     }
 
     #[test]
     fn shift_constrains_lines_to_45_degrees_and_boxes_to_squares() {
         let p = constrain(Tool::Line, [0.0, 0.0], [100.0, 8.0]);
-        assert!(p[1].abs() < 1e-3 && (p[0] - 100.32).abs() < 0.1, "nearly horizontal snaps flat: {p:?}");
+        assert!(
+            p[1].abs() < 1e-3 && (p[0] - 100.32).abs() < 0.1,
+            "nearly horizontal snaps flat: {p:?}"
+        );
         let d = constrain(Tool::Arrow, [0.0, 0.0], [50.0, 60.0]);
         assert!((d[0] - d[1]).abs() < 1e-3, "nearly diagonal snaps to 45°: {d:?}");
         assert_eq!(constrain(Tool::Rect, [10.0, 10.0], [70.0, 40.0]), [70.0, 70.0]);
-        assert_eq!(constrain(Tool::Ellipse, [10.0, 10.0], [-20.0, 0.0]), [-20.0, -20.0], "the drag's direction is kept");
+        assert_eq!(
+            constrain(Tool::Ellipse, [10.0, 10.0], [-20.0, 0.0]),
+            [-20.0, -20.0],
+            "the drag's direction is kept"
+        );
     }
 
     #[test]
@@ -597,7 +684,10 @@ mod tests {
         assert!(at(40) > 60 && at(40) < 200, "the edge is now a ramp: {}", at(40));
         assert!(at(34) < at(40) && at(40) < at(46), "that rises across it");
         assert!(out.chunks_exact(4).all(|p| p[3] == 255), "opaque stays opaque");
-        assert!(blurred(&shot, [200.0, 0.0, 10.0, 10.0]).is_none(), "off the image there is nothing to blur");
+        assert!(
+            blurred(&shot, [200.0, 0.0, 10.0, 10.0]).is_none(),
+            "off the image there is nothing to blur"
+        );
     }
 
     #[test]

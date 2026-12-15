@@ -5,7 +5,10 @@ use crate::capture::shot::Shot;
 use super::annot::{Annotation, PALETTE, Tool};
 use super::gestures::{MIN_CROP, crop_edge_at};
 use super::render::{BACKDROPS, Backdrop, PADDINGS};
-use super::{DEFAULT_SIZE, Editor, MAX_ZOOM, MIN_SIZE, Pop, STAGE_PAD, TOOLBAR_H, ZOOM_STEP, annot, export, fit_scale, init, view, window_size_for};
+use super::{
+    DEFAULT_SIZE, Editor, MAX_ZOOM, MIN_SIZE, Pop, STAGE_PAD, TOOLBAR_H, ZOOM_STEP, annot, export, fit_scale, init,
+    view, window_size_for,
+};
 
 fn loaded() -> Editor {
     let mut e = init();
@@ -20,7 +23,15 @@ fn line(e: &mut Editor, a: [f32; 2], b: [f32; 2]) {
 }
 
 fn runtime(e: Editor) -> rune::Runtime<Editor> {
-    let mut rt = rune::Runtime::new(e, view, DEFAULT_SIZE, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        e,
+        view,
+        DEFAULT_SIZE,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.frame(0.0);
     rt
 }
@@ -67,12 +78,23 @@ fn the_bars_pick_tool_colour_weight_and_fill() {
         click(&mut rt, key);
     }
     assert_eq!(rt.state.tool, Tool::Rect);
-    assert_eq!(rt.state.popover, Some(Pop::Style), "picking a colour leaves the popover open");
+    assert_eq!(
+        rt.state.popover,
+        Some(Pop::Style),
+        "picking a colour leaves the popover open"
+    );
     drag(&mut rt, [160.0, 120.0], [240.0, 180.0]);
-    assert_eq!((rt.state.popover, rt.state.doc.items.len()), (None, 0), "a press outside only closes it");
+    assert_eq!(
+        (rt.state.popover, rt.state.doc.items.len()),
+        (None, 0),
+        "a press outside only closes it"
+    );
     drag(&mut rt, [160.0, 120.0], [240.0, 180.0]);
     let rect = &rt.state.doc.items[0];
-    assert_eq!((rect.tool, rect.color, rect.width, rect.filled), (Tool::Rect, PALETTE[4].1, 7.0, true));
+    assert_eq!(
+        (rect.tool, rect.color, rect.width, rect.filled),
+        (Tool::Rect, PALETTE[4].1, 7.0, true)
+    );
 }
 
 #[test]
@@ -82,7 +104,10 @@ fn a_stray_click_draws_nothing_and_undo_is_a_toolbar_button() {
     rt.pointer_down(x, y);
     rt.pointer_up(x, y);
     rt.frame(0.0);
-    assert!(rt.state.doc.items.is_empty(), "a click with the arrow tool is not an arrow");
+    assert!(
+        rt.state.doc.items.is_empty(),
+        "a click with the arrow tool is not an arrow"
+    );
     drag(&mut rt, [150.0, 150.0], [250.0, 150.0]);
     assert_eq!(rt.state.doc.items.len(), 1);
     click(&mut rt, "Undo");
@@ -102,7 +127,10 @@ fn a_click_with_the_counter_tool_places_numbered_badges() {
         rt.pointer_up(wx, wy);
         rt.frame(0.0);
     }
-    assert_eq!(rt.state.doc.items.iter().map(|a| a.number).collect::<Vec<_>>(), [1, 2, 3]);
+    assert_eq!(
+        rt.state.doc.items.iter().map(|a| a.number).collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
 }
 
 #[test]
@@ -114,9 +142,16 @@ fn select_picks_moves_and_deletes() {
     let mut rt = runtime(e);
     drag(&mut rt, [150.0, 100.0], [150.0, 130.0]);
     assert_eq!(rt.state.selected, Some(0));
-    assert!(annot::dist(rt.state.doc.items[0].a, [100.0, 130.0]) < 1.0, "{:?}", rt.state.doc.items[0].a);
+    assert!(
+        annot::dist(rt.state.doc.items[0].a, [100.0, 130.0]) < 1.0,
+        "{:?}",
+        rt.state.doc.items[0].a
+    );
     assert_eq!(rt.state.doc.items[1].a, [100.0, 200.0], "the other line stayed");
-    assert!(rt.find("selection").is_some() && rt.find("handle-1").is_some(), "the selection shows its outline and handles");
+    assert!(
+        rt.find("selection").is_some() && rt.find("handle-1").is_some(),
+        "the selection shows its outline and handles"
+    );
     click(&mut rt, "Delete");
     assert_eq!(rt.state.doc.items.len(), 1);
     assert_eq!(rt.state.selected, None);
@@ -170,13 +205,20 @@ fn press(rt: &mut rune::Runtime<Editor>, p: [f32; 2]) {
 fn what_was_just_drawn_is_adjusted_without_changing_tool() {
     let mut rt = runtime(loaded());
     drag(&mut rt, [100.0, 100.0], [200.0, 100.0]);
-    assert_eq!((rt.state.tool, rt.state.selected), (Tool::Arrow, Some(0)), "the new arrow keeps its handles");
+    assert_eq!(
+        (rt.state.tool, rt.state.selected),
+        (Tool::Arrow, Some(0)),
+        "the new arrow keeps its handles"
+    );
     assert!(rt.find("handle-1").is_some());
     drag(&mut rt, [200.0, 100.0], [260.0, 160.0]);
     drag(&mut rt, [180.0, 130.0], [180.0, 170.0]);
     assert_eq!(rt.state.doc.items.len(), 1, "neither drag drew a second arrow");
     let arrow = &rt.state.doc.items[0];
-    assert!(annot::dist(arrow.a, [100.0, 140.0]) < 1.0 && annot::dist(arrow.b, [260.0, 200.0]) < 1.0, "{arrow:?}");
+    assert!(
+        annot::dist(arrow.a, [100.0, 140.0]) < 1.0 && annot::dist(arrow.b, [260.0, 200.0]) < 1.0,
+        "{arrow:?}"
+    );
     drag(&mut rt, [300.0, 50.0], [350.0, 80.0]);
     assert_eq!((rt.state.doc.items.len(), rt.state.selected), (2, Some(1)));
     for _ in 0..3 {
@@ -192,7 +234,10 @@ fn a_click_with_a_drawing_tool_selects_what_is_under_it() {
     let steps = e.undo_stack.len();
     let mut rt = runtime(e);
     press(&mut rt, [150.0, 100.0]);
-    assert_eq!((rt.state.tool, rt.state.selected, rt.state.doc.items.len()), (Tool::Arrow, Some(0), 1));
+    assert_eq!(
+        (rt.state.tool, rt.state.selected, rt.state.doc.items.len()),
+        (Tool::Arrow, Some(0), 1)
+    );
     click(&mut rt, "style-button");
     click(&mut rt, "Green");
     assert_eq!(rt.state.doc.items[0].color, PALETTE[3].1, "and the style applies to it");
@@ -216,7 +261,11 @@ fn areas_are_drawn_over_each_other_but_still_resize_by_their_handles() {
     assert_eq!(rt.state.doc.items[0].rect(), [100.0, 100.0, 100.0, 80.0]);
     drag(&mut rt, [260.0, 220.0], [300.0, 250.0]);
     assert_eq!(rt.state.doc.items.len(), 2);
-    assert_eq!(rt.state.doc.items[1].rect(), [150.0, 140.0, 150.0, 110.0], "its corner handle resized it");
+    assert_eq!(
+        rt.state.doc.items[1].rect(),
+        [150.0, 140.0, 150.0, 110.0],
+        "its corner handle resized it"
+    );
 }
 
 #[test]
@@ -226,7 +275,11 @@ fn pen_strokes_and_counters_do_not_take_the_selection() {
     let mut rt = runtime(e);
     drag(&mut rt, [100.0, 100.0], [200.0, 100.0]);
     drag(&mut rt, [150.0, 100.0], [150.0, 160.0]);
-    assert_eq!((rt.state.doc.items.len(), rt.state.selected), (2, None), "strokes can cross");
+    assert_eq!(
+        (rt.state.doc.items.len(), rt.state.selected),
+        (2, None),
+        "strokes can cross"
+    );
 }
 
 #[test]
@@ -243,14 +296,20 @@ fn text_is_reopened_recoloured_and_reworded() {
     click(&mut rt, "style-button");
     click(&mut rt, "Blue");
     click(&mut rt, "Thick");
-    assert_eq!((rt.state.doc.items[0].color, rt.state.doc.items[0].width), (PALETTE[4].1, 7.0));
+    assert_eq!(
+        (rt.state.doc.items[0].color, rt.state.doc.items[0].width),
+        (PALETTE[4].1, 7.0)
+    );
     rt.state.popover = None;
     rt.invalidate();
     rt.frame(0.0);
     press(&mut rt, [110.0, 110.0]);
     assert!(rt.state.doc.items.is_empty());
     assert_eq!(rt.state.field.text, "Look here");
-    assert_eq!(rt.state.typing.as_ref().map(|a| (a.a, a.color)), Some(([100.0, 100.0], PALETTE[4].1)));
+    assert_eq!(
+        rt.state.typing.as_ref().map(|a| (a.a, a.color)),
+        Some(([100.0, 100.0], PALETTE[4].1))
+    );
     rt.state.field = TextEdit::new("Look there");
     rt.state.commit_text();
     assert_eq!(rt.state.doc.items[0].text, "Look there");
@@ -273,10 +332,16 @@ fn restyling_applies_to_the_selection_and_is_undoable() {
     click(&mut rt, "style-button");
     click(&mut rt, "Green");
     click(&mut rt, "Thin");
-    assert_eq!((rt.state.doc.items[0].color, rt.state.doc.items[0].width), (PALETTE[3].1, 2.0));
+    assert_eq!(
+        (rt.state.doc.items[0].color, rt.state.doc.items[0].width),
+        (PALETTE[3].1, 2.0)
+    );
     rt.state.undo();
     rt.state.undo();
-    assert_eq!((rt.state.doc.items[0].color, rt.state.doc.items[0].width), ([0, 0, 0], 4.0));
+    assert_eq!(
+        (rt.state.doc.items[0].color, rt.state.doc.items[0].width),
+        ([0, 0, 0], 4.0)
+    );
 }
 
 #[test]
@@ -300,22 +365,39 @@ fn crop_is_dragged_applied_and_undone() {
     let mut e = loaded();
     line(&mut e, [100.0, 100.0], [200.0, 100.0]);
     e.set_tool(Tool::Crop);
-    assert_eq!(e.crop_draft, Some([0.0, 0.0, 400.0, 300.0]), "cropping starts from the whole image");
+    assert_eq!(
+        e.crop_draft,
+        Some([0.0, 0.0, 400.0, 300.0]),
+        "cropping starts from the whole image"
+    );
     let mut rt = runtime(e);
     drag(&mut rt, [50.0, 40.0], [250.0, 190.0]);
     let draft = rt.state.crop_draft.unwrap();
-    assert!(annot::dist([draft[0], draft[1]], [50.0, 40.0]) < 1.0 && (draft[2] - 200.0).abs() < 1.0 && (draft[3] - 150.0).abs() < 1.0, "{draft:?}");
+    assert!(
+        annot::dist([draft[0], draft[1]], [50.0, 40.0]) < 1.0
+            && (draft[2] - 200.0).abs() < 1.0
+            && (draft[3] - 150.0).abs() < 1.0,
+        "{draft:?}"
+    );
     assert!(rt.find("crop").is_some(), "the crop rectangle is drawn");
     assert_eq!(rt.state.doc.crop, None, "nothing is cropped until it is applied");
     click(&mut rt, "crop-apply");
     assert_eq!(rt.state.doc.crop, Some(draft));
     assert_eq!(rt.state.tool, Tool::Select);
     assert_eq!(rt.state.view_rect(), draft, "the stage now shows the crop");
-    assert_eq!(rt.state.doc.items[0].a, [100.0, 100.0], "annotations keep their image coordinates");
+    assert_eq!(
+        rt.state.doc.items[0].a,
+        [100.0, 100.0],
+        "annotations keep their image coordinates"
+    );
     rt.state.set_tool(Tool::Line);
     rt.frame(0.0);
     drag(&mut rt, [60.0, 50.0], [120.0, 50.0]);
-    assert!(annot::dist(rt.state.doc.items[1].a, [60.0, 50.0]) < 1.0, "{:?}", rt.state.doc.items[1].a);
+    assert!(
+        annot::dist(rt.state.doc.items[1].a, [60.0, 50.0]) < 1.0,
+        "{:?}",
+        rt.state.doc.items[1].a
+    );
     rt.state.undo();
     rt.state.undo();
     assert_eq!(rt.state.doc.crop, None);
@@ -328,16 +410,28 @@ fn a_crop_edge_is_dragged_by_itself() {
     let mut rt = runtime(e);
     drag(&mut rt, [398.0, 150.0], [300.0, 180.0]);
     let d = rt.state.crop_draft.unwrap();
-    assert!(d[0] == 0.0 && d[1] == 0.0 && (d[2] - 300.0).abs() < 1.0 && d[3] == 300.0, "only the right edge moved: {d:?}");
+    assert!(
+        d[0] == 0.0 && d[1] == 0.0 && (d[2] - 300.0).abs() < 1.0 && d[3] == 300.0,
+        "only the right edge moved: {d:?}"
+    );
     drag(&mut rt, [150.0, 2.0], [170.0, 60.0]);
     let d = rt.state.crop_draft.unwrap();
-    assert!(d[0] == 0.0 && (d[1] - 60.0).abs() < 1.0 && (d[2] - 300.0).abs() < 1.0 && (d[3] - 240.0).abs() < 1.0, "then only the top: {d:?}");
+    assert!(
+        d[0] == 0.0 && (d[1] - 60.0).abs() < 1.0 && (d[2] - 300.0).abs() < 1.0 && (d[3] - 240.0).abs() < 1.0,
+        "then only the top: {d:?}"
+    );
     drag(&mut rt, [0.0, 150.0], [390.0, 150.0]);
     let d = rt.state.crop_draft.unwrap();
-    assert!((d[2] - MIN_CROP).abs() < 1.0 && (d[0] + d[2] - 300.0).abs() < 1.0, "{d:?}");
+    assert!(
+        (d[2] - MIN_CROP).abs() < 1.0 && (d[0] + d[2] - 300.0).abs() < 1.0,
+        "{d:?}"
+    );
     drag(&mut rt, [d[0], 150.0], [-50.0, 150.0]);
     assert!(rt.state.crop_draft.unwrap()[0] == 0.0);
-    assert!(rt.find("crop-edge-0").is_some() && rt.find("crop-edge-3").is_some(), "each edge has its handle");
+    assert!(
+        rt.find("crop-edge-0").is_some() && rt.find("crop-edge-3").is_some(),
+        "each edge has its handle"
+    );
     assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [200.0, 150.0], 8.0), None);
     assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [296.0, 150.0], 8.0), Some(1));
     assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [200.0, 204.0], 8.0), Some(3));
@@ -385,7 +479,10 @@ fn the_background_is_chosen_from_its_popover() {
 fn the_export_reflects_crop_and_background() {
     let mut e = loaded();
     e.doc.crop = Some([0.0, 0.0, 200.0, 100.0]);
-    e.doc.backdrop = Some(Backdrop { padding: 24.0, ..Backdrop::default() });
+    e.doc.backdrop = Some(Backdrop {
+        padding: 24.0,
+        ..Backdrop::default()
+    });
     let (shot, doc) = e.snapshot().unwrap();
     let out = export(&shot, &doc).unwrap();
     assert_eq!((out.width, out.height), (248, 148));
@@ -459,7 +556,10 @@ fn zooming_keeps_the_point_under_the_pointer_still() {
     let u = [(at[0] - 500.0 - e.pan[0]) / before, (at[1] - 300.0 - e.pan[1]) / before];
     e.zoom_to(3.0, Some(at));
     let after = [500.0 + e.pan[0] + u[0] * 3.0, 300.0 + e.pan[1] + u[1] * 3.0];
-    assert!((after[0] - at[0]).abs() < 0.01 && (after[1] - at[1]).abs() < 0.01, "{after:?}");
+    assert!(
+        (after[0] - at[0]).abs() < 0.01 && (after[1] - at[1]).abs() < 0.01,
+        "{after:?}"
+    );
     e.zoom_to_fit();
     e.zoom_to(3.0, Some([700.0, 400.0]));
     assert_eq!(e.pan[0], -((1200.0 - 1000.0) / 2.0 + STAGE_PAD));
@@ -508,19 +608,30 @@ fn drawing_while_zoomed_lands_in_image_coordinates() {
     rt.pointer_up(cx + 40.0, cy);
     rt.frame(0.0);
     let a = &rt.state.doc.items[0];
-    assert!(annot::dist(a.a, [180.0, 150.0]) < 1.0 && annot::dist(a.b, [220.0, 150.0]) < 1.0, "{:?} {:?}", a.a, a.b);
+    assert!(
+        annot::dist(a.a, [180.0, 150.0]) < 1.0 && annot::dist(a.b, [220.0, 150.0]) < 1.0,
+        "{:?} {:?}",
+        a.a,
+        a.b
+    );
 }
 
 #[test]
 fn the_toolbar_gets_its_scroll_edge_only_while_content_runs_under_it() {
     let mut rt = runtime(loaded());
     let (_, cy) = rt.find("canvas").unwrap();
-    assert!((cy - (TOOLBAR_H + (DEFAULT_SIZE.1 - TOOLBAR_H) / 2.0)).abs() < 1.0, "at rest the capture is centred below the toolbar: {cy}");
+    assert!(
+        (cy - (TOOLBAR_H + (DEFAULT_SIZE.1 - TOOLBAR_H) / 2.0)).abs() < 1.0,
+        "at rest the capture is centred below the toolbar: {cy}"
+    );
     assert!(rt.find("toolbar-pocket").is_none(), "nothing is under the toolbar");
     rt.state.zoom = Some(4.0);
     rt.invalidate();
     rt.frame(0.0);
-    assert!(rt.find("toolbar-pocket").is_some(), "zoomed in, the capture runs under the toolbar");
+    assert!(
+        rt.find("toolbar-pocket").is_some(),
+        "zoomed in, the capture runs under the toolbar"
+    );
     rt.state.zoom_to_fit();
     rt.invalidate();
     for _ in 0..20 {
@@ -533,7 +644,10 @@ fn the_toolbar_gets_its_scroll_edge_only_while_content_runs_under_it() {
 fn the_capture_fits_the_stage_and_never_scales_up() {
     assert_eq!(fit_scale((400.0, 300.0), DEFAULT_SIZE), 1.0);
     let k = fit_scale((2000.0, 1000.0), DEFAULT_SIZE);
-    assert!((k - (DEFAULT_SIZE.0 - 2.0 * STAGE_PAD) / 2000.0).abs() < 1e-5, "limited by width: {k}");
+    assert!(
+        (k - (DEFAULT_SIZE.0 - 2.0 * STAGE_PAD) / 2000.0).abs() < 1e-5,
+        "limited by width: {k}"
+    );
 }
 
 #[test]

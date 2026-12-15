@@ -4,16 +4,16 @@ use std::time::{Duration, Instant};
 
 use rune::{AppHandle, OverlayHandle, OverlayInput, Shortcut, ShortcutError, ShortcutId};
 
-use crate::editor::{self, Editor};
-use crate::picker::Picker;
-use crate::prefs::Prefs;
-use crate::surfaces::quick::{Item, Quick};
-use crate::settings::Root;
 use crate::capture::Mode;
 use crate::capture::file;
 use crate::capture::shot::{Format, Shot};
-use crate::surfaces::toast::{self, Toast};
+use crate::editor::{self, Editor};
+use crate::picker::Picker;
 use crate::platform;
+use crate::prefs::Prefs;
+use crate::settings::Root;
+use crate::surfaces::quick::{Item, Quick};
+use crate::surfaces::toast::{self, Toast};
 
 pub struct Hub {
     pub root: AppHandle<Root>,
@@ -27,7 +27,12 @@ pub struct Hub {
 }
 
 fn register(hub: &Hub, mode: Mode, shortcut: Shortcut) -> Result<ShortcutId, ShortcutError> {
-    hub.root.register_shortcut_named(shortcut, format!("glimp.{mode:?}").to_lowercase(), mode.title(), move |_, _| start(mode))
+    hub.root.register_shortcut_named(
+        shortcut,
+        format!("glimp.{mode:?}").to_lowercase(),
+        mode.title(),
+        move |_, _| start(mode),
+    )
 }
 
 pub fn register_shortcuts() -> Vec<(Mode, ShortcutError)> {
@@ -36,7 +41,9 @@ pub fn register_shortcuts() -> Vec<(Mode, ShortcutError)> {
     let mut failed = Vec::new();
     let mut ids = hub.shortcuts.lock().unwrap_or_else(|e| e.into_inner());
     for mode in Mode::SHORTCUT_ORDER {
-        let Ok(shortcut) = prefs.shortcut(mode).parse::<Shortcut>() else { continue };
+        let Ok(shortcut) = prefs.shortcut(mode).parse::<Shortcut>() else {
+            continue;
+        };
         match register(hub, mode, shortcut) {
             Ok(id) => ids.push((mode, id)),
             Err(err) => failed.push((mode, err)),
@@ -87,7 +94,9 @@ pub fn get() -> Option<&'static Hub> {
 }
 
 pub fn prefs() -> Prefs {
-    get().map(|h| h.prefs.lock().unwrap_or_else(|e| e.into_inner()).clone()).unwrap_or_default()
+    get()
+        .map(|h| h.prefs.lock().unwrap_or_else(|e| e.into_inner()).clone())
+        .unwrap_or_default()
 }
 
 pub fn toast_done(text: String) {
@@ -132,7 +141,10 @@ pub fn start(mode: Mode) {
         Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling => {
             let windows = platform::screen::window_list();
             let region = matches!(mode, Mode::Region | Mode::Scrolling);
-            let (snap, adjust, padding) = { let p = prefs(); (region && p.snap_area, region, p.area_padding) };
+            let (snap, adjust, padding) = {
+                let p = prefs();
+                (region && p.snap_area, region, p.area_padding)
+            };
             let session = SESSION.fetch_add(1, Ordering::Relaxed) + 1;
             PICKING.store(true, Ordering::Relaxed);
             PICKING_WINDOW.store(mode == Mode::Window, Ordering::Relaxed);
@@ -145,7 +157,9 @@ pub fn start(mode: Mode) {
                 });
                 picker.show();
                 if crate::diag::trace::on() {
-                    picker.after_presented(|_, outcome, _| crate::diag::trace::mark_with(|| format!("picker presented ({})", outcome.is_presented())));
+                    picker.after_presented(|_, outcome, _| {
+                        crate::diag::trace::mark_with(|| format!("picker presented ({})", outcome.is_presented()))
+                    });
                 }
             }
             if let Some(first) = hub.pickers.first() {
@@ -155,7 +169,11 @@ pub fn start(mode: Mode) {
             if mode == Mode::Window {
                 return;
             }
-            let pickers: Vec<_> = if snap { hub.pickers.iter().cloned().zip(hub.displays.iter().copied()).collect() } else { Vec::new() };
+            let pickers: Vec<_> = if snap {
+                hub.pickers.iter().cloned().zip(hub.displays.iter().copied()).collect()
+            } else {
+                Vec::new()
+            };
             watch_pick(session, pickers);
         }
     }
@@ -175,7 +193,9 @@ fn watch_pick(session: u64, snapping: Vec<(OverlayHandle<Picker>, [f64; 4])>) {
             }
             let map = match crate::capture::watch::luma(display, Duration::from_millis(600)) {
                 Some((w, h, scale, luma)) => Some(crate::picker::snap::EdgeMap::from_luma(w, h, scale, luma)),
-                None => platform::screen::capture_rect(display).ok().map(|shot| crate::picker::snap::EdgeMap::from_shot(&shot)),
+                None => platform::screen::capture_rect(display)
+                    .ok()
+                    .map(|shot| crate::picker::snap::EdgeMap::from_shot(&shot)),
             };
             if let Some(map) = map.map(Arc::new) {
                 crate::diag::trace::mark("  edge map ready");
@@ -186,7 +206,10 @@ fn watch_pick(session: u64, snapping: Vec<(OverlayHandle<Picker>, [f64; 4])>) {
                 });
             }
         }
-        if SESSION.load(Ordering::Relaxed) != session || !PICKING.load(Ordering::Relaxed) || PICKING_WINDOW.load(Ordering::Relaxed) {
+        if SESSION.load(Ordering::Relaxed) != session
+            || !PICKING.load(Ordering::Relaxed)
+            || PICKING_WINDOW.load(Ordering::Relaxed)
+        {
             crate::capture::watch::end(session);
         }
     });
@@ -222,7 +245,8 @@ pub fn set_area_padding(points: f32) {
     for picker in &hub.pickers {
         picker.update(move |p, _| p.padding = points);
     }
-    hub.root.update(move |s, _| crate::settings::change(s, |p| p.area_padding = points));
+    hub.root
+        .update(move |s, _| crate::settings::change(s, |p| p.area_padding = points));
 }
 
 pub fn confirm_pick() {
@@ -263,12 +287,26 @@ pub fn finish_window(id: u32) {
 }
 
 pub fn open_image_at(path: std::path::PathBuf) {
-    worker("glimp.open", move || match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|bytes| platform::image::decode_image(&bytes)) {
-        Ok(shot) => {
-            let name = path.file_stem().map_or_else(|| "Image".to_string(), |n| n.to_string_lossy().into_owned());
-            open_editor_titled(shot, name)
+    worker("glimp.open", move || {
+        match std::fs::read(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| platform::image::decode_image(&bytes))
+        {
+            Ok(shot) => {
+                let name = path
+                    .file_stem()
+                    .map_or_else(|| "Image".to_string(), |n| n.to_string_lossy().into_owned());
+                open_editor_titled(shot, name)
+            }
+            Err(err) => toast::show(
+                toast::Kind::Error,
+                format!(
+                    "Couldn't open {}: {err}",
+                    path.file_name()
+                        .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
+                ),
+            ),
         }
-        Err(err) => toast::show(toast::Kind::Error, format!("Couldn't open {}: {err}", path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned()))),
     });
 }
 
@@ -329,7 +367,10 @@ pub fn set_autoscroll(on: bool) {
     let wanted = on;
     let on = wanted && platform::permission::can_post_events();
     if wanted && !on {
-        toast::show(toast::Kind::Error, "Allow Glimp under Accessibility in System Settings to scroll for you".into());
+        toast::show(
+            toast::Kind::Error,
+            "Allow Glimp under Accessibility in System Settings to scroll for you".into(),
+        );
     }
     SCROLL_AUTO.store(on, Ordering::Relaxed);
     for picker in &hub.pickers {
@@ -425,7 +466,9 @@ fn scroll(session: u64, area: [f64; 4], picker: OverlayHandle<Picker>) {
         if step == crate::capture::scroll::Step::Full {
             break SCROLL_FINISH;
         }
-        let height = stitcher.as_ref().map_or(0.0, crate::capture::scroll::Stitcher::point_height);
+        let height = stitcher
+            .as_ref()
+            .map_or(0.0, crate::capture::scroll::Stitcher::point_height);
         let lost = match step {
             crate::capture::scroll::Step::Lost => true,
             crate::capture::scroll::Step::Same => told.1,
@@ -489,10 +532,16 @@ fn deliver(shot: Shot) {
         });
         hub.quick.show();
         if crate::diag::trace::on() {
-            hub.quick.after_presented(|_, outcome, _| crate::diag::trace::mark_with(|| format!("thumbnail presented ({})", outcome.is_presented())));
+            hub.quick.after_presented(|_, outcome, _| {
+                crate::diag::trace::mark_with(|| format!("thumbnail presented ({})", outcome.is_presented()))
+            });
         }
     }
-    let (dir, saved) = if prefs.save_after_capture { (prefs.save_dir.clone(), true) } else { (platform::paths::cache_dir(), false) };
+    let (dir, saved) = if prefs.save_after_capture {
+        (prefs.save_dir.clone(), true)
+    } else {
+        (platform::paths::cache_dir(), false)
+    };
     let wants_file = saved || quick;
     let file_is_png = prefs.format == Format::Png;
     let wants_png = prefs.copy_after_capture || quick || (wants_file && file_is_png);
@@ -526,10 +575,18 @@ fn deliver(shot: Shot) {
         }
         let path = file::default_path(&dir, &prefs.file_prefix, prefs.format);
         let bytes = match other {
-            Some(other) => other.join().unwrap_or_else(|_| Err("the encoder stopped".into())).map(std::borrow::Cow::Owned),
-            None => png.as_deref().map(|png| std::borrow::Cow::Borrowed(png.as_slice())).ok_or_else(|| "nothing was encoded".to_string()),
+            Some(other) => other
+                .join()
+                .unwrap_or_else(|_| Err("the encoder stopped".into()))
+                .map(std::borrow::Cow::Owned),
+            None => png
+                .as_deref()
+                .map(|png| std::borrow::Cow::Borrowed(png.as_slice()))
+                .ok_or_else(|| "nothing was encoded".to_string()),
         };
-        let written = bytes.map_err(std::io::Error::other).and_then(|bytes| std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, bytes)));
+        let written = bytes
+            .map_err(std::io::Error::other)
+            .and_then(|bytes| std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, bytes)));
         crate::diag::trace::mark("written");
         match written {
             Ok(()) => {

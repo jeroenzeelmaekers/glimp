@@ -13,12 +13,12 @@ use objc2_core_foundation::CFString;
 use objc2_core_media::CMSampleBuffer;
 use objc2_foundation::{NSArray, NSError};
 use objc2_screen_capture_kit::{
-    SCCaptureResolutionType, SCContentFilter, SCStream, SCStreamConfiguration, SCStreamDelegate, SCStreamFrameInfoStatus, SCStreamOutput,
-    SCStreamOutputType, SCWindow,
+    SCCaptureResolutionType, SCContentFilter, SCStream, SCStreamConfiguration, SCStreamDelegate,
+    SCStreamFrameInfoStatus, SCStreamOutput, SCStreamOutputType, SCWindow,
 };
 
-use crate::platform::{self, SendPtr};
 use crate::capture::shot::Shot;
+use crate::platform::{self, SendPtr};
 
 #[link(name = "CoreMedia", kind = "framework")]
 unsafe extern "C" {
@@ -151,7 +151,11 @@ unsafe fn status(sample: *const c_void) -> i64 {
         }
         let info = CFArrayGetValueAtIndex(attachments, 0);
         let key: *const c_void = (SCStreamFrameInfoStatus as *const objc2_screen_capture_kit::SCStreamFrameInfo).cast();
-        let value = if info.is_null() { std::ptr::null() } else { CFDictionaryGetValue(info, key) };
+        let value = if info.is_null() {
+            std::ptr::null()
+        } else {
+            CFDictionaryGetValue(info, key)
+        };
         let mut status: i64 = -1;
         if value.is_null() || !CFNumberGetValue(value, CF_NUMBER_I64, (&raw mut status).cast()) {
             return -1;
@@ -187,19 +191,24 @@ pub fn begin(session: u64) {
     let pid = std::process::id() as i32;
     let census = platform::screen::census();
     let on_screen = census.own;
-    let Ok(mut content) = platform::screen::listing_with(&on_screen) else { return };
+    let Ok(mut content) = platform::screen::listing_with(&on_screen) else {
+        return;
+    };
     let overlays = |content: &objc2_screen_capture_kit::SCShareableContent| -> Vec<Retained<SCWindow>> {
         unsafe { content.windows() }
             .iter()
             .filter(|w| {
                 on_screen.contains(&unsafe { w.windowID() })
-                    || (unsafe { w.windowLayer() } > 0 && unsafe { w.owningApplication() }.is_some_and(|app| unsafe { app.processID() } == pid))
+                    || (unsafe { w.windowLayer() } > 0
+                        && unsafe { w.owningApplication() }.is_some_and(|app| unsafe { app.processID() } == pid))
             })
             .collect()
     };
     let mut own = overlays(&content);
     if own.is_empty() {
-        let Ok(fresh) = platform::screen::listing_again() else { return };
+        let Ok(fresh) = platform::screen::listing_again() else {
+            return;
+        };
         content = fresh;
         own = overlays(&content);
     }
@@ -208,7 +217,8 @@ pub fn begin(session: u64) {
     let mut eyes = Vec::new();
     for display in unsafe { content.displays() }.iter() {
         let frame = unsafe { display.frame() };
-        let filter = unsafe { SCContentFilter::initWithDisplay_excludingWindows(SCContentFilter::alloc(), &display, &excluded) };
+        let filter =
+            unsafe { SCContentFilter::initWithDisplay_excludingWindows(SCContentFilter::alloc(), &display, &excluded) };
         let scale = unsafe { filter.pointPixelScale() } as f64;
         let scale = if scale > 0.0 { scale } else { 1.0 };
         let config = unsafe {
@@ -225,9 +235,22 @@ pub fn begin(session: u64) {
         let latest = Arc::new(Latest::default());
         let sink = Sink::new(latest.clone());
         let stream = unsafe {
-            SCStream::initWithFilter_configuration_delegate(SCStream::alloc(), &filter, &config, Some(ProtocolObject::from_ref(&*sink)))
+            SCStream::initWithFilter_configuration_delegate(
+                SCStream::alloc(),
+                &filter,
+                &config,
+                Some(ProtocolObject::from_ref(&*sink)),
+            )
         };
-        if unsafe { stream.addStreamOutput_type_sampleHandlerQueue_error(ProtocolObject::from_ref(&*sink), SCStreamOutputType::Screen, None) }.is_err() {
+        if unsafe {
+            stream.addStreamOutput_type_sampleHandlerQueue_error(
+                ProtocolObject::from_ref(&*sink),
+                SCStreamOutputType::Screen,
+                None,
+            )
+        }
+        .is_err()
+        {
             continue;
         }
         let started = latest.clone();
@@ -246,15 +269,29 @@ pub fn begin(session: u64) {
             _sink: SendPtr(sink),
         });
     }
-    crate::diag::trace::mark_with(|| format!("  watching {} display(s), leaving out {} overlay(s)", eyes.len(), excluded_ids.len()));
-    let previous = watch().replace(Watch { session, eyes, menu_bars: census.menu_bars });
+    crate::diag::trace::mark_with(|| {
+        format!(
+            "  watching {} display(s), leaving out {} overlay(s)",
+            eyes.len(),
+            excluded_ids.len()
+        )
+    });
+    let previous = watch().replace(Watch {
+        session,
+        eyes,
+        menu_bars: census.menu_bars,
+    });
     stop(previous.map(|w| w.eyes));
 }
 
 pub fn end(session: u64) {
     let ended = {
         let mut watch = watch();
-        if watch.as_ref().is_some_and(|w| w.session == session) { watch.take() } else { None }
+        if watch.as_ref().is_some_and(|w| w.session == session) {
+            watch.take()
+        } else {
+            None
+        }
     };
     stop(ended.map(|w| w.eyes));
 }
@@ -268,7 +305,9 @@ pub fn selection(area: [f64; 4]) {
     let eyes = {
         let mut watch = watch();
         match watch.as_mut() {
-            Some(w) if !w.eyes.is_empty() && w.menu_bars.iter().any(|bar| platform::screen::overlaps(*bar, area)) => std::mem::take(&mut w.eyes),
+            Some(w) if !w.eyes.is_empty() && w.menu_bars.iter().any(|bar| platform::screen::overlaps(*bar, area)) => {
+                std::mem::take(&mut w.eyes)
+            }
             _ => return,
         }
     };
@@ -278,16 +317,26 @@ pub fn selection(area: [f64; 4]) {
 
 pub fn settle(area: [f64; 4]) {
     let stopped = *STOPPED.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(left) = stopped.and_then(|at| INDICATOR_CLEARS.checked_sub(at.elapsed())) else { return };
-    if platform::screen::census().menu_bars.iter().any(|bar| platform::screen::overlaps(*bar, area)) {
-        crate::diag::trace::mark_with(|| format!("  waiting {} ms for the recording indicator to go", left.as_millis()));
+    let Some(left) = stopped.and_then(|at| INDICATOR_CLEARS.checked_sub(at.elapsed())) else {
+        return;
+    };
+    if platform::screen::census()
+        .menu_bars
+        .iter()
+        .any(|bar| platform::screen::overlaps(*bar, area))
+    {
+        crate::diag::trace::mark_with(|| {
+            format!("  waiting {} ms for the recording indicator to go", left.as_millis())
+        });
         std::thread::sleep(left);
     }
 }
 
 fn stop(eyes: Option<Vec<Eye>>) {
     for eye in eyes.into_iter().flatten() {
-        let Eye { stream, _sink, latest, .. } = eye;
+        let Eye {
+            stream, _sink, latest, ..
+        } = eye;
         latest.stopped.store(true, Ordering::Relaxed);
         *STOPPED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
         let keep = (SendPtr(stream.0.clone()), _sink);
@@ -305,12 +354,21 @@ fn eye_for(watch: &Watch, area: [f64; 4]) -> Option<&Eye> {
         let h = (area[1] + area[3]).min(f[1] + f[3]) - area[1].max(f[1]);
         w.max(0.0) * h.max(0.0)
     };
-    watch.eyes.iter().max_by(|a, b| overlap(a).total_cmp(&overlap(b))).filter(|eye| overlap(eye) > 0.0)
+    watch
+        .eyes
+        .iter()
+        .max_by(|a, b| overlap(a).total_cmp(&overlap(b)))
+        .filter(|eye| overlap(eye) > 0.0)
 }
 
 fn frame_for(watch: &Watch, area: [f64; 4]) -> Option<(&Eye, Frame)> {
     let eye = eye_for(watch, area)?;
-    if platform::screen::display_bounds(eye.display) != eye.frame || !platform::screen::census().own.iter().all(|id| eye.excluded.contains(id)) {
+    if platform::screen::display_bounds(eye.display) != eye.frame
+        || !platform::screen::census()
+            .own
+            .iter()
+            .all(|id| eye.excluded.contains(id))
+    {
         crate::diag::trace::mark("  the live frame can't be used");
         return None;
     }
@@ -323,8 +381,16 @@ fn with_pixels<T>(frame: &Frame, read: impl FnOnce(*const u8, usize, usize, usiz
             return None;
         }
         let base = CVPixelBufferGetBaseAddress(frame.0);
-        let (stride, w, h) = (CVPixelBufferGetBytesPerRow(frame.0), CVPixelBufferGetWidth(frame.0), CVPixelBufferGetHeight(frame.0));
-        let out = if base.is_null() || w == 0 || h == 0 || stride < w * 4 { None } else { read(base, stride, w, h) };
+        let (stride, w, h) = (
+            CVPixelBufferGetBytesPerRow(frame.0),
+            CVPixelBufferGetWidth(frame.0),
+            CVPixelBufferGetHeight(frame.0),
+        );
+        let out = if base.is_null() || w == 0 || h == 0 || stride < w * 4 {
+            None
+        } else {
+            read(base, stride, w, h)
+        };
         CVPixelBufferUnlockBaseAddress(frame.0, LOCK_READ_ONLY);
         out
     }
@@ -349,7 +415,9 @@ pub enum Fresh {
 
 pub fn fresh(area: [f64; 4], seen: &mut u64) -> Fresh {
     let guard = watch();
-    let Some(eye) = guard.as_ref().and_then(|w| eye_for(w, area)) else { return Fresh::Gone };
+    let Some(eye) = guard.as_ref().and_then(|w| eye_for(w, area)) else {
+        return Fresh::Gone;
+    };
     if eye.latest.stopped.load(Ordering::Relaxed) {
         return Fresh::Gone;
     }
@@ -357,7 +425,9 @@ pub fn fresh(area: [f64; 4], seen: &mut u64) -> Fresh {
     if count == *seen {
         return Fresh::Same;
     }
-    let Some((eye, frame)) = guard.as_ref().and_then(|w| frame_for(w, area)) else { return Fresh::Gone };
+    let Some((eye, frame)) = guard.as_ref().and_then(|w| frame_for(w, area)) else {
+        return Fresh::Gone;
+    };
     let bounds = eye.frame;
     drop(guard);
     match cut(bounds, &frame, area) {
@@ -377,7 +447,10 @@ fn cut(f: [f64; 4], frame: &Frame, area: [f64; 4]) -> Option<Shot> {
         let x1 = (((area[0] + area[2]).min(f[0] + f[2]) - f[0]) * scale).round();
         let y1 = (((area[1] + area[3]).min(f[1] + f[3]) - f[1]) * scale).round();
         let (px, py) = ((x0 as usize).min(w - 1), (y0 as usize).min(h - 1));
-        let (pw, ph) = (((x1 - x0).max(1.0) as usize).min(w - px), ((y1 - y0).max(1.0) as usize).min(h - py));
+        let (pw, ph) = (
+            ((x1 - x0).max(1.0) as usize).min(w - px),
+            ((y1 - y0).max(1.0) as usize).min(h - py),
+        );
         let mut buffer = Shot::buffer(pw * ph * 4);
         for (row, out) in Shot::pixels_mut(&mut buffer).chunks_exact_mut(pw * 4).enumerate() {
             let line = unsafe { std::slice::from_raw_parts(base.add((py + row) * stride + px * 4), pw * 4) };
@@ -401,7 +474,10 @@ pub fn luma(display: [f64; 4], wait: Duration) -> Option<(usize, usize, f32, Vec
                     let mut luma = Vec::with_capacity(w * h);
                     for row in 0..h {
                         let line = unsafe { std::slice::from_raw_parts(base.add(row * stride), w * 4) };
-                        luma.extend(line.chunks_exact(4).map(|px| crate::capture::shot::luma(px[2], px[1], px[0])));
+                        luma.extend(
+                            line.chunks_exact(4)
+                                .map(|px| crate::capture::shot::luma(px[2], px[1], px[0])),
+                        );
                     }
                     Some((w, h, (w as f64 / points) as f32, luma))
                 });

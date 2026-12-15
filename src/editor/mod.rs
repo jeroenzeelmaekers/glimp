@@ -3,10 +3,10 @@ mod demo;
 mod gestures;
 pub mod render;
 mod stage;
-mod typeset;
-mod toolbar;
 #[cfg(test)]
 mod tests;
+mod toolbar;
+mod typeset;
 
 pub use demo::{demo, demo_backdrop, demo_crop, demo_select, demo_style, render_demo, render_demo_backdrop};
 
@@ -54,7 +54,12 @@ fn patch_for(shot: &Shot, ann: &Annotation) -> Option<Patch> {
         Tool::Blur => annot::blurred(shot, rect).map(|([x, y, w, h], pixels)| Patch {
             tool: ann.tool,
             rect,
-            place: [x as f32 / shot.scale, y as f32 / shot.scale, w as f32 / shot.scale, h as f32 / shot.scale],
+            place: [
+                x as f32 / shot.scale,
+                y as f32 / shot.scale,
+                w as f32 / shot.scale,
+                h as f32 / shot.scale,
+            ],
             pixels: Pixels::from_rgba(w as u32, h as u32, pixels),
         }),
         _ => None,
@@ -138,7 +143,8 @@ impl Editor {
         let (tool, color, width, fill) = (self.tool, self.color, self.width, self.fill);
         *self = init();
         self.title = title;
-        (self.tool, self.color, self.width, self.fill) = (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
+        (self.tool, self.color, self.width, self.fill) =
+            (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
         self.pixels = Pixels::from_shared(shot.width, shot.height, shot.rgba.clone());
         self.shot = Some(shot);
     }
@@ -146,7 +152,8 @@ impl Editor {
     pub fn unload(&mut self) {
         let (tool, color, width, fill) = (self.tool, self.color, self.width, self.fill);
         *self = init();
-        (self.tool, self.color, self.width, self.fill) = (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
+        (self.tool, self.color, self.width, self.fill) =
+            (if tool == Tool::Crop { Tool::Arrow } else { tool }, color, width, fill);
     }
 
     fn image_size(&self) -> (f32, f32) {
@@ -170,7 +177,9 @@ impl Editor {
         let Some(shot) = &self.shot else { return };
         self.patches.resize_with(self.doc.items.len(), || None);
         for (slot, ann) in self.patches.iter_mut().zip(&self.doc.items) {
-            let fresh = slot.as_ref().is_some_and(|p| p.tool == ann.tool && p.rect == ann.rect());
+            let fresh = slot
+                .as_ref()
+                .is_some_and(|p| p.tool == ann.tool && p.rect == ann.rect());
             if !fresh {
                 *slot = patch_for(shot, ann);
             }
@@ -210,7 +219,8 @@ impl Editor {
     }
 
     fn selected_text(&self) -> Option<usize> {
-        self.selected.filter(|i| self.doc.items.get(*i).is_some_and(|a| a.tool == Tool::Text))
+        self.selected
+            .filter(|i| self.doc.items.get(*i).is_some_and(|a| a.tool == Tool::Text))
     }
 
     pub fn undo(&mut self) {
@@ -311,7 +321,11 @@ impl Editor {
     }
 
     fn toggle_fill(&mut self) {
-        let selected = self.selected.map(|i| &self.doc.items[i]).filter(|a| a.tool.can_fill()).map(|a| a.filled);
+        let selected = self
+            .selected
+            .map(|i| &self.doc.items[i])
+            .filter(|a| a.tool.can_fill())
+            .map(|a| a.filled);
         match selected {
             Some(filled) => {
                 self.fill = !filled;
@@ -330,11 +344,26 @@ impl Editor {
     }
 
     fn next_number(&self) -> u32 {
-        self.doc.items.iter().filter(|a| a.tool == Tool::Counter).map(|a| a.number).max().unwrap_or(0) + 1
+        self.doc
+            .items
+            .iter()
+            .filter(|a| a.tool == Tool::Counter)
+            .map(|a| a.number)
+            .max()
+            .unwrap_or(0)
+            + 1
     }
 
     fn hit(&self, p: [f32; 2], slop: f32) -> Option<usize> {
-        (0..=2u8).rev().find_map(|layer| self.doc.items.iter().enumerate().rev().find(|(_, a)| a.tool.layer() == layer && a.hit(p, slop)).map(|(i, _)| i))
+        (0..=2u8).rev().find_map(|layer| {
+            self.doc
+                .items
+                .iter()
+                .enumerate()
+                .rev()
+                .find(|(_, a)| a.tool.layer() == layer && a.hit(p, slop))
+                .map(|(i, _)| i)
+        })
     }
 
     fn snapshot(&mut self) -> Option<(Shot, Doc)> {
@@ -361,7 +390,11 @@ const ZOOM_STEP: f32 = 1.25;
 impl Editor {
     fn content_size(&self) -> (f32, f32) {
         let [_, _, vw, vh] = self.view_rect();
-        let pad = self.doc.backdrop.filter(|_| self.tool != Tool::Crop).map_or(0.0, |b| b.padding);
+        let pad = self
+            .doc
+            .backdrop
+            .filter(|_| self.tool != Tool::Crop)
+            .map_or(0.0, |b| b.padding);
         (vw + 2.0 * pad, vh + 2.0 * pad)
     }
 
@@ -371,7 +404,9 @@ impl Editor {
         if w <= 0.0 || h <= 0.0 {
             return 1.0;
         }
-        ((w - 2.0 * STAGE_PAD).max(1.0) / cw).min((h - 2.0 * STAGE_PAD).max(1.0) / ch).min(1.0)
+        ((w - 2.0 * STAGE_PAD).max(1.0) / cw)
+            .min((h - 2.0 * STAGE_PAD).max(1.0) / ch)
+            .min(1.0)
     }
 
     pub fn scale(&self) -> f32 {
@@ -426,12 +461,16 @@ impl Editor {
 }
 
 pub fn fit_scale(content: (f32, f32), window: (f32, f32)) -> f32 {
-    let room = ((window.0 - 2.0 * STAGE_PAD).max(1.0), (window.1 - TOOLBAR_H - 2.0 * STAGE_PAD).max(1.0));
+    let room = (
+        (window.0 - 2.0 * STAGE_PAD).max(1.0),
+        (window.1 - TOOLBAR_H - 2.0 * STAGE_PAD).max(1.0),
+    );
     (room.0 / content.0).min(room.1 / content.1).min(1.0)
 }
 
 fn folder_name(dir: &std::path::Path) -> String {
-    dir.file_name().map_or_else(|| dir.display().to_string(), |n| n.to_string_lossy().into_owned())
+    dir.file_name()
+        .map_or_else(|| dir.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
 pub fn copy(s: &mut Editor) {
@@ -450,17 +489,31 @@ pub fn copy(s: &mut Editor) {
 }
 
 fn save_to(shot: Shot, doc: Doc, path: std::path::PathBuf) {
-    let format = crate::capture::shot::Format::from_id(&path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default());
-    std::thread::spawn(move || match export(&shot, &doc).and_then(|flat| flat.save(&path, format)) {
-        Ok(()) => hub::toast_done(format!("Saved to {}", path.parent().map_or_else(String::new, folder_name))),
-        Err(err) => hub::toast_error(format!("Couldn't save: {err}")),
-    });
+    let format = crate::capture::shot::Format::from_id(
+        &path
+            .extension()
+            .map(|e| e.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    );
+    std::thread::spawn(
+        move || match export(&shot, &doc).and_then(|flat| flat.save(&path, format)) {
+            Ok(()) => hub::toast_done(format!(
+                "Saved to {}",
+                path.parent().map_or_else(String::new, folder_name)
+            )),
+            Err(err) => hub::toast_error(format!("Couldn't save: {err}")),
+        },
+    );
 }
 
 pub fn save(s: &mut Editor, tx: &mut Tx) {
     let Some((shot, doc)) = s.snapshot() else { return };
     let prefs = hub::prefs();
-    save_to(shot, doc, crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, prefs.format));
+    save_to(
+        shot,
+        doc,
+        crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, prefs.format),
+    );
     tx.close_window();
 }
 
@@ -470,9 +523,17 @@ pub fn save_as(s: &mut Editor, tx: &mut Tx) {
     let options = rune::FileDialogOptions {
         title: "Save Screenshot".into(),
         directory: Some(prefs.save_dir.clone()),
-        file_name: Some(crate::capture::file::file_name(&prefs.file_prefix, &platform::timestamp(), prefs.format)),
+        file_name: Some(crate::capture::file::file_name(
+            &prefs.file_prefix,
+            &platform::timestamp(),
+            prefs.format,
+        )),
         filters: std::iter::once(prefs.format)
-            .chain(crate::capture::shot::Format::ALL.into_iter().filter(|f| *f != prefs.format))
+            .chain(
+                crate::capture::shot::Format::ALL
+                    .into_iter()
+                    .filter(|f| *f != prefs.format),
+            )
             .map(|f| (format!("{} image", f.label()), vec![f.extension().to_string()]))
             .collect(),
         ..Default::default()
@@ -532,7 +593,12 @@ pub fn view(s: &Editor, cx: &mut Cx<Editor>) -> El {
     let t = Theme::of(cx);
     let leading = cx.chrome_insets().leading.max(78.0) + 8.0;
     let window = cx.window_size();
-    let mut root = el().key("editor").w_full().h_full().fill(t.under_page).child(stage(s, &t, window));
+    let mut root = el()
+        .key("editor")
+        .w_full()
+        .h_full()
+        .fill(t.under_page)
+        .child(stage(s, &t, window));
     if runs_under_toolbar(s, window) {
         root = root.child(toolbar_pocket(&t));
     }

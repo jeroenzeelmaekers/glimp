@@ -25,8 +25,16 @@ impl Edges {
 
 pub fn handle_at([x, y, w, h]: [f32; 4], [px, py]: [f32; 2]) -> Option<Edges> {
     let near = |a: f32, b: f32| (a - b).abs() <= HANDLE_REACH;
-    let (on_x, on_y) = (px >= x - HANDLE_REACH && px <= x + w + HANDLE_REACH, py >= y - HANDLE_REACH && py <= y + h + HANDLE_REACH);
-    let edges = Edges { left: near(px, x) && on_y, right: near(px, x + w) && on_y, top: near(py, y) && on_x, bottom: near(py, y + h) && on_x };
+    let (on_x, on_y) = (
+        px >= x - HANDLE_REACH && px <= x + w + HANDLE_REACH,
+        py >= y - HANDLE_REACH && py <= y + h + HANDLE_REACH,
+    );
+    let edges = Edges {
+        left: near(px, x) && on_y,
+        right: near(px, x + w) && on_y,
+        top: near(py, y) && on_x,
+        bottom: near(py, y + h) && on_x,
+    };
     let edges = Edges {
         left: edges.left && (!edges.right || (px - x).abs() <= (px - x - w).abs()),
         right: edges.right && (!edges.left || (px - x - w).abs() < (px - x).abs()),
@@ -55,11 +63,21 @@ pub fn resized(from: [f32; 4], edges: Edges, p: [f32; 2], bounds: (f32, f32)) ->
     if edges.bottom {
         y1 = py;
     }
-    [x0.min(x1).round(), y0.min(y1).round(), (x1 - x0).abs().round(), (y1 - y0).abs().round()]
+    [
+        x0.min(x1).round(),
+        y0.min(y1).round(),
+        (x1 - x0).abs().round(),
+        (y1 - y0).abs().round(),
+    ]
 }
 
 pub(super) fn moved([x, y, w, h]: [f32; 4], d: [f32; 2], bounds: (f32, f32)) -> [f32; 4] {
-    [(x + d[0]).clamp(0.0, (bounds.0 - w).max(0.0)).round(), (y + d[1]).clamp(0.0, (bounds.1 - h).max(0.0)).round(), w, h]
+    [
+        (x + d[0]).clamp(0.0, (bounds.0 - w).max(0.0)).round(),
+        (y + d[1]).clamp(0.0, (bounds.1 - h).max(0.0)).round(),
+        w,
+        h,
+    ]
 }
 
 pub fn windows_on(windows: &[WindowInfo], display: [f64; 4]) -> Vec<(u32, [f32; 4])> {
@@ -70,23 +88,47 @@ pub fn windows_on(windows: &[WindowInfo], display: [f64; 4]) -> Vec<(u32, [f32; 
             let y0 = w.bounds[1].max(display[1]);
             let x1 = (w.bounds[0] + w.bounds[2]).min(display[0] + display[2]);
             let y1 = (w.bounds[1] + w.bounds[3]).min(display[1] + display[3]);
-            (x1 - x0 >= 1.0 && y1 - y0 >= 1.0).then(|| (w.id, [(x0 - display[0]) as f32, (y0 - display[1]) as f32, (x1 - x0) as f32, (y1 - y0) as f32]))
+            (x1 - x0 >= 1.0 && y1 - y0 >= 1.0).then(|| {
+                (
+                    w.id,
+                    [
+                        (x0 - display[0]) as f32,
+                        (y0 - display[1]) as f32,
+                        (x1 - x0) as f32,
+                        (y1 - y0) as f32,
+                    ],
+                )
+            })
         })
         .collect()
 }
 
 pub(super) fn window_under(windows: &[(u32, [f32; 4])], x: f32, y: f32) -> Option<usize> {
-    windows.iter().position(|(_, r)| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
+    windows
+        .iter()
+        .position(|(_, r)| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
 }
 
 pub fn drag_rect(start: (f32, f32), now: (f32, f32), bounds: (f32, f32), square: bool, centred: bool) -> [f32; 4] {
     let (mut dx, mut dy) = (now.0 - start.0, now.1 - start.1);
     if square {
         let side = dx.abs().max(dy.abs());
-        (dx, dy) = (side * if dx < 0.0 { -1.0 } else { 1.0 }, side * if dy < 0.0 { -1.0 } else { 1.0 });
+        (dx, dy) = (
+            side * if dx < 0.0 { -1.0 } else { 1.0 },
+            side * if dy < 0.0 { -1.0 } else { 1.0 },
+        );
     }
-    let (a, b) = if centred { ((start.0 - dx, start.1 - dy), (start.0 + dx, start.1 + dy)) } else { (start, (start.0 + dx, start.1 + dy)) };
+    let (a, b) = if centred {
+        ((start.0 - dx, start.1 - dy), (start.0 + dx, start.1 + dy))
+    } else {
+        (start, (start.0 + dx, start.1 + dy))
+    };
     let clamp = |(x, y): (f32, f32)| (x.clamp(0.0, bounds.0), y.clamp(0.0, bounds.1));
     let (a, b) = (clamp(a), clamp(b));
-    [a.0.min(b.0).round(), a.1.min(b.1).round(), (a.0 - b.0).abs().round(), (a.1 - b.1).abs().round()]
+    [
+        a.0.min(b.0).round(),
+        a.1.min(b.1).round(),
+        (a.0 - b.0).abs().round(),
+        (a.1 - b.1).abs().round(),
+    ]
 }

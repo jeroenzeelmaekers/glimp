@@ -13,29 +13,61 @@ const B: (f32, f32) = (800.0, 600.0);
 
 #[test]
 fn drag_rect_normalises_any_direction() {
-    assert_eq!(drag_rect((10.0, 10.0), (110.0, 60.0), B, false, false), [10.0, 10.0, 100.0, 50.0]);
-    assert_eq!(drag_rect((110.0, 60.0), (10.0, 10.0), B, false, false), [10.0, 10.0, 100.0, 50.0]);
+    assert_eq!(
+        drag_rect((10.0, 10.0), (110.0, 60.0), B, false, false),
+        [10.0, 10.0, 100.0, 50.0]
+    );
+    assert_eq!(
+        drag_rect((110.0, 60.0), (10.0, 10.0), B, false, false),
+        [10.0, 10.0, 100.0, 50.0]
+    );
 }
 
 #[test]
 fn drag_rect_stays_on_the_display() {
-    assert_eq!(drag_rect((700.0, 500.0), (900.0, 700.0), B, false, false), [700.0, 500.0, 100.0, 100.0]);
-    assert_eq!(drag_rect((50.0, 50.0), (-20.0, -20.0), B, false, false), [0.0, 0.0, 50.0, 50.0]);
+    assert_eq!(
+        drag_rect((700.0, 500.0), (900.0, 700.0), B, false, false),
+        [700.0, 500.0, 100.0, 100.0]
+    );
+    assert_eq!(
+        drag_rect((50.0, 50.0), (-20.0, -20.0), B, false, false),
+        [0.0, 0.0, 50.0, 50.0]
+    );
 }
 
 #[test]
 fn shift_squares_and_option_centres() {
-    assert_eq!(drag_rect((100.0, 100.0), (200.0, 140.0), B, true, false), [100.0, 100.0, 100.0, 100.0]);
-    assert_eq!(drag_rect((300.0, 300.0), (240.0, 280.0), B, true, false), [240.0, 240.0, 60.0, 60.0], "up and left stays square");
-    assert_eq!(drag_rect((300.0, 300.0), (350.0, 320.0), B, false, true), [250.0, 280.0, 100.0, 40.0], "grown from the centre");
-    assert_eq!(drag_rect((300.0, 300.0), (350.0, 320.0), B, true, true), [250.0, 250.0, 100.0, 100.0]);
+    assert_eq!(
+        drag_rect((100.0, 100.0), (200.0, 140.0), B, true, false),
+        [100.0, 100.0, 100.0, 100.0]
+    );
+    assert_eq!(
+        drag_rect((300.0, 300.0), (240.0, 280.0), B, true, false),
+        [240.0, 240.0, 60.0, 60.0],
+        "up and left stays square"
+    );
+    assert_eq!(
+        drag_rect((300.0, 300.0), (350.0, 320.0), B, false, true),
+        [250.0, 280.0, 100.0, 40.0],
+        "grown from the centre"
+    );
+    assert_eq!(
+        drag_rect((300.0, 300.0), (350.0, 320.0), B, true, true),
+        [250.0, 250.0, 100.0, 100.0]
+    );
 }
 
 #[test]
 fn windows_are_clipped_to_the_display_in_its_own_points() {
     let windows = [
-        WindowInfo { id: 7, bounds: [1900.0, 100.0, 400.0, 300.0] },
-        WindowInfo { id: 8, bounds: [100.0, 100.0, 300.0, 200.0] },
+        WindowInfo {
+            id: 7,
+            bounds: [1900.0, 100.0, 400.0, 300.0],
+        },
+        WindowInfo {
+            id: 8,
+            bounds: [100.0, 100.0, 300.0, 200.0],
+        },
     ];
     let second = windows_on(&windows, [1920.0, 0.0, 1920.0, 1080.0]);
     assert_eq!(second, vec![(7, [0.0, 100.0, 380.0, 300.0])]);
@@ -47,19 +79,34 @@ fn windows_are_clipped_to_the_display_in_its_own_points() {
 #[test]
 fn window_mode_picks_the_front_most_window_and_space_toggles() {
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
-    p.begin(Mode::Area, vec![(1, [100.0, 100.0, 200.0, 200.0]), (2, [0.0, 0.0, 800.0, 600.0])]);
+    p.begin(
+        Mode::Area,
+        vec![(1, [100.0, 100.0, 200.0, 200.0]), (2, [0.0, 0.0, 800.0, 600.0])],
+    );
     assert_eq!(window_under(&p.windows, 150.0, 150.0), Some(0));
     assert_eq!(window_under(&p.windows, 10.0, 10.0), Some(1));
     p.pointer = Some([150.0, 150.0]);
     p.toggle_window_mode();
-    assert_eq!((p.mode, p.over), (Mode::Window, Some(0)), "the window under the pointer lights up at once");
+    assert_eq!(
+        (p.mode, p.over),
+        (Mode::Window, Some(0)),
+        "the window under the pointer lights up at once"
+    );
     p.toggle_window_mode();
     assert_eq!((p.mode, p.over), (Mode::Area, None));
     p.begin(Mode::Region, vec![(1, [100.0, 100.0, 200.0, 200.0])]);
     p.toggle_window_mode();
     p.toggle_window_mode();
     assert_eq!(p.mode, Mode::Region, "a region capture returns to region");
-    let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.state.mode = Mode::Window;
     rt.frame(0.0);
     rt.pointer_move(150.0, 150.0);
@@ -74,7 +121,15 @@ fn window_mode_picks_the_front_most_window_and_space_toggles() {
 fn runtime() -> rune::Runtime<Picker> {
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
     p.begin(Mode::Area, Vec::new());
-    let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.frame(0.0);
     rt
 }
@@ -82,12 +137,18 @@ fn runtime() -> rune::Runtime<Picker> {
 #[test]
 fn the_cross_pointer_and_coordinates_follow_the_pointer() {
     let mut rt = runtime();
-    assert!(rt.find("coordinates").is_none(), "nothing until the pointer is on this display");
+    assert!(
+        rt.find("coordinates").is_none(),
+        "nothing until the pointer is on this display"
+    );
     rt.pointer_move(320.0, 240.0);
     rt.frame(0.0);
     assert_eq!(rt.state.pointer, Some([320.0, 240.0]));
     assert!(rt.find("coordinates").is_some());
-    assert!(rt.find("cross-v").is_none() && rt.find("cross-h").is_none(), "no guide lines");
+    assert!(
+        rt.find("cross-v").is_none() && rt.find("cross-h").is_none(),
+        "no guide lines"
+    );
     assert_eq!(rt.cursor(), Cursor::Crosshair, "the system's precise-selection pointer");
 }
 
@@ -97,20 +158,39 @@ fn dragging_selects_an_area_with_its_size_at_the_pointer() {
     rt.pointer_down(100.0, 80.0);
     rt.pointer_move(300.0, 200.0);
     rt.frame(0.0);
-    assert_eq!(rt.state.sel, Some([100.0, 80.0, 200.0, 120.0]), "the selection follows the drag");
+    assert_eq!(
+        rt.state.sel,
+        Some([100.0, 80.0, 200.0, 120.0]),
+        "the selection follows the drag"
+    );
     assert!(rt.find("size").is_some(), "with its size readout");
     assert!(rt.find("coordinates").is_none(), "which replaces the coordinates");
     rt.pointer_up(300.0, 200.0);
     rt.frame(0.0);
-    assert_eq!(rt.state.sel, Some([100.0, 80.0, 200.0, 120.0]), "released, the selection waits to be adjusted");
+    assert_eq!(
+        rt.state.sel,
+        Some([100.0, 80.0, 200.0, 120.0]),
+        "released, the selection waits to be adjusted"
+    );
     assert!(rt.state.adjusting && !rt.state.dragging);
-    assert!(rt.find("adjust-bar").is_some() && rt.find("handle-0").is_some(), "with its handles and Capture bar");
+    assert!(
+        rt.find("adjust-bar").is_some() && rt.find("handle-0").is_some(),
+        "with its handles and Capture bar"
+    );
 }
 
 fn waiting() -> rune::Runtime<Picker> {
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
     p.begin(Mode::Area, Vec::new());
-    let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.frame(0.0);
     rt.pointer_down(200.0, 150.0);
     rt.pointer_move(300.0, 250.0);
@@ -133,7 +213,11 @@ fn drag(rt: &mut rune::Runtime<Picker>, from: (f32, f32), to: (f32, f32)) {
 fn an_edge_handle_moves_only_that_edge() {
     let mut rt = waiting();
     drag(&mut rt, (500.0, 250.0), (560.0, 230.0));
-    assert_eq!(rt.state.sel, Some([200.0, 150.0, 360.0, 200.0]), "the right edge moved; the height didn't");
+    assert_eq!(
+        rt.state.sel,
+        Some([200.0, 150.0, 360.0, 200.0]),
+        "the right edge moved; the height didn't"
+    );
     assert!(rt.state.adjusting, "still waiting");
 }
 
@@ -147,7 +231,9 @@ fn a_corner_handle_moves_two_edges() {
 #[test]
 fn a_corner_handle_snaps_both_its_edges_to_a_panels_corner() {
     let mut rt = waiting();
-    let luma = (0..800 * 600).map(|i| if i % 800 >= 150 && i / 800 >= 100 { 100 } else { 255 }).collect();
+    let luma = (0..800 * 600)
+        .map(|i| if i % 800 >= 150 && i / 800 >= 100 { 100 } else { 255 })
+        .collect();
     rt.state.edges = Some(Arc::new(EdgeMap::from_luma(800, 600, 1.0, luma)));
     for to in [(153.0, 97.0), (146.0, 105.0), (154.0, 104.0), (145.0, 95.0)] {
         let [x, y, ..] = rt.state.sel.unwrap();
@@ -176,7 +262,15 @@ fn a_moved_selection_snaps_to_a_window() {
     p.begin(Mode::Area, vec![(1, [100.0, 100.0, 600.0, 400.0])]);
     p.adjusting = true;
     p.sel = Some([200.0, 150.0, 300.0, 200.0]);
-    let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.frame(0.0);
     drag(&mut rt, (350.0, 250.0), (255.0, 250.0));
     assert_eq!(rt.state.sel, Some([100.0, 150.0, 300.0, 200.0]));
@@ -206,11 +300,22 @@ fn the_capture_bar_stays_on_the_display_and_off_the_selection() {
     p.begin(Mode::Area, Vec::new());
     p.adjusting = true;
     p.sel = Some([600.0, 400.0, 190.0, 180.0]);
-    let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.frame(0.0);
     for key in ["adjust-size", "adjust-padding", "adjust-cancel", "adjust-capture"] {
         let (x, y) = rt.find(key).unwrap_or_else(|| panic!("{key} is shown"));
-        assert!((0.0..=800.0).contains(&x) && (0.0..=600.0).contains(&y), "{key} is on the display");
+        assert!(
+            (0.0..=800.0).contains(&x) && (0.0..=600.0).contains(&y),
+            "{key} is on the display"
+        );
         assert!(y < 400.0, "{key} is above the selection, not over it");
     }
 }
@@ -223,7 +328,10 @@ fn the_size_readout_sits_outside_the_corner_being_dragged() {
     rt.pointer_move(300.0, 200.0);
     rt.frame(0.0);
     let (x, y) = rt.find("size").expect("the size is shown");
-    assert!(x < 300.0 && y < 200.0, "up and to the left of the top-left corner, not over the selection");
+    assert!(
+        x < 300.0 && y < 200.0,
+        "up and to the left of the top-left corner, not over the selection"
+    );
 }
 
 #[test]
@@ -244,7 +352,11 @@ fn arrows_nudge_and_the_cursor_shows_what_a_press_will_do() {
     assert_eq!(cursor_at(&mut rt, 100.0, 100.0), Cursor::Crosshair, "outside");
     for key in ["adjust-capture", "adjust-cancel", "adjust-padding", "adjust-size"] {
         let (x, y) = rt.find(key).expect("the bar is shown");
-        assert_eq!(cursor_at(&mut rt, x + 4.0, y + 4.0), Cursor::Default, "the arrow over {key}");
+        assert_eq!(
+            cursor_at(&mut rt, x + 4.0, y + 4.0),
+            Cursor::Default,
+            "the arrow over {key}"
+        );
     }
 }
 
@@ -253,10 +365,22 @@ fn with_adjusting_off_a_release_captures_at_once() {
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
     p.begin(Mode::Area, Vec::new());
     p.adjust = false;
-    let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.frame(0.0);
     drag(&mut rt, (100.0, 100.0), (300.0, 250.0));
-    assert_eq!((rt.state.sel, rt.state.adjusting), (None, false), "handed off on release");
+    assert_eq!(
+        (rt.state.sel, rt.state.adjusting),
+        (None, false),
+        "handed off on release"
+    );
 }
 
 #[test]
@@ -276,13 +400,28 @@ fn a_scrolling_capture_starts_from_the_selection_and_shows_how_far_it_got() {
     }
     drag(&mut rt, (250.0, 200.0), (400.0, 300.0));
     assert_eq!(rt.state.sel, Some([200.0, 150.0, 300.0, 200.0]));
-    rt.update(|p, _| p.scroll = Some(Scrolling { height: 1240.0, lost: true, auto: true }));
+    rt.update(|p, _| {
+        p.scroll = Some(Scrolling {
+            height: 1240.0,
+            lost: true,
+            auto: true,
+        })
+    });
     rt.frame(0.0);
-    assert!(rt.find("scroll-status").is_some() && rt.find("scroll-done").is_some(), "the bar stays while it reports");
-    let (x, y) = rt.find("scroll-auto").expect("with the switch for scrolling automatically");
+    assert!(
+        rt.find("scroll-status").is_some() && rt.find("scroll-done").is_some(),
+        "the bar stays while it reports"
+    );
+    let (x, y) = rt
+        .find("scroll-auto")
+        .expect("with the switch for scrolling automatically");
     assert!(y > 350.0 && (0.0..=800.0).contains(&x));
     rt.state.reset();
-    assert_eq!((rt.state.scroll, rt.state.sel), (None, None), "ending it clears the picker");
+    assert_eq!(
+        (rt.state.scroll, rt.state.sel),
+        (None, None),
+        "ending it clears the picker"
+    );
 }
 
 #[test]
@@ -290,7 +429,11 @@ fn padding_grows_the_capture_and_stays_on_the_display() {
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
     p.padding = 16.0;
     assert_eq!(p.padded([100.0, 100.0, 200.0, 100.0]), [84.0, 84.0, 232.0, 132.0]);
-    assert_eq!(p.padded([4.0, 500.0, 200.0, 96.0]), [0.0, 484.0, 220.0, 116.0], "clipped at the display's edges");
+    assert_eq!(
+        p.padded([4.0, 500.0, 200.0, 96.0]),
+        [0.0, 484.0, 220.0, 116.0],
+        "clipped at the display's edges"
+    );
     p.padding = 0.0;
     assert_eq!(p.padded([100.0, 100.0, 200.0, 100.0]), [100.0, 100.0, 200.0, 100.0]);
 }
@@ -304,24 +447,55 @@ fn a_padded_selection_shows_its_margin_and_captured_size() {
     rt.frame(0.0);
     assert!(rt.find("padding").is_some(), "the dashed outline marks the padding");
     assert!(rt.find("adjust-padding").is_some(), "and the bar can change it");
-    assert_eq!(rt.state.sel, Some([200.0, 150.0, 300.0, 200.0]), "the selection itself is unchanged");
+    assert_eq!(
+        rt.state.sel,
+        Some([200.0, 150.0, 300.0, 200.0]),
+        "the selection itself is unchanged"
+    );
 }
 
 #[test]
 fn handles_are_found_near_corners_then_edges() {
     let r = [100.0, 100.0, 200.0, 100.0];
-    assert_eq!(handle_at(r, [102.0, 97.0]), Some(Edges { left: true, top: true, ..Edges::default() }));
-    assert_eq!(handle_at(r, [200.0, 205.0]), Some(Edges { bottom: true, ..Edges::default() }));
+    assert_eq!(
+        handle_at(r, [102.0, 97.0]),
+        Some(Edges {
+            left: true,
+            top: true,
+            ..Edges::default()
+        })
+    );
+    assert_eq!(
+        handle_at(r, [200.0, 205.0]),
+        Some(Edges {
+            bottom: true,
+            ..Edges::default()
+        })
+    );
     assert_eq!(handle_at(r, [200.0, 150.0]), None, "the middle is for moving");
     assert_eq!(handle_at(r, [400.0, 150.0]), None, "far outside");
-    assert_eq!(handle_at([100.0, 100.0, 10.0, 100.0], [108.0, 150.0]), Some(Edges { right: true, ..Edges::default() }));
+    assert_eq!(
+        handle_at([100.0, 100.0, 10.0, 100.0], [108.0, 150.0]),
+        Some(Edges {
+            right: true,
+            ..Edges::default()
+        })
+    );
 }
 
 #[test]
 fn a_drag_snaps_to_a_window_and_shows_which_edges_caught() {
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
     p.begin(Mode::Area, vec![(1, [100.0, 100.0, 300.0, 200.0])]);
-    let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.frame(0.0);
     rt.pointer_down(104.0, 96.0);
     rt.pointer_move(250.0, 200.0);
@@ -340,7 +514,15 @@ fn with_snapping_off_the_drag_is_exact() {
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
     p.begin(Mode::Area, vec![(1, [100.0, 100.0, 300.0, 200.0])]);
     p.snap = false;
-    let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
+    let mut rt = rune::Runtime::new(
+        p,
+        view,
+        B,
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+    );
     rt.frame(0.0);
     rt.pointer_down(104.0, 96.0);
     rt.pointer_move(395.0, 305.0);
