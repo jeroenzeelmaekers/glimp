@@ -6,3 +6,6 @@ dist/
 *.p12
 *.p8
 .release.env
+
+# direnv
+.direnv/

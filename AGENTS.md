@@ -5,8 +5,10 @@ The engineering contract for Glimp. `README.md` describes what users see; `docs/
 ## Verification
 
 - Run `scripts/check` before merging and say so in the PR; CI runs the same script on every PR and push to `main`.
-- The toolchain is pinned in `rust-toolchain.toml` (Rune pins 1.99). A cargo without rustup (Nix, Homebrew) ignores
-  that file and may lack clippy and rustfmt: `nix shell nixpkgs#clippy nixpkgs#rustfmt -c scripts/check`.
+- The toolchain is pinned once, in `rust-toolchain.toml`; the `flake.nix` dev shell (loaded by direnv) and rustup both
+  read it. Run cargo inside that shell (`nix develop -c …` when direnv hasn't loaded it), not with a global cargo.
+- The dev shell links with Xcode's `/usr/bin/clang`, not Nix's clang: a binary linked against `/nix/store` won't run
+  on other Macs. Keep `otool -L target/debug/glimp` free of `/nix/store` paths.
 - Check interface changes with headless snapshots (`--window … --scene … --snap`, see
   [docs/development.md](docs/development.md)) before and after, and the export path with `--render-demo`.
 - Code shape: Rust files stay under 800 non-test lines (1,500 hard cap, 1,000 for test files; `scripts/file-size.sh`).

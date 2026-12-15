@@ -1,17 +1,22 @@
 # Development
 
-Requires macOS 14 or later and Rust 1.99.1, the version Rune pins. `rust-toolchain.toml` names
-it, so rustup installs it with clippy and rustfmt on first use. The first build compiles Rune
-and takes about six minutes; later builds take seconds.
+Requires macOS 14 or later, Xcode's command line tools and Rust 1.99.1, the version Rune pins.
+`rust-toolchain.toml` names it, and both setups below read it from there. The first build
+compiles Rune and takes about six minutes; later builds take seconds.
+
+- **Nix**: `flake.nix` has a dev shell with that toolchain (plus rust-analyzer and cargo-audit).
+  With [nix-direnv](https://github.com/nix-community/nix-direnv), run `direnv allow` once and the
+  shell loads on `cd`; without it, `nix develop`. The shell still compiles and links with Xcode's
+  clang, so builds match CI's.
+- **rustup**: installs the toolchain with clippy and rustfmt on first use.
 
 ```sh
 scripts/check                  # fmt, file sizes, clippy, tests, the export path, cargo-audit
 ```
 
 Run it before merging; CI runs the same script on every pull request and push to `main`.
-`cargo-audit` is skipped locally when it isn't installed (`cargo install cargo-audit`). With a
-cargo that doesn't come from rustup, such as Nix's, add clippy and rustfmt yourself:
-`nix shell nixpkgs#clippy nixpkgs#rustfmt -c scripts/check`.
+Outside the Nix shell, `cargo-audit` is skipped when it isn't installed
+(`cargo install cargo-audit`).
 
 ```sh
 cargo run                      # debug build, runs from the terminal
