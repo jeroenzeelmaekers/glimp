@@ -48,4 +48,8 @@ icons! {
     CHECK = stroke!(r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#);
     CHEVRON_UP_DOWN = stroke!(r#"<path d="M8 9.5L12 5.5l4 4M8 14.5l4 4 4-4"/>"#);
     SELECT = stroke!(r#"<path d="M6 4l12 8-5.2 1.2L16 19l-2.2 1-3-5.6L6 18V4z"/>"#);
+    ROTATE = stroke!(r#"<path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/>"#);
+    ROTATE_LEFT = stroke!(r#"<path d="M5 12a7 7 0 1 0 2.05-4.95M5 4v4h4"/>"#);
+    FLIP_H = stroke!(r#"<path d="M12 3.5v17M9 6.5L4 17h5zM15 6.5L20 17h-5z"/>"#);
+    FLIP_V = stroke!(r#"<path d="M3.5 12h17M6.5 9L17 4v5zM6.5 15L17 20v-5z"/>"#);
 }

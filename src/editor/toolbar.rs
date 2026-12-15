@@ -1,4 +1,7 @@
-use rune::{Align, BackdropBlur, Color, El, Side, Spring, SpringPair, Transition, Tx, Vec2, col, el, icon, row, text};
+use rune::{
+    Align, BackdropBlur, Color, El, Side, Spring, SpringPair, Transition, Tx, Vec2, col, el, icon, row, text,
+    text_input,
+};
 
 use crate::ui;
 use crate::ui::icons;
@@ -7,6 +10,7 @@ use crate::ui::theme::{Theme, metric, type_};
 use super::annot::{PALETTE, Tool, WIDTHS};
 use super::render::{BACKDROPS, Backdrop, PADDINGS};
 use super::stage::rgb;
+use super::transform::{SCALES, Turn};
 use super::{Editor, Pop, TOOLBAR_H, copy, fit_scale, render, save};
 
 fn dimmed(control: El, disabled: bool) -> El {
@@ -38,6 +42,9 @@ fn tool_icon(tool: Tool) -> &'static rune::Icon {
 fn toggle(s: &mut Editor, pop: Pop) {
     s.commit_text();
     s.popover = if s.popover == Some(pop) { None } else { Some(pop) };
+    if s.popover == Some(Pop::Image) {
+        s.fill_size_fields();
+    }
 }
 
 struct Style {
@@ -103,13 +110,26 @@ pub(super) fn toolbar(s: &Editor, t: &Theme, leading: f32) -> El {
     )
     .key("background-button")
     .on_press(|s: &mut Editor| toggle(s, Pop::Background));
+    let image = ui::bar_button(
+        "Image",
+        "Rotate, Flip and Resize".into(),
+        &icons::ROTATE,
+        s.popover == Some(Pop::Image),
+        t,
+    )
+    .key("image-button")
+    .on_press(|s: &mut Editor| toggle(s, Pop::Image));
     let mut tools = ui::bar_group("tools", "Tools", t)
         .role("toolbar")
         .children(Tool::ALL[..2].iter().map(|t| tool(*t)))
         .child(ui::bar_divider(t))
         .children(Tool::ALL[2..].iter().map(|t| tool(*t)));
     if s.tool != Tool::Crop {
-        tools = tools.child(ui::bar_divider(t)).child(swatch).child(background);
+        tools = tools
+            .child(ui::bar_divider(t))
+            .child(swatch)
+            .child(background)
+            .child(image);
     }
 
     let trailing = if s.tool == Tool::Crop {
@@ -435,4 +455,94 @@ pub(super) fn backdrop_popover(s: &Editor, t: &Theme) -> El {
             ));
     }
     panel
+}
+
+fn size_field(input: El, t: &Theme) -> El {
+    el().w(64.0)
+        .h(24.0)
+        .px(6.0)
+        .items_center()
+        .radius(metric::CONTROL_RADIUS)
+        .fill(t.control_background)
+        .border(
+            if t.increase_contrast { 1.0 } else { 0.5 },
+            if t.increase_contrast {
+                t.contrast_border
+            } else {
+                t.separator
+            },
+        )
+        .child(input.w_full().color(t.label))
+}
+
+fn text_slot(key: &'static str, label: &'static str, help: String, t: &Theme) -> El {
+    ui::bar_slot(key, help, false, t)
+        .w_fit()
+        .px(10.0)
+        .child(text(label).font(type_::BODY).color(t.label))
+}
+
+pub(super) fn image_popover(s: &Editor, t: &Theme) -> El {
+    let turn = |turn: Turn, glyph: &'static rune::Icon| {
+        ui::bar_button(turn.label(), turn.label().into(), glyph, false, t).on_press(move |s: &mut Editor| s.turn(turn))
+    };
+    let scales = SCALES.iter().map(|(name, percent)| {
+        let percent = *percent;
+        text_slot(name, name, format!("Resize to {name}"), t).on_press(move |s: &mut Editor| {
+            s.resize_percent(percent);
+        })
+    });
+    let digits = type_::BODY.features("'tnum' 1");
+    popover("image-popover", "Image", "image-button", t)
+        .child(popover_row(
+            "Rotate",
+            t,
+            row()
+                .child(turn(Turn::Left, &icons::ROTATE_LEFT))
+                .child(turn(Turn::Right, &icons::ROTATE)),
+        ))
+        .child(popover_row(
+            "Flip",
+            t,
+            row()
+                .child(turn(Turn::FlipH, &icons::FLIP_H))
+                .child(turn(Turn::FlipV, &icons::FLIP_V)),
+        ))
+        .child(el().w_full().h(0.5).fill(t.separator))
+        .child(popover_row(
+            "Size",
+            t,
+            row()
+                .gap(6.0)
+                .items_center()
+                .child(size_field(
+                    text_input(&s.size_w, digits)
+                        .key("size-width")
+                        .label("Width in pixels")
+                        .on_edit(|s: &mut Editor| &mut s.size_w)
+                        .on_input_change(|s: &mut Editor, _: &mut Tx| s.width_typed())
+                        .on_submit(|s: &mut Editor, _: &mut Tx| {
+                            s.apply_typed_size();
+                        }),
+                    t,
+                ))
+                .child(text("×").font(type_::BODY).color(t.secondary))
+                .child(size_field(
+                    text_input(&s.size_h, digits)
+                        .key("size-height")
+                        .label("Height in pixels")
+                        .on_edit(|s: &mut Editor| &mut s.size_h)
+                        .on_input_change(|s: &mut Editor, _: &mut Tx| s.height_typed())
+                        .on_submit(|s: &mut Editor, _: &mut Tx| {
+                            s.apply_typed_size();
+                        }),
+                    t,
+                ))
+                .child(
+                    text_slot("size-apply", "Resize", "Resize to These Pixels".into(), t).on_press(|s: &mut Editor| {
+                        s.apply_typed_size();
+                    }),
+                ),
+        ))
+        .child(popover_row("Scale", t, row().children(scales)))
 }
