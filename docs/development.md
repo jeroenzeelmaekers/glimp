@@ -33,6 +33,12 @@ tests each on macOS. CI sets `GLIMP_CHECK_PROFILE=ci`, which builds with `[profi
 `Cargo.toml`: no optimization and no debug info, so a cold build is quicker. The tests take
 seconds either way.
 
+A second workflow, `pr.yml`, runs on every pull request, docs included. It checks the title with
+`scripts/commit-title` and adds the label for its type: `feat` → enhancement, `fix` → bug,
+`perf` → performance, `docs` → documentation, anything else → maintenance. The same script
+backs the Claude Code hook in `.claude/settings.json`, which refuses a commit or `gh pr create`
+whose title doesn't pass.
+
 ## Running
 
 ```sh
