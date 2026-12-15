@@ -34,8 +34,8 @@ fn shift_squares_and_option_centres() {
 #[test]
 fn windows_are_clipped_to_the_display_in_its_own_points() {
     let windows = [
-        WindowInfo { id: 7, bounds: [1900.0, 100.0, 400.0, 300.0] }, // straddles both displays
-        WindowInfo { id: 8, bounds: [100.0, 100.0, 300.0, 200.0] },  // on the first only
+        WindowInfo { id: 7, bounds: [1900.0, 100.0, 400.0, 300.0] },
+        WindowInfo { id: 8, bounds: [100.0, 100.0, 300.0, 200.0] },
     ];
     let second = windows_on(&windows, [1920.0, 0.0, 1920.0, 1080.0]);
     assert_eq!(second, vec![(7, [0.0, 100.0, 380.0, 300.0])]);
@@ -107,7 +107,6 @@ fn dragging_selects_an_area_with_its_size_at_the_pointer() {
     assert!(rt.find("adjust-bar").is_some() && rt.find("handle-0").is_some(), "with its handles and Capture bar");
 }
 
-/// A picker on an empty 800 × 600 display with a selection waiting at 200,150 300×200.
 fn waiting() -> rune::Runtime<Picker> {
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
     p.begin(Mode::Area, Vec::new());
@@ -148,8 +147,6 @@ fn a_corner_handle_moves_two_edges() {
 #[test]
 fn a_corner_handle_snaps_both_its_edges_to_a_panels_corner() {
     let mut rt = waiting();
-    // A grey panel from (150, 100) to the bottom right: its left and top edges end at its
-    // corner, so neither runs both ways past a pointer there.
     let luma = (0..800 * 600).map(|i| if i % 800 >= 150 && i / 800 >= 100 { 100 } else { 255 }).collect();
     rt.state.edges = Some(Arc::new(EdgeMap::from_luma(800, 600, 1.0, luma)));
     for to in [(153.0, 97.0), (146.0, 105.0), (154.0, 104.0), (145.0, 95.0)] {
@@ -162,7 +159,6 @@ fn a_corner_handle_snaps_both_its_edges_to_a_panels_corner() {
         assert!(rt.state.lit[0] && rt.state.lit[2], "left and top are lit at {to:?}");
         rt.pointer_up(to.0, to.1);
         rt.frame(0.0);
-        // Pull it away again for the next approach.
         drag(&mut rt, (150.0, 100.0), (200.0, 150.0));
     }
 }
@@ -182,7 +178,6 @@ fn a_moved_selection_snaps_to_a_window() {
     p.sel = Some([200.0, 150.0, 300.0, 200.0]);
     let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
     rt.frame(0.0);
-    // Move it left by 95: its left edge ends 5 pt from the window's, and catches.
     drag(&mut rt, (350.0, 250.0), (255.0, 250.0));
     assert_eq!(rt.state.sel, Some([100.0, 150.0, 300.0, 200.0]));
     assert!(rt.state.lit[0], "the left edge is lit");
@@ -202,14 +197,11 @@ fn the_capture_bar_takes_its_own_presses() {
     rt.pointer_down(x, y);
     rt.pointer_up(x, y);
     rt.frame(0.0);
-    // Without a hub nothing is captured; what matters is the press didn't start a new
-    // selection under the bar.
     assert_eq!(rt.state.sel, Some([200.0, 150.0, 300.0, 200.0]));
 }
 
 #[test]
 fn the_capture_bar_stays_on_the_display_and_off_the_selection() {
-    // Low and to the right: no room below, so the bar goes above, held in from the edge.
     let mut p = Picker::new([0.0, 0.0, 800.0, 600.0]);
     p.begin(Mode::Area, Vec::new());
     p.adjusting = true;
@@ -282,7 +274,6 @@ fn a_scrolling_capture_starts_from_the_selection_and_shows_how_far_it_got() {
         let (x, y) = rt.find(key).unwrap_or_else(|| panic!("{key} is shown"));
         assert!(y > 350.0 && (0.0..=800.0).contains(&x), "{key} is below the area");
     }
-    // A drag across the area does nothing: it is the app underneath's to take.
     drag(&mut rt, (250.0, 200.0), (400.0, 300.0));
     assert_eq!(rt.state.sel, Some([200.0, 150.0, 300.0, 200.0]));
     rt.update(|p, _| p.scroll = Some(Scrolling { height: 1240.0, lost: true, auto: true }));
@@ -323,7 +314,6 @@ fn handles_are_found_near_corners_then_edges() {
     assert_eq!(handle_at(r, [200.0, 205.0]), Some(Edges { bottom: true, ..Edges::default() }));
     assert_eq!(handle_at(r, [200.0, 150.0]), None, "the middle is for moving");
     assert_eq!(handle_at(r, [400.0, 150.0]), None, "far outside");
-    // A thin selection: the nearer of two edges in reach.
     assert_eq!(handle_at([100.0, 100.0, 10.0, 100.0], [108.0, 150.0]), Some(Edges { right: true, ..Edges::default() }));
 }
 
@@ -333,7 +323,6 @@ fn a_drag_snaps_to_a_window_and_shows_which_edges_caught() {
     p.begin(Mode::Area, vec![(1, [100.0, 100.0, 300.0, 200.0])]);
     let mut rt = rune::Runtime::new(p, view, B, rune::Env { system_dark: true, scale: 2.0 });
     rt.frame(0.0);
-    // Press a little off the window's top-left corner, release a little off its bottom-right.
     rt.pointer_down(104.0, 96.0);
     rt.pointer_move(250.0, 200.0);
     rt.pointer_move(395.0, 305.0);
@@ -362,7 +351,6 @@ fn with_snapping_off_the_drag_is_exact() {
 
 #[test]
 fn selection_maps_to_global_points() {
-    // A display to the left of the primary one has a negative origin.
     let p = Picker::new([-1920.0, 120.0, 1920.0, 1080.0]);
     assert_eq!(p.global([100.0, 50.0, 300.0, 200.0]), [-1820.0, 170.0, 300.0, 200.0]);
 }

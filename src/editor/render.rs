@@ -1,6 +1,3 @@
-//! Full-resolution export: draws a capture and its annotations with CoreGraphics and CoreText,
-//! at the capture's own pixel size, whatever size the editor showed it at.
-
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;
@@ -69,8 +66,6 @@ unsafe extern "C" {
 }
 
 const ALPHA_PREMULTIPLIED_LAST: u32 = 1;
-/// `kCGImageAlphaLast` (straight alpha, which an image may have though a context may not) and
-/// `kCGImageAlphaNoneSkipLast`.
 const ALPHA_LAST: u32 = 3;
 const ALPHA_NONE_SKIP_LAST: u32 = 5;
 
@@ -87,7 +82,6 @@ fn channels(c: [u8; 3]) -> (f64, f64, f64) {
 }
 
 unsafe fn polyline(ctx: Ctx, points: &[[f32; 2]], close: bool) {
-    // SAFETY: the caller passes a valid context.
     unsafe {
         CGContextBeginPath(ctx);
         for (i, p) in points.iter().enumerate() {
@@ -105,9 +99,6 @@ unsafe fn polyline(ctx: Ctx, points: &[[f32; 2]], close: bool) {
 
 unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
     let (r, g, b) = channels(a.color);
-    // SAFETY: the caller passes a valid context whose bitmap is `buf` (`shot.width × shot.height`
-    // RGBA, which `annot::blurred` stays inside); every drawing call is bracketed by a saved
-    // graphics state.
     unsafe {
         CGContextSaveGState(ctx);
         CGContextSetRGBStrokeColor(ctx, r, g, b, 1.0);
@@ -143,8 +134,6 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
                 if a.filled { CGContextFillPath(ctx) } else { CGContextStrokePath(ctx) }
             }
             Tool::Blur => {
-                // Blurred from the capture itself and written straight into the bitmap: the
-                // context draws synchronously, so the two never interleave.
                 if let Some(([x, y, w, h], pixels)) = annot::blurred(shot, a.rect()) {
                     let stride = shot.width as usize * 4;
                     for row in 0..h {
@@ -153,15 +142,12 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
                     }
                 }
             }
-            // Spotlights are drawn together in `flatten`; the other two are tools, not marks.
             Tool::Spotlight | Tool::Select | Tool::Crop => {}
             Tool::Highlight => {
                 CGContextSetRGBFillColor(ctx, r, g, b, annot::HIGHLIGHT_ALPHA as f64);
                 CGContextFillRect(ctx, cg_rect(a.rect()));
             }
             Tool::Pixelate => {
-                // Cells are flat squares on whole points: fill them without antialiasing so
-                // neighbours meet exactly.
                 let (x, y, cols, rows, cells) = annot::mosaic(shot, a.rect());
                 CGContextSetShouldAntialias(ctx, false);
                 for row in 0..rows {
@@ -177,7 +163,6 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
                 let size = a.font_size();
                 for (i, text) in a.text.lines().enumerate() {
                     if let Some(line) = Line::new(text, size) {
-                        // Centre the glyphs' ascent-to-descent span in the line box, as the editor does.
                         let lh = line_height(size) as f64;
                         let top = a.a[1] as f64 + i as f64 * lh;
                         let baseline = top + (lh - (line.ascent() + line.descent())) / 2.0 + line.ascent();
@@ -204,20 +189,15 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
     }
 }
 
-/// White numerals on a dark badge, black on a light one: 1.0 or 0.0.
 pub fn counter_ink(color: [u8; 3]) -> f64 {
     let luma = 0.299 * color[0] as f64 + 0.587 * color[1] as f64 + 0.114 * color[2] as f64;
     if luma > 170.0 { 0.0 } else { 1.0 }
 }
 
-/// `shot` with `annotations` drawn over it, at the capture's full resolution.
 pub fn flatten(shot: &Shot, annotations: &[Annotation]) -> Result<Shot, String> {
     let (w, h) = (shot.width as usize, shot.height as usize);
-    // Start from the capture, premultiplied as the bitmap context expects.
     let mut buf = premultiplied(shot);
     let pixels = Shot::pixels_mut(&mut buf);
-    // SAFETY: the context draws into `buf`, which outlives it; the colour space is released
-    // after the context retains it.
     unsafe {
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
         let ctx = CGBitmapContextCreate(pixels.as_mut_ptr().cast(), w, h, 8, w * 4, space, ALPHA_PREMULTIPLIED_LAST);
@@ -225,15 +205,12 @@ pub fn flatten(shot: &Shot, annotations: &[Annotation]) -> Result<Shot, String> 
         if ctx.is_null() {
             return Err("could not allocate a bitmap for the export".into());
         }
-        // Work in image points with a top-left origin.
         CGContextTranslateCTM(ctx, 0.0, h as f64);
         CGContextScaleCTM(ctx, shot.scale as f64, -(shot.scale as f64));
-        // Redactions first, then the spotlight's dimming, then the marks: the editor's order.
         for a in annotations.iter().filter(|a| a.tool.layer() == 0) {
             draw(ctx, a, shot, pixels.as_mut_ptr());
         }
         if annotations.iter().any(|a| a.tool == Tool::Spotlight) {
-            // The whole image, minus each spotlight, by the even-odd rule.
             let (iw, ih) = shot.point_size();
             CGContextBeginPath(ctx);
             CGContextAddRect(ctx, cg_rect([0.0, 0.0, iw, ih]));
@@ -248,19 +225,15 @@ pub fn flatten(shot: &Shot, annotations: &[Annotation]) -> Result<Shot, String> 
         }
         CGContextRelease(ctx);
     }
-    // Marks are drawn over the capture, so one with no transparency still has none.
     if !shot.opaque {
         unpremultiply(pixels);
     }
     Ok(Shot::from_shared(shot.width, shot.height, buf, shot.scale, shot.opaque))
 }
 
-/// A background behind the capture: a gradient with padding, rounded corners and a shadow.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Backdrop {
-    /// An index into `BACKDROPS`.
     pub preset: usize,
-    /// Space around the capture, in image points.
     pub padding: f32,
     pub radius: f32,
     pub shadow: bool,
@@ -272,7 +245,6 @@ impl Default for Backdrop {
     }
 }
 
-/// Name, then the colours at the top-left and bottom-right.
 pub const BACKDROPS: [(&str, [u8; 3], [u8; 3]); 7] = [
     ("Ocean", [0x21, 0x93, 0xB0], [0x6D, 0xD5, 0xED]),
     ("Sunset", [0xFF, 0x7E, 0x5F], [0xFE, 0xB4, 0x7B]),
@@ -283,13 +255,9 @@ pub const BACKDROPS: [(&str, [u8; 3], [u8; 3]); 7] = [
     ("White", [0xFF, 0xFF, 0xFF], [0xF2, 0xF2, 0xF7]),
 ];
 pub const PADDINGS: [f32; 3] = [24.0, 48.0, 80.0];
-/// The shadow under the capture: offset down, blur radius (as `CALayer.shadowRadius`), opacity.
 pub const BACKDROP_SHADOW: (f32, f32, f32) = (10.0, 22.0, 0.35);
-/// The gradient's direction, CSS-style: 135° runs from the top-left to the bottom-right.
 pub const BACKDROP_ANGLE: f32 = 2.356_194_5;
 
-/// The gradient as evenly spaced stops, blended in sRGB. The editor and the export both use
-/// these, so they agree whatever space each interpolates in between stops.
 pub fn backdrop_stops(preset: usize) -> Vec<(f32, [u8; 3])> {
     let (_, from, to) = BACKDROPS[preset % BACKDROPS.len()];
     (0..=8)
@@ -301,15 +269,12 @@ pub fn backdrop_stops(preset: usize) -> Vec<(f32, [u8; 3])> {
         .collect()
 }
 
-/// Where a CSS-style gradient line at `angle` starts and ends in a `w × h` box (top-left origin).
 pub fn gradient_line(angle: f32, w: f32, h: f32) -> ([f32; 2], [f32; 2]) {
     let (dx, dy) = (angle.sin(), -angle.cos());
     let half = ((w * dx).abs() + (h * dy).abs()) / 2.0;
     ([w / 2.0 - dx * half, h / 2.0 - dy * half], [w / 2.0 + dx * half, h / 2.0 + dy * half])
 }
 
-/// A copy of the shot's pixels, premultiplied as a bitmap context expects, in an allocation a
-/// new shot can keep. A capture with no transparency is the same either way.
 fn premultiplied(shot: &Shot) -> Arc<[u8]> {
     let mut buf: Arc<[u8]> = Arc::from(&shot.rgba[..]);
     if !shot.opaque {
@@ -326,7 +291,6 @@ fn premultiplied(shot: &Shot) -> Arc<[u8]> {
 }
 
 unsafe fn bitmap(buf: &mut [u8], w: usize, h: usize) -> Ctx {
-    // SAFETY: the caller keeps `buf` (`w × h` RGBA) alive for as long as the context.
     unsafe {
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
         let ctx = CGBitmapContextCreate(buf.as_mut_ptr().cast(), w, h, 8, w * 4, space, ALPHA_PREMULTIPLIED_LAST);
@@ -337,7 +301,6 @@ unsafe fn bitmap(buf: &mut [u8], w: usize, h: usize) -> Ctx {
 
 unsafe fn rounded_rect(ctx: Ctx, [x, y, w, h]: [f64; 4], r: f64) {
     let r = r.min(w / 2.0).min(h / 2.0);
-    // SAFETY: the caller passes a valid context.
     unsafe {
         CGContextBeginPath(ctx);
         CGContextMoveToPoint(ctx, x + r, y);
@@ -349,17 +312,12 @@ unsafe fn rounded_rect(ctx: Ctx, [x, y, w, h]: [f64; 4], r: f64) {
     }
 }
 
-/// `image` centred on `backdrop`: the gradient, then the shadow, then the capture clipped to
-/// its rounded corners.
 pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> {
     let scale = image.scale as f64;
     let pad = (backdrop.padding as f64 * scale).round();
     let (iw, ih) = (image.width as f64, image.height as f64);
     let (w, h) = ((iw + 2.0 * pad) as usize, (ih + 2.0 * pad) as usize);
     let mut buf = Shot::buffer(w * h * 4);
-    // SAFETY: the context draws into `buf`, and the picture reads the capture's own pixels
-    // where they are (straight alpha is something an image may have); both outlive their use
-    // here, and every Create is released.
     unsafe {
         let ctx = bitmap(Shot::pixels_mut(&mut buf), w, h);
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -371,7 +329,6 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
         if ctx.is_null() || picture.is_null() {
             return Err("could not allocate a bitmap for the background".into());
         }
-        // Device pixels with a top-left origin.
         CGContextTranslateCTM(ctx, 0.0, h as f64);
         CGContextScaleCTM(ctx, 1.0, -1.0);
 
@@ -383,7 +340,6 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
         CGColorSpaceRelease(space);
         let (from, to) = gradient_line(BACKDROP_ANGLE, w as f32, h as f32);
         let point = |p: [f32; 2]| CGPoint { x: p[0] as f64, y: p[1] as f64 };
-        // Extend past both ends so rounding never leaves an unpainted edge.
         CGContextDrawLinearGradient(ctx, gradient, point(from), point(to), 3);
         CGGradientRelease(gradient);
 
@@ -393,8 +349,6 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
             let (dy, blur, alpha) = BACKDROP_SHADOW;
             let color = CGColorCreateSRGB(0.0, 0.0, 0.0, alpha as f64);
             CGContextSaveGState(ctx);
-            // Shadow offsets ignore the flip: negative is down. A Gaussian of standard
-            // deviation `blur` is a CoreGraphics blur of twice that.
             CGContextSetShadowWithColor(ctx, CGSize { width: 0.0, height: -(dy as f64) * scale }, blur as f64 * 2.0 * scale, color);
             CGContextSetRGBFillColor(ctx, 0.0, 0.0, 0.0, 1.0);
             rounded_rect(ctx, frame, radius);
@@ -405,7 +359,6 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
         CGContextSaveGState(ctx);
         rounded_rect(ctx, frame, radius);
         CGContextClip(ctx);
-        // Images draw bottom-up: flip back locally.
         CGContextTranslateCTM(ctx, pad, pad + ih);
         CGContextScaleCTM(ctx, 1.0, -1.0);
         CGContextDrawImage(ctx, CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: iw, height: ih } }, picture);
@@ -414,11 +367,9 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
         CGImageRelease(picture);
         CGContextRelease(ctx);
     }
-    // The gradient covers every pixel, so the result has no transparency to un-premultiply.
     Ok(Shot::from_shared(w as u32, h as u32, buf, image.scale, true))
 }
 
-/// The finished image: annotations flattened, then cropped, then set on its background.
 pub fn export(shot: &Shot, annotations: &[Annotation], crop: Option<[f32; 4]>, backdrop: Option<&Backdrop>) -> Result<Shot, String> {
     let mut out = flatten(shot, annotations)?;
     if let Some(rect) = crop.and_then(|c| annot::pixel_rect(shot, c)) {
@@ -466,7 +417,6 @@ mod tests {
 
     #[test]
     fn coordinates_are_points_not_pixels() {
-        // At 2× a line at y = 10 pt lands on pixel row 20.
         let s = white(200, 120, 2.0);
         let mut line = Annotation::new(Tool::Line, [10.0, 10.0], [0, 0, 255], 6.0);
         line.b = [90.0, 10.0];
@@ -498,7 +448,6 @@ mod tests {
 
     #[test]
     fn pixelate_flattens_detail_into_cells() {
-        // Vertical black and white stripes one pixel wide average to mid grey.
         let mut px = Vec::new();
         for _ in 0..40 {
             for x in 0..40 {
@@ -562,7 +511,6 @@ mod tests {
         let s = white(100, 100, 1.0);
         let mut line = boxed(Tool::Line, [70.0, 90.0], [95.0, 90.0], [255, 0, 0]);
         line.width = 6.0;
-        // Listed before the spotlight, yet it stays full-strength red in the dimmed area.
         let out = flatten(&s, &[line, boxed(Tool::Spotlight, [10.0, 10.0], [50.0, 50.0], [0, 0, 0])]).unwrap();
         assert!(close(pixel(&out, 82, 90), [255, 0, 0]), "{:?}", pixel(&out, 82, 90));
     }

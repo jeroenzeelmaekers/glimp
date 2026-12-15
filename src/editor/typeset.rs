@@ -1,7 +1,3 @@
-//! Text as the export sets it: one line of the bold system font, measured and drawn with
-//! CoreText. The annotation model measures with this and the export draws with it, so a text
-//! mark's box on screen is the box it has in the saved image.
-
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;
@@ -56,10 +52,8 @@ unsafe extern "C" {
 }
 
 const UTF8: u32 = 0x0800_0100;
-/// `kCTFontUIFontEmphasizedSystem`: the bold system font.
 const UI_FONT_EMPHASIZED: u32 = 3;
 
-/// One line of bold system text, ready to measure and draw.
 pub(super) struct Line {
     line: *const c_void,
     font: *const c_void,
@@ -67,8 +61,6 @@ pub(super) struct Line {
 
 impl Line {
     pub(super) fn new(text: &str, size: f32) -> Option<Line> {
-        // SAFETY: every Create call is checked and released in `Drop`; the dictionary retains
-        // its keys and values through the CFType callbacks.
         unsafe {
             let font = CTFontCreateUIFontForLanguage(UI_FONT_EMPHASIZED, size as f64, std::ptr::null());
             let string = CFStringCreateWithBytes(std::ptr::null(), text.as_ptr(), text.len() as isize, UTF8, false);
@@ -88,24 +80,18 @@ impl Line {
     }
 
     pub(super) fn width(&self) -> f64 {
-        // SAFETY: the line is valid; null out-pointers are allowed.
         unsafe { CTLineGetTypographicBounds(self.line, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) }
     }
 
     pub(super) fn ascent(&self) -> f64 {
-        // SAFETY: the font is valid.
         unsafe { CTFontGetAscent(self.font) }
     }
 
     pub(super) fn descent(&self) -> f64 {
-        // SAFETY: the font is valid.
         unsafe { CTFontGetDescent(self.font) }
     }
 
-    /// Draws with the baseline starting at `(x, y)` in the flipped (top-left origin) space.
     pub(super) fn draw(&self, ctx: Ctx, x: f64, y: f64) {
-        // SAFETY: the context and line are valid. The text matrix un-flips glyphs in a context
-        // whose y axis points down.
         unsafe {
             CGContextSetTextMatrix(ctx, CGAffineTransform { a: 1.0, b: 0.0, c: 0.0, d: -1.0, tx: 0.0, ty: 0.0 });
             CGContextSetTextPosition(ctx, x, y);
@@ -116,7 +102,6 @@ impl Line {
 
 impl Drop for Line {
     fn drop(&mut self) {
-        // SAFETY: both were created in `new` and are released once.
         unsafe {
             CFRelease(self.line);
             CFRelease(self.font);
@@ -124,14 +109,12 @@ impl Drop for Line {
     }
 }
 
-/// The size of `text` set in the bold system font at `size`, as the export draws it.
 pub fn text_size(text: &str, size: f32) -> (f32, f32) {
     let lines = text.lines().count().max(1);
     let width = text.lines().filter_map(|l| Line::new(l, size)).map(|l| l.width()).fold(0.0, f64::max);
     (width as f32, lines as f32 * line_height(size))
 }
 
-/// The line height the editor and the export both use for text of `size`.
 pub fn line_height(size: f32) -> f32 {
     (size * 1.22).round()
 }

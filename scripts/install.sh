@@ -1,7 +1,4 @@
 #!/bin/bash
-# Builds Glimp and installs it in /Applications, replacing any older copy, then opens it.
-# Running the installed copy, rather than target/Glimp.app, gives macOS one stable place to
-# find it in Privacy & Security.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ./scripts/bundle.sh

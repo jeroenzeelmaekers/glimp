@@ -1,10 +1,3 @@
-//! The Settings window, laid out as macOS 26 and 27 lay out settings: a floating Liquid Glass
-//! sidebar listing the panes, which always shows the active one; the visible pane's title on the
-//! content side, the window titled after it and sized to it; and the last pane restored on the
-//! next opening. Each pane is grouped form rows on the window
-//! background, labels on the left and controls on the right; changes apply at once.
-
-
 use rune::{Color, Cx, El, Shadow, Shortcut, SystemMaterial, ShortcutError, Spring, TextEdit, Titlebar, Tx, col, el, icon, row, text, text_input};
 use rune_headless::{ShortcutRecorder, ShortcutRecorderState, shortcut_error_message};
 
@@ -15,29 +8,17 @@ use crate::ui::theme::{Theme, metric, type_};
 use crate::ui::{self, icons};
 use crate::{hub, platform};
 
-/// The sidebar, as System Settings and Finder draw theirs on macOS 27: edge to edge down the
-/// window's leading side on the system's sidebar material, the traffic lights in its top bar.
 pub const SIDEBAR_W: f32 = 200.0;
-/// Its rows: 32 pt apart, the selection inset 10 pt from the sidebar's edges with an 8 pt
-/// corner, and a 20 pt icon tile, measured from System Settings.
 const ROW_H: f32 = 32.0;
 const ROW_INSET: f32 = 10.0;
 const ROW_RADIUS: f32 = 8.0;
 const TILE: f32 = 20.0;
-/// The width of the form.
 const PAGE_W: f32 = 520.0;
 pub const WIDTH: f32 = SIDEBAR_W + PAGE_W + 2.0 * metric::WINDOW_MARGIN;
-/// The title bar's height: a unified toolbar's 52 pt, the traffic lights centred in it over the
-/// sidebar and the pane's title on the content side, as Finder places a folder's name.
 pub const HEADER_H: f32 = 52.0;
-/// The shortest the window gets: as tall as the tallest pane, so switching panes never resizes
-/// the window, as System Settings keeps its size. Only the permission banner grows it.
 const MIN_H: f32 = 392.0;
-/// Where the close button sits: the 14 pt circles centred in the bar, 20 pt from the edge.
 pub const TRAFFIC_LIGHTS: (f32, f32) = (20.0, (HEADER_H - 14.0) / 2.0);
-/// The animation a selection indicator slides between choices on (none under Reduce Motion).
 const SLIDE: Spring = Spring::new(0.3, 0.0);
-/// The size the window opens at before it fits its content.
 pub const SIZE: (f32, f32) = (WIDTH, 420.0);
 
 pub fn titlebar() -> Titlebar {
@@ -62,7 +43,6 @@ impl Pane {
         }
     }
 
-    /// The colour of the pane's icon tile.
     fn tint(self) -> Color {
         match self {
             Pane::General => Color::srgba_u8(142, 142, 147, 255),
@@ -79,7 +59,6 @@ impl Pane {
         }
     }
 
-    /// The name the preferences file keeps, to reopen on this pane.
     pub fn id(self) -> &'static str {
         match self {
             Pane::General => "general",
@@ -95,15 +74,10 @@ impl Pane {
 
 pub struct Root {
     pub prefs: Prefs,
-    /// Whether Screen & System Audio Recording is granted.
     pub permission: bool,
     pub pane: Pane,
-    /// One recorder per capture mode, in `Mode::SHORTCUT_ORDER`.
     pub recorders: [ShortcutRecorderState; 5],
-    /// The file name prefix field.
     pub prefix: TextEdit,
-    /// Whether the window is key: the sidebar's selection is the accent colour then, and grey
-    /// otherwise, as AppKit's sidebars draw it.
     pub focused: bool,
 }
 
@@ -117,19 +91,14 @@ impl Root {
 }
 
 pub fn init() -> Root {
-    // Assumed granted until `main` has asked, off this thread: the system's answer takes
-    // 15–20 ms, which the launch would otherwise wait for. The window isn't open yet, and it
-    // asks again whenever it takes focus (`on_focus`).
     Root::new(Prefs::load(), true)
 }
 
-/// Apply a change to the preferences, share it with the capture pipeline and write it to disk.
 pub(crate) fn change(s: &mut Root, f: impl FnOnce(&mut Prefs)) {
     f(&mut s.prefs);
     if let Some(hub) = hub::get() {
         *hub.prefs.lock().unwrap_or_else(|e| e.into_inner()) = s.prefs.clone();
     }
-    // Tests drive this too, and must never touch the real preferences file.
     #[cfg(not(test))]
     {
         let prefs = s.prefs.clone();
@@ -141,7 +110,6 @@ pub(crate) fn change(s: &mut Root, f: impl FnOnce(&mut Prefs)) {
     }
 }
 
-/// Show `pane`: the window takes its title and, through `fit_content_height`, its height.
 pub fn show_pane(s: &mut Root, pane: Pane, tx: &mut Tx) {
     s.pane = pane;
     tx.set_title(pane.title());
@@ -150,7 +118,6 @@ pub fn show_pane(s: &mut Root, pane: Pane, tx: &mut Tx) {
     }
 }
 
-/// Recheck the permission whenever the window comes forward: the user may have just granted it.
 pub fn on_focus(s: &mut Root, focused: bool, _: &mut Tx) {
     s.focused = focused;
     if focused {
@@ -158,8 +125,6 @@ pub fn on_focus(s: &mut Root, focused: bool, _: &mut Tx) {
     }
 }
 
-/// A pane's icon tile: a white symbol on a small rounded square of the pane's colour, lit a
-/// touch from above, as System Settings marks its panes.
 fn tile(pane: Pane) -> El {
     let base = pane.tint();
     el().size(TILE, TILE)
@@ -171,9 +136,6 @@ fn tile(pane: Pane) -> El {
         .child(icon(pane.glyph(), 13.0).color(Color::WHITE))
 }
 
-/// One pane in the sidebar: its tile and name. The showing pane is filled with the accent
-/// colour and its name turns white while the window is key; otherwise its fill is grey
-/// (AppKit's unemphasized selection).
 fn tab(pane: Pane, active: bool, focused: bool, t: &Theme) -> El {
     let (fill, ink) = match (active, focused) {
         (true, true) => (t.accent, t.on_accent),
@@ -196,8 +158,6 @@ fn tab(pane: Pane, active: bool, focused: bool, t: &Theme) -> El {
         .fill(fill)
         .border(1.0, if active { t.contrast_border } else { Color::TRANSPARENT })
         .press_fill(if active { fill } else { t.fill3 })
-        // As AppKit's sidebars: the pane changes as the button goes down, all at once, with no
-        // fade or slide (the window keeps its height, see `MIN_H`).
         .press_on_down()
         .on_press(move |s: &mut Root, tx: &mut Tx| {
             tx.instant();
@@ -207,9 +167,6 @@ fn tab(pane: Pane, active: bool, focused: bool, t: &Theme) -> El {
         .child(text(pane.title()).font(type_::BODY).color(ink))
 }
 
-/// The sidebar: the system's sidebar material from the window's top to its bottom, its top bar
-/// holding the traffic lights, and the panes listed below (HIG › Sidebars). Navigation, not
-/// content, so it is the one surface here that isn't the window background.
 fn sidebar(s: &Root, t: &Theme) -> El {
     col()
         .key("sidebar")
@@ -220,12 +177,10 @@ fn sidebar(s: &Root, t: &Theme) -> El {
         .px(ROW_INSET)
         .system_material(SystemMaterial::Sidebar)
         .fill(t.sidebar)
-        // The bar the traffic lights sit in, which drags the window.
         .child(el().w_full().h(HEADER_H + 4.0).window_drag_only())
         .children(Pane::ALL.into_iter().map(|p| tab(p, p == s.pane, s.focused, t)))
 }
 
-/// The content side's bar: the pane's title, leading, as Finder titles the folder it shows.
 fn header(s: &Root, t: &Theme) -> El {
     row()
         .key("titlebar")
@@ -237,7 +192,6 @@ fn header(s: &Root, t: &Theme) -> El {
         .child(text(s.pane.title()).key("title").font(type_::TITLE3_EMPHASIZED).color(t.label))
 }
 
-/// A note under a group, in the secondary label colour at subheadline size.
 fn footnote(note: &'static str, t: &Theme) -> El {
     text(note).w_full().wrap().font(type_::SUBHEADLINE).color(t.secondary).px(4.0)
 }
@@ -248,7 +202,6 @@ fn permission_banner(t: &Theme) -> El {
             .w_full()
             .padding(12.0)
             .gap(12.0)
-            // The symbol lines up with the heading, as an alert's icon does.
             .items_start()
             .child(el().size(32.0, 32.0).center().radius(8.0).continuous_corners().fill(t.red.alpha(0.16)).child(icon(&icons::SCREEN, 18.0).color(t.red)))
             .child(
@@ -327,7 +280,6 @@ fn general(s: &Root, t: &Theme) -> El {
     )
 }
 
-/// The short labels the padding control shows: `None`, `4`, `8`…
 fn padding_choice(points: f32) -> &'static str {
     match points as i32 {
         0 => "None",
@@ -339,9 +291,6 @@ fn padding_choice(points: f32) -> &'static str {
     }
 }
 
-/// A segmented control as macOS 26+ draws one at regular size: a 24 pt capsule track with
-/// equal-width segments (HIG › Segmented controls), the chosen one on a raised capsule
-/// concentric with the track that slides to the next choice.
 fn segmented(key: &'static str, label: &'static str, options: &[(&'static str, bool)], t: &Theme, pick: fn(&mut Root, usize)) -> El {
     const INSET: f32 = 2.0;
     let inner_h = metric::CONTROL_H - 2.0 * INSET;
@@ -444,12 +393,10 @@ fn saving(s: &Root, t: &Theme) -> El {
     )
 }
 
-/// The recorder for one mode's shortcut, as its index into `Mode::SHORTCUT_ORDER`.
 fn recorder_lens(i: usize) -> impl for<'a> Fn(&'a mut Root) -> &'a mut ShortcutRecorderState + 'static {
     move |s: &mut Root| &mut s.recorders[i]
 }
 
-/// Registers the recorded shortcut, then keeps it in the preferences and the menu bar menu.
 fn record(s: &mut Root, mode: Mode, next: Option<&Shortcut>) -> Result<(), ShortcutError> {
     hub::set_shortcut(mode, next)?;
     let value = next.map(ToString::to_string).unwrap_or_default();
@@ -458,9 +405,6 @@ fn record(s: &mut Root, mode: Mode, next: Option<&Shortcut>) -> Result<(), Short
     Ok(())
 }
 
-/// A shortcut field in the Mac style: a compact rounded field with the keys as plain symbols
-/// (`⌃⇧4`), and a clear button inside it. Recording rings it with the accent colour and
-/// previews the modifiers held. Click to record; Delete clears it, Escape cancels.
 fn shortcut_field(s: &Root, i: usize, t: &Theme) -> El {
     let mode = Mode::SHORTCUT_ORDER[i];
     let state = &s.recorders[i];
@@ -494,7 +438,6 @@ fn shortcut_field(s: &Root, i: usize, t: &Theme) -> El {
             .role("button")
             .label("Clear Shortcut")
             .help("Clear Shortcut")
-            // A 14 pt glyph in the smallest hit target the HIG allows (20 pt).
             .size(metric::HIT_MIN, metric::HIT_MIN)
             .center()
             .on_press(move |s: &mut Root| {
@@ -504,7 +447,6 @@ fn shortcut_field(s: &Root, i: usize, t: &Theme) -> El {
             })
             .child(el().size(14.0, 14.0).center().radius(7.0).fill(t.tertiary).hover_fill(t.secondary).child(icon(&icons::CLOSE, 8.0).color(t.window)))
     });
-    // The clear button sits inside the field's trailing edge, over it.
     let mut wrap = el().key(format!("shortcut-wrap-{i}")).child(recorder);
     if let Some(clear) = clear {
         wrap = wrap.child(clear.absolute(132.0 - 2.0 - metric::HIT_MIN, (metric::CONTROL_H - metric::HIT_MIN) / 2.0));
@@ -545,12 +487,9 @@ pub fn view(s: &Root, cx: &mut Cx<Root>) -> El {
         Pane::Saving => saving(s, &t),
         Pane::Shortcuts => shortcuts(s, &t),
     };
-    // The sidebar on its material, and the content on the window background with its grouped
-    // boxes a shade lighter, as System Settings lays out a pane.
     row()
         .key("settings")
         .w_full()
-        // A sidebar window keeps a steady height between short panes; taller ones still grow it.
         .min_h(MIN_H)
         .child(sidebar(s, &t))
         .child(
@@ -591,7 +530,6 @@ mod tests {
     #[test]
     fn nothing_is_drawn_under_the_traffic_lights() {
         let rt = runtime();
-        // The close, minimise and zoom buttons span about 54 pt from the close button's origin.
         let (lx, ly) = TRAFFIC_LIGHTS;
         let lights = [lx, ly, 54.0, 14.0];
         let (tx, ty) = rt.find("title").unwrap();
@@ -637,7 +575,6 @@ mod tests {
         assert!(rt.find("shortcut-0").is_some());
         rt.state.recorders[0].finish_change(Some("alt+shift+a".parse().unwrap()), Ok(()));
         assert_eq!(rt.state.recorders[0].shortcut().map(ToString::to_string).as_deref(), Some("alt+shift+a"));
-        // A click re-runs the view, as the recorder's own key handling would.
         click(&mut rt, "shortcuts");
         assert!(rt.find("clear-0").is_some(), "a set shortcut can be cleared");
         click(&mut rt, "clear-0");

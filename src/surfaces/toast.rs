@@ -1,8 +1,3 @@
-//! A brief confirmation at the top of the screen ("Copied to clipboard"): a small capsule of
-//! regular Liquid Glass with body text in the label colour and one symbol, untinted except for an
-//! error's red mark. It materializes into place rather than only fading (WWDC25 "Meet Liquid
-//! Glass"), and only fades under Reduce Motion.
-
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -26,13 +21,11 @@ pub enum Kind {
 pub struct Toast {
     pub kind: Kind,
     pub text: String,
-    /// Which toast this is: each new one mounts afresh, so it materializes again.
     pub shown: u64,
 }
 
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
-/// Show `text` for a moment. Safe to call from any thread; a newer toast replaces an older one.
 pub fn show(kind: Kind, text: String) {
     let Some(hub) = hub::get() else { return };
     let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
@@ -40,13 +33,10 @@ pub fn show(kind: Kind, text: String) {
         t.kind = kind;
         t.text = text;
         t.shown = generation;
-        // Nothing in the toast's window caused this, so ask for its entrance.
         tx.animated();
     });
     hub.toast.fade_in(Duration::from_millis(160));
-    // Errors stay up longer: they're read, not glanced at.
     let hold = if kind == Kind::Error { SHOWN_FOR * 2 } else { SHOWN_FOR };
-    // On Rune's one timer thread, rather than a thread of its own asleep for each toast.
     let _ = rune::task::spawn_after("glimp.toast", hold, move || {
         if GENERATION.load(Ordering::Relaxed) == generation {
             if let Some(hub) = hub::get() {
@@ -60,13 +50,11 @@ pub fn view(s: &Toast, cx: &mut Cx<Toast>) -> El {
     let t = Theme::of(cx);
     let (glyph, tint) = match s.kind {
         Kind::Done => (&icons::CHECK, t.label),
-        // An error's mark is the one status colour (HIG › Color: sparingly, for status).
         Kind::Error => (&icons::CLOSE, t.red),
     };
     let enter = if t.reduce_motion {
         Transition::opacity()
     } else {
-        // About 250 ms with a little bounce: the glass swells into place.
         Transition::scale(0.9).springs(SpringPair::new(Spring::new(0.25, 0.1), Spring::new(0.2, 0.0)))
     };
     let pill = row()
@@ -75,7 +63,6 @@ pub fn view(s: &Toast, cx: &mut Cx<Toast>) -> El {
         .px(16.0)
         .gap(6.0)
         .center()
-        // A replaced toast goes at once; the window's own fade takes the last one away.
         .transition(enter)
         .transition_motion(if t.reduce_motion { Spring::new(0.15, 0.0) } else { Spring::new(0.25, 0.1) }, Anim::INSTANT)
         .child(icon(glyph, 14.0).color(tint))

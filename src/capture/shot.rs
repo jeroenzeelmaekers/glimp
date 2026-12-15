@@ -1,14 +1,10 @@
-//! A captured image: straight-alpha RGBA8 pixels plus the scale they were captured at.
-
 use std::sync::Arc;
 
-/// The file formats captures can be saved in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
     Png,
     Jpeg,
     Heic,
-    /// Lossless WebP: pixel-exact like PNG, and usually smaller.
     Webp,
     Avif,
 }
@@ -36,7 +32,6 @@ impl Format {
         }
     }
 
-    /// The name the preferences file keeps.
     pub fn id(self) -> &'static str {
         self.extension()
     }
@@ -51,7 +46,6 @@ impl Format {
         }
     }
 
-    /// The Uniform Type Identifier ImageIO writes it under.
     pub fn uti(self) -> &'static str {
         match self {
             Format::Png => "public.png",
@@ -67,13 +61,8 @@ impl Format {
 pub struct Shot {
     pub width: u32,
     pub height: u32,
-    /// Straight (not premultiplied) RGBA, row-major, top row first.
     pub rgba: Arc<[u8]>,
-    /// Device pixels per point at capture time (2.0 on a Retina display).
     pub scale: f32,
-    /// Known to have no transparent pixel, as a display capture is: the passes that exist only
-    /// for transparency (premultiplying, un-premultiplying, alpha-weighted averaging) are
-    /// skipped. False when it isn't known.
     pub opaque: bool,
 }
 
@@ -83,32 +72,24 @@ impl Shot {
         Shot { width, height, rgba: rgba.into(), scale, opaque: false }
     }
 
-    /// A shot over pixels that are already shared: nothing is copied.
     pub fn from_shared(width: u32, height: u32, rgba: Arc<[u8]>, scale: f32, opaque: bool) -> Shot {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
         Shot { width, height, rgba, scale, opaque }
     }
 
-    /// `len` zeroed bytes to draw a shot into, in the allocation the shot will keep. A `Vec`
-    /// would be copied on its way into the `Arc`: for a 5K display that is 59 MB moved twice.
-    /// The pages come zeroed from the system, untouched until something is drawn into them.
     #[allow(unsafe_code)]
     pub fn buffer(len: usize) -> Arc<[u8]> {
-        // SAFETY: every bit pattern, zero included, is a valid `u8`.
         unsafe { Arc::<[u8]>::new_zeroed_slice(len).assume_init() }
     }
 
-    /// The pixels of `buffer`, to fill in before anything else holds it.
     pub fn pixels_mut(buffer: &mut Arc<[u8]>) -> &mut [u8] {
         Arc::get_mut(buffer).expect("a buffer nothing else holds yet")
     }
 
-    /// The size in points.
     pub fn point_size(&self) -> (f32, f32) {
         (self.width as f32 / self.scale, self.height as f32 / self.scale)
     }
 
-    /// The sub-image at `[x, y, w, h]` device pixels, clamped to the image.
     pub fn crop(&self, [x, y, w, h]: [usize; 4]) -> Shot {
         let x = x.min(self.width as usize - 1);
         let y = y.min(self.height as usize - 1);
@@ -125,8 +106,6 @@ impl Shot {
         Shot::from_shared(w as u32, h as u32, out, self.scale, self.opaque)
     }
 
-    /// A copy scaled down (box filter) to fit inside `max_w` × `max_h` device pixels. Never
-    /// scales up.
     pub fn thumbnail(&self, max_w: u32, max_h: u32) -> Shot {
         let k = (self.width as f32 / max_w as f32).max(self.height as f32 / max_h as f32);
         if k <= 1.0 {
@@ -138,7 +117,6 @@ impl Shot {
         let mut buffer = Shot::buffer(w * h * 4);
         let out = Shot::pixels_mut(&mut buffer);
         let stride = sw * 4;
-        // Each thumbnail column's span of source columns, worked out once rather than per row.
         let spans: Vec<(usize, usize)> = (0..w)
             .map(|tx| {
                 let x0 = tx * sw / w;
@@ -152,8 +130,6 @@ impl Shot {
             for (px_out, &(x0, x1)) in line.chunks_exact_mut(4).zip(&spans) {
                 let n = ((y1 - y0) * (x1 - x0)) as u32;
                 if self.opaque {
-                    // No transparency to weight by: plain sums, which fit in 32 bits for any
-                    // block a thumbnail averages (255 × 16 million pixels).
                     let mut acc = [0u32; 3];
                     for row in rows.chunks_exact(stride) {
                         for px in row[x0 * 4..x1 * 4].chunks_exact(4) {
@@ -165,7 +141,6 @@ impl Shot {
                     px_out.copy_from_slice(&[(acc[0] / n) as u8, (acc[1] / n) as u8, (acc[2] / n) as u8, 255]);
                     continue;
                 }
-                // Average premultiplied so transparent pixels don't bleed their colour.
                 let mut acc = [0u64; 4];
                 for row in rows.chunks_exact(stride) {
                     for px in row[x0 * 4..x1 * 4].chunks_exact(4) {
@@ -187,8 +162,6 @@ impl Shot {
         Shot::from_shared(w as u32, h as u32, buffer, self.scale / k, self.opaque)
     }
 
-    /// PNG bytes, tagged with the capture's pixel density so Preview shows a Retina shot at its
-    /// point size.
     pub fn png(&self) -> Result<Vec<u8>, String> {
         let mut out = Vec::with_capacity(self.rgba.len() / 4);
         {
@@ -197,7 +170,6 @@ impl Shot {
             enc.set_depth(png::BitDepth::Eight);
             enc.set_compression(png::Compression::Fast);
             enc.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
-            // 72 points per inch at `scale` pixels per point, in pixels per metre.
             let ppm = (72.0 * self.scale as f64 / 0.0254).round() as u32;
             enc.set_pixel_dims(Some(png::PixelDimensions { xppu: ppm, yppu: ppm, unit: png::Unit::Meter }));
             let mut writer = enc.write_header().map_err(|e| e.to_string())?;
@@ -216,7 +188,6 @@ impl Shot {
 
 }
 
-/// A pixel's luminance, out of 255: Rec. 709 weights in eighths of a byte.
 #[inline]
 pub fn luma(r: u8, g: u8, b: u8) -> u8 {
     ((r as u32 * 54 + g as u32 * 183 + b as u32 * 19) >> 8) as u8
@@ -227,7 +198,6 @@ mod tests {
     use super::*;
 
     fn checker() -> Shot {
-        // 4×2: the pixel at (x, y) is [x, y, 0, 255].
         let mut px = Vec::new();
         for y in 0..2u8 {
             for x in 0..4u8 {

@@ -1,17 +1,3 @@
-//! Line icons on a 24-unit grid, drawn in the weight and proportions of SF Symbols so they sit
-//! naturally beside system text and the system's own toolbar symbols. They take the colour of
-//! the element they are placed in: monochrome, as symbols on glass are (HIG › Toolbars).
-//!
-//! The stroke is SF Symbols' Regular weight. Measured on macOS 27, a Regular `circle` symbol's
-//! stroke is 0.084 of its ink diameter at every point size (2.0 of 23.9 at 24 pt); a 1.5-unit
-//! stroke on these 17-unit shapes gives 0.081. (1.75 read as Medium, 0.10.) Shapes keep within
-//! the same ~17-unit optical box, so every icon reads at the same size in a row.
-//!
-//! They stay vector paths rather than SF Symbols: Rune has no symbol element, and rasterising
-//! `NSImage` symbols per size, scale and colour would lose the tinting these get from their
-//! element and tie headless snapshots to AppKit. Native menus (the menu bar item's) do use real
-//! SF Symbols; see `tray.rs`.
-
 #![allow(dead_code)]
 
 use rune::Icon;
@@ -29,11 +15,8 @@ macro_rules! stroke {
 }
 
 icons! {
-    // Viewfinder with a crosshair: capture an area.
     AREA = stroke!(r#"<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M12 9v6M9 12h6"/>"#);
-    // A window with a title bar.
     WINDOW = stroke!(r#"<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17"/>"#);
-    // A display on a stand.
     SCREEN = stroke!(r#"<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>"#);
     RECORD = stroke!(r#"<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>"#);
     CLOSE = stroke!(r#"<path d="M7 7l10 10M17 7L7 17"/>"#);
@@ -59,7 +42,6 @@ icons! {
     CROP = stroke!(r#"<path d="M7 3v14h14M3 7h14v14"/>"#);
     UNDO = stroke!(r#"<path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/>"#);
     REDO = stroke!(r#"<path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/>"#);
-    // A toothed gear, like the `gearshape` symbol (a ring of rays read as brightness).
     GEAR = stroke!(r#"<path d="M9.44 5.81L10.49 5.47L10.8 3.48H13.2L13.51 5.47L14.57 5.81L15.55 6.32L17.18 5.13L18.87 6.82L17.68 8.45L18.19 9.44L18.53 10.49L20.52 10.8V13.2L18.53 13.51L18.19 14.57L17.68 15.55L18.87 17.18L17.18 18.87L15.55 17.68L14.56 18.19L13.51 18.53L13.2 20.52H10.8L10.49 18.53L9.43 18.19L8.45 17.68L6.82 18.87L5.13 17.18L6.32 15.55L5.81 14.56L5.47 13.51L3.48 13.2V10.8L5.47 10.49L5.81 9.43L6.32 8.45L5.13 6.82L6.82 5.13L8.45 6.32Z"/><circle cx="12" cy="12" r="2.75"/>"#);
     KEYBOARD = stroke!(r#"<rect x="3" y="6.5" width="18" height="11" rx="2.5"/><path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17.5 10.5h.01M8 14h8"/>"#);
     PHOTO = stroke!(r#"<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l4.5-4 3.5 3 3-2.5 5 4"/>"#);

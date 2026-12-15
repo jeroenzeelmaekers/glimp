@@ -1,12 +1,4 @@
 #!/bin/bash
-# Builds target/Glimp.app: a release binary wrapped as a menu bar (no Dock icon) application.
-#
-# macOS ties the Screen Recording permission to the app's code signature. This script signs
-# ad hoc by default, with a requirement on the bundle identifier so the permission carries over
-# from one build to the next.
-# Set GLIMP_SIGN_IDENTITY to a signing identity ("Apple Development: …" or "Developer ID
-# Application: …") to keep the permission across rebuilds; with a Developer ID the app is
-# signed with the hardened runtime and a secure timestamp, as notarization requires.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,10 +11,6 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/release/glimp "$APP/Contents/MacOS/glimp"
 [ -f assets/AppIcon.icns ] || ./scripts/make-icon.sh
 
-# The app icon. macOS 26 and later draw the layered Icon Composer icon (assets/AppIcon.icon)
-# from the asset catalog, with its dark, clear and tinted appearances; compiling it needs
-# Xcode's actool, which the Command Line Tools don't include. Without it, or on macOS 14 and
-# 15, the bitmap AppIcon.icns is used, which macOS 26 and later re-mask to their own shape.
 ICON_NAME=""
 if ACTOOL="$(xcrun --find actool 2>/dev/null)" && "$ACTOOL" --version >/dev/null 2>&1; then
     PARTIAL="$(mktemp -d)"
@@ -38,7 +26,6 @@ if ACTOOL="$(xcrun --find actool 2>/dev/null)" && "$ACTOOL" --version >/dev/null
 else
     echo "No actool (Xcode isn't installed): using the bitmap AppIcon.icns only"
 fi
-# actool also writes an AppIcon.icns rendered from the .icon for older macOS; keep it if so.
 [ -f "$APP/Contents/Resources/AppIcon.icns" ] || cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -84,9 +71,6 @@ PLIST
 if [ -n "${GLIMP_SIGN_IDENTITY:-}" ]; then
     codesign --force --options runtime --timestamp --sign "$GLIMP_SIGN_IDENTITY" "$APP"
 else
-    # Ad hoc, with a designated requirement naming the bundle identifier rather than this
-    # build's exact hash, so Screen Recording access granted to one build carries over to the
-    # next. A real signing identity replaces this.
     codesign --force --sign - -r='designated => identifier "io.github.jeroenzeelmaekers.glimp"' "$APP"
 fi
 echo "Built $APP ($(du -sh "$APP" | cut -f1))"

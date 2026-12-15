@@ -1,11 +1,3 @@
-//! The coordinator: owns the handles to every surface and runs a capture from start to finish.
-//!
-//! Start (shortcut or menu) → the pickers show → the picker reports a rectangle → a worker
-//! thread captures it → the result is saved, copied and shown in the quick-access overlay.
-//!
-//! A scrolling capture has one more step: its picker stays up while a worker joins the frames
-//! of the area as it scrolls (`scroll`), until Done or Cancel.
-
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -29,10 +21,8 @@ pub struct Hub {
     pub pickers: Vec<OverlayHandle<Picker>>,
     pub quick: OverlayHandle<Quick>,
     pub toast: OverlayHandle<Toast>,
-    /// Each display's rectangle in global points, in the same order as `pickers`.
     pub displays: Vec<[f64; 4]>,
     pub prefs: Arc<Mutex<Prefs>>,
-    /// The global shortcut registered for each capture mode.
     pub shortcuts: Mutex<Vec<(Mode, ShortcutId)>>,
 }
 
@@ -40,8 +30,6 @@ fn register(hub: &Hub, mode: Mode, shortcut: Shortcut) -> Result<ShortcutId, Sho
     hub.root.register_shortcut_named(shortcut, format!("glimp.{mode:?}").to_lowercase(), mode.title(), move |_, _| start(mode))
 }
 
-/// Registers the shortcuts in the preferences. Call on the app thread once it runs. Returns the
-/// modes whose shortcut couldn't be registered (another app holds it, say).
 pub fn register_shortcuts() -> Vec<(Mode, ShortcutError)> {
     let Some(hub) = get() else { return Vec::new() };
     let prefs = prefs();
@@ -57,8 +45,6 @@ pub fn register_shortcuts() -> Vec<(Mode, ShortcutError)> {
     failed
 }
 
-/// Replaces `mode`'s shortcut. The new one is registered before the old one is released, so a
-/// refused shortcut (one another app holds) leaves the old one working.
 pub fn set_shortcut(mode: Mode, next: Option<&Shortcut>) -> Result<(), ShortcutError> {
     let Some(hub) = get() else { return Ok(()) };
     let new_id = next.map(|shortcut| register(hub, mode, shortcut.clone())).transpose()?;
@@ -75,33 +61,21 @@ pub fn set_shortcut(mode: Mode, next: Option<&Shortcut>) -> Result<(), ShortcutE
 
 static HUB: OnceLock<Hub> = OnceLock::new();
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-/// How long a pick is watched for (see `watch`) before it falls back to a screenshot on release.
 const WATCH_LIMIT: Duration = Duration::from_secs(30);
 static SESSION: AtomicU64 = AtomicU64::new(0);
-/// Whether the pickers are up, and whether they are picking a window rather than an area.
 static PICKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static PICKING_WINDOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// Whether the pick is for a scrolling capture, which has no window to switch to.
 static PICKING_SCROLL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// The pick whose scrolling capture is running; zero when none is.
 static SCROLL: AtomicU64 = AtomicU64::new(0);
-/// What the running scrolling capture has been asked to do: one of the three below.
 static SCROLL_ASKED: AtomicU8 = AtomicU8::new(SCROLL_RUN);
 const SCROLL_RUN: u8 = 0;
 const SCROLL_FINISH: u8 = 1;
 const SCROLL_CANCEL: u8 = 2;
-/// How often a scrolling capture looks for a new frame while the screen is still.
 const SCROLL_POLL: Duration = Duration::from_millis(4);
-/// How often the picker is told how tall the capture has grown.
 const SCROLL_REPORT: Duration = Duration::from_millis(80);
-/// Whether the running scrolling capture is doing the scrolling itself.
 static SCROLL_AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// How often it scrolls then, and how far each time as a share of the area's height (kept
-/// between 2 and 12 points): about half a height a second, slow enough to read along and
-/// stop at a chosen line, in steps small enough to look smooth.
 const AUTO_EVERY: Duration = Duration::from_millis(16);
 const AUTO_STEP: f64 = 0.008;
-/// Scrolled for this long with nothing moving, the content is at its end, and so is the capture.
 const AUTO_END: Duration = Duration::from_millis(900);
 
 pub fn install(hub: Hub) {
@@ -116,27 +90,22 @@ pub fn prefs() -> Prefs {
     get().map(|h| h.prefs.lock().unwrap_or_else(|e| e.into_inner()).clone()).unwrap_or_default()
 }
 
-/// Confirms, in the toast, something the user asked for. Safe to call from any thread.
 pub fn toast_done(text: String) {
     toast::show(toast::Kind::Done, text);
 }
 
-/// Says, in the toast, what went wrong. Safe to call from any thread.
 pub fn toast_error(text: String) {
     toast::show(toast::Kind::Error, text);
 }
 
-/// After Settings recorded a shortcut: the menu bar menu shows it.
 pub fn shortcuts_changed(prefs: &Prefs) {
     crate::surfaces::tray::refresh(prefs);
 }
 
-/// Begin a capture. Safe to call from any thread.
 pub fn start(mode: Mode) {
     let Some(hub) = get() else { return };
     crate::diag::trace::mark_with(|| format!("start {mode:?}"));
     if !platform::permission::has_capture_permission() {
-        // The first call shows the system prompt; later ones do nothing, so also open Settings.
         if !platform::permission::request_capture_permission() {
             hub.root.update(|s, _| s.permission = false);
             hub.root.open();
@@ -144,7 +113,6 @@ pub fn start(mode: Mode) {
         }
         return;
     }
-    // A scrolling capture still running is dropped: its picker is needed, or in the way.
     if SCROLL.load(Ordering::Relaxed) != 0 {
         cancel_pick();
     }
@@ -162,11 +130,7 @@ pub fn start(mode: Mode) {
             }
         }
         Mode::Area | Mode::Region | Mode::Window | Mode::Scrolling => {
-            // Read once per capture: the pickers hit-test against this snapshot, so what is
-            // highlighted is what was on screen when the capture began.
             let windows = platform::screen::window_list();
-            // Area captures on release, exactly where dragged; Region snaps, then waits to be
-            // adjusted, and so does the area of a scrolling capture.
             let region = matches!(mode, Mode::Region | Mode::Scrolling);
             let (snap, adjust, padding) = { let p = prefs(); (region && p.snap_area, region, p.area_padding) };
             let session = SESSION.fetch_add(1, Ordering::Relaxed) + 1;
@@ -175,7 +139,6 @@ pub fn start(mode: Mode) {
             PICKING_SCROLL.store(mode == Mode::Scrolling, Ordering::Relaxed);
             for (picker, display) in hub.pickers.iter().zip(&hub.displays) {
                 let local = crate::picker::windows_on(&windows, *display);
-                // Urgent: the picker's first frame is drawn now, not at the display's next turn.
                 picker.update_urgent(move |p, _| {
                     p.begin(mode, local);
                     (p.snap, p.adjust, p.padding, p.session) = (snap, adjust, padding, session);
@@ -185,17 +148,10 @@ pub fn start(mode: Mode) {
                     picker.after_presented(|_, outcome, _| crate::diag::trace::mark_with(|| format!("picker presented ({})", outcome.is_presented())));
                 }
             }
-            // One key owner, even with several full-display surfaces.
             if let Some(first) = hub.pickers.first() {
                 first.request_keys();
             }
             crate::diag::trace::mark("  pickers asked to show");
-            // While the pointer travels to where the selection starts: begin watching the
-            // displays, so the capture is a copy out of the newest frame the moment the drag is
-            // let go, not a screenshot asked for then (`watch`). A snapping pick also reads
-            // each display's first frame for the lines inside apps worth snapping to. The
-            // pickers are left out of what is watched, as of every capture. Picking a window
-            // needs none of it: a window is captured by itself, not off a display.
             if mode == Mode::Window {
                 return;
             }
@@ -205,12 +161,7 @@ pub fn start(mode: Mode) {
     }
 }
 
-/// Watches the displays for pick `session`, off this thread, and gives each of `snapping`'s
-/// pickers the lines on its display.
 fn watch_pick(session: u64, snapping: Vec<(OverlayHandle<Picker>, [f64; 4])>) {
-    // A picker left open (a region waiting to be adjusted, say) shouldn't keep the screen
-    // streaming: after a while its capture is a screenshot again. A scrolling capture lives
-    // off the stream, and ends it itself.
     let _ = rune::task::spawn_after("glimp.watch-limit", WATCH_LIMIT, move || {
         if SCROLL.load(Ordering::Relaxed) != session {
             crate::capture::watch::end(session);
@@ -224,7 +175,6 @@ fn watch_pick(session: u64, snapping: Vec<(OverlayHandle<Picker>, [f64; 4])>) {
             }
             let map = match crate::capture::watch::luma(display, Duration::from_millis(600)) {
                 Some((w, h, scale, luma)) => Some(crate::picker::snap::EdgeMap::from_luma(w, h, scale, luma)),
-                // No frame came: one look at the screen, as a screenshot.
                 None => platform::screen::capture_rect(display).ok().map(|shot| crate::picker::snap::EdgeMap::from_shot(&shot)),
             };
             if let Some(map) = map.map(Arc::new) {
@@ -236,36 +186,28 @@ fn watch_pick(session: u64, snapping: Vec<(OverlayHandle<Picker>, [f64; 4])>) {
                 });
             }
         }
-        // A pick that ended, or went to picking a window, before the watch began must not
-        // leave it running.
         if SESSION.load(Ordering::Relaxed) != session || !PICKING.load(Ordering::Relaxed) || PICKING_WINDOW.load(Ordering::Relaxed) {
             crate::capture::watch::end(session);
         }
     });
 }
 
-/// Take the pickers off the screen.
 fn hide_pickers() {
     let Some(hub) = get() else { return };
     PICKING.store(false, Ordering::Relaxed);
     for picker in &hub.pickers {
-        // Clear it before it hides: a hidden picker keeps its last frame and shows it for a
-        // moment when it's next revealed, so that frame must not hold the old selection.
         picker.update(|p, _| p.reset());
-        // A scrolling capture had it let presses through.
         picker.set_input(OverlayInput::All);
         picker.hide();
     }
 }
 
 pub fn cancel_pick() {
-    // A scrolling capture under way ends with the pick, and delivers nothing.
     SCROLL_ASKED.store(SCROLL_CANCEL, Ordering::Relaxed);
     hide_pickers();
     crate::capture::watch::end_any();
 }
 
-/// A picker began a new selection: the others drop theirs.
 pub fn picker_started(display: [f64; 4]) {
     let Some(hub) = get() else { return };
     for (picker, d) in hub.pickers.iter().zip(&hub.displays) {
@@ -275,8 +217,6 @@ pub fn picker_started(display: [f64; 4]) {
     }
 }
 
-/// The padding was changed from the picker's bar: every picker takes it, and it's kept for
-/// next time.
 pub fn set_area_padding(points: f32) {
     let Some(hub) = get() else { return };
     for picker in &hub.pickers {
@@ -285,7 +225,6 @@ pub fn set_area_padding(points: f32) {
     hub.root.update(move |s, _| crate::settings::change(s, |p| p.area_padding = points));
 }
 
-/// Return: capture the waiting selection, on whichever display it is.
 pub fn confirm_pick() {
     let Some(hub) = get() else { return };
     for picker in &hub.pickers {
@@ -293,7 +232,6 @@ pub fn confirm_pick() {
     }
 }
 
-/// Arrow keys: move the waiting selection.
 pub fn nudge_pick(d: [f32; 2]) {
     let Some(hub) = get() else { return };
     for picker in &hub.pickers {
@@ -301,18 +239,14 @@ pub fn nudge_pick(d: [f32; 2]) {
     }
 }
 
-/// Switch every picker between dragging an area and clicking a window (Space, as in macOS).
 pub fn toggle_window_mode() {
     let Some(hub) = get() else { return };
-    // A scrolling capture has no window to switch to: there Space stops and starts its
-    // scrolling by itself, once it runs.
     if PICKING_SCROLL.load(Ordering::Relaxed) {
         return set_autoscroll(!SCROLL_AUTO.load(Ordering::Relaxed));
     }
     for picker in &hub.pickers {
         picker.update(|p, _| p.toggle_window_mode());
     }
-    // The displays are watched while an area is picked, not while a window is (see `start`).
     if PICKING_WINDOW.fetch_xor(true, Ordering::Relaxed) {
         watch_pick(SESSION.load(Ordering::Relaxed), Vec::new());
     } else {
@@ -320,7 +254,6 @@ pub fn toggle_window_mode() {
     }
 }
 
-/// The window picker's answer.
 pub fn finish_window(id: u32) {
     cancel_pick();
     worker("glimp.capture", move || match platform::screen::capture_window(id) {
@@ -329,7 +262,6 @@ pub fn finish_window(id: u32) {
     });
 }
 
-/// Open an image file in the editor (`--open`, or Open With in Finder).
 pub fn open_image_at(path: std::path::PathBuf) {
     worker("glimp.open", move || match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|bytes| platform::image::decode_image(&bytes)) {
         Ok(shot) => {
@@ -340,7 +272,6 @@ pub fn open_image_at(path: std::path::PathBuf) {
     });
 }
 
-/// The picker's answer: `area` in global points.
 pub fn finish_pick(area: [f64; 4], mode: Mode) {
     hide_pickers();
     capture(area, mode);
@@ -350,8 +281,6 @@ fn capture(area: [f64; 4], mode: Mode) {
     let _ = mode;
     crate::diag::trace::mark("capture begins");
     worker("glimp.capture", move || {
-        // Out of the frame the pick has been watching, when there is one; a screenshot if not
-        // (a fullscreen capture has no pick, and a stream can have stopped).
         let shot = match crate::capture::watch::grab(area) {
             Some(shot) => {
                 crate::diag::trace::mark("  taken from the live frame");
@@ -371,9 +300,6 @@ fn capture(area: [f64; 4], mode: Mode) {
     });
 }
 
-/// The picker on `display` has an area to capture as it scrolls: `area`, in global points.
-/// That picker stays up to mark the area and hold Done and Cancel, and from here on takes the
-/// pointer only on its bar, so scrolling reaches what is under it. The others go.
 pub fn begin_scroll(area: [f64; 4], display: [f64; 4]) {
     let Some(hub) = get() else { return };
     let session = SESSION.load(Ordering::Relaxed);
@@ -395,9 +321,6 @@ pub fn begin_scroll(area: [f64; 4], display: [f64; 4]) {
     worker("glimp.scroll", move || scroll(session, area, picker));
 }
 
-/// Turns on or off the running scrolling capture doing the scrolling itself. Scrolling another
-/// app's window is sending it input, which macOS allows only to apps given Accessibility
-/// access; without it this asks for it and stays off.
 pub fn set_autoscroll(on: bool) {
     let Some(hub) = get() else { return };
     if SCROLL.load(Ordering::Relaxed) == 0 {
@@ -418,27 +341,19 @@ pub fn set_autoscroll(on: bool) {
     }
 }
 
-/// Done: the scrolling capture ends, and what it has is delivered.
 pub fn finish_scroll() {
     SCROLL_ASKED.store(SCROLL_FINISH, Ordering::Relaxed);
 }
 
-/// Runs the scrolling capture of pick `session`: reads `area` frame by frame for as long as it
-/// is wanted, joining each frame to the rest, and delivers the result. Runs on a worker.
 fn scroll(session: u64, area: [f64; 4], picker: OverlayHandle<Picker>) {
-    // The pick has usually been watching the displays; one left waiting a long time hasn't.
     if !crate::capture::watch::active() {
         crate::capture::watch::begin(session);
-        // Not with a menu bar in the area, where the stream's own indicator would show.
         crate::capture::watch::selection(area);
     }
     let mut stitcher: Option<crate::capture::scroll::Stitcher> = None;
     let (mut seen, mut failed) = (0, 0);
     let mut settled = false;
-    // What the picker was last told, and when.
     let mut told = (0.0, false, Instant::now());
-    // Scrolling automatically: where, how far a time, when it last did, and when anything
-    // last moved.
     let centre = (area[0] + area[2] / 2.0, area[1] + area[3] / 2.0);
     let step = (area[3] * AUTO_STEP).round().clamp(2.0, 12.0) as i32;
     let (mut auto, mut scrolled, mut moved) = (false, Instant::now(), Instant::now());
@@ -452,7 +367,6 @@ fn scroll(session: u64, area: [f64; 4], picker: OverlayHandle<Picker>) {
         }
         if SCROLL_AUTO.load(Ordering::Relaxed) {
             if !std::mem::replace(&mut auto, true) {
-                // A scroll goes to what is under the pointer, which was last on the bar.
                 platform::pointer::move_pointer(centre);
                 moved = Instant::now();
             }
@@ -472,8 +386,6 @@ fn scroll(session: u64, area: [f64; 4], picker: OverlayHandle<Picker>) {
                 std::thread::sleep(SCROLL_POLL);
                 continue;
             }
-            // No stream to read (the area takes in a menu bar, or the stream stopped):
-            // screenshots, one after another. Slower, and the same result.
             crate::capture::watch::Fresh::Gone => {
                 if !std::mem::replace(&mut settled, true) {
                     crate::capture::watch::end_any();
@@ -513,8 +425,6 @@ fn scroll(session: u64, area: [f64; 4], picker: OverlayHandle<Picker>) {
         if step == crate::capture::scroll::Step::Full {
             break SCROLL_FINISH;
         }
-        // Tell the picker how far it has got: at once when it loses or finds its place, and
-        // a few times a second as it grows.
         let height = stitcher.as_ref().map_or(0.0, crate::capture::scroll::Stitcher::point_height);
         let lost = match step {
             crate::capture::scroll::Step::Lost => true,
@@ -535,7 +445,6 @@ fn scroll(session: u64, area: [f64; 4], picker: OverlayHandle<Picker>) {
     if asked != SCROLL_FINISH {
         return;
     }
-    // Unless another pick has begun since, and has the pickers.
     if SESSION.load(Ordering::Relaxed) == session {
         hide_pickers();
     }
@@ -548,16 +457,12 @@ fn scroll(session: u64, area: [f64; 4], picker: OverlayHandle<Picker>) {
     }
 }
 
-/// Runs `work` off the app thread, on one of Rune's task threads: they are kept between
-/// tasks, so a capture doesn't wait for a thread to be made.
 fn worker(name: &'static str, work: impl FnOnce() + Send + 'static) {
     if let Err(err) = rune::task::spawn(name, || platform::pooled(work)) {
         toast::show(toast::Kind::Error, format!("Couldn't start: {err}"));
     }
 }
 
-/// A capture failed. If that is because Screen Recording access was taken away while Glimp ran,
-/// say so where it can be fixed; otherwise show `message`.
 fn capture_failed(message: String) {
     if platform::permission::capture_permission_lost() {
         if let Some(hub) = get() {
@@ -570,12 +475,6 @@ fn capture_failed(message: String) {
     }
 }
 
-/// A finished capture: show it, then copy and save it, as the preferences say. Runs on a worker.
-///
-/// The thumbnail goes up first, made straight from the pixels, because it is what tells the
-/// person the capture happened. Encoding follows on this thread while it is already on screen:
-/// the PNG for the clipboard, and beside it on another thread the file's format when that
-/// isn't PNG (HEIC and AVIF take tens of milliseconds).
 fn deliver(shot: Shot) {
     let Some(hub) = get() else { return };
     crate::diag::trace::mark_with(|| format!("captured {}×{}", shot.width, shot.height));
@@ -586,7 +485,6 @@ fn deliver(shot: Shot) {
         let item = Item::new(id, shot.clone());
         hub.quick.update_urgent(move |q, tx| {
             q.push(item);
-            // Not caused by input in the overlay, so ask for the card's entrance to animate.
             tx.animated();
         });
         hub.quick.show();
@@ -594,13 +492,9 @@ fn deliver(shot: Shot) {
             hub.quick.after_presented(|_, outcome, _| crate::diag::trace::mark_with(|| format!("thumbnail presented ({})", outcome.is_presented())));
         }
     }
-    // A card has a file, so it can be dragged out: in the chosen folder when saving
-    // automatically, otherwise in the cache until the user saves it. With neither a card nor
-    // automatic saving there is nothing a file would be for.
     let (dir, saved) = if prefs.save_after_capture { (prefs.save_dir.clone(), true) } else { (platform::paths::cache_dir(), false) };
     let wants_file = saved || quick;
     let file_is_png = prefs.format == Format::Png;
-    // The clipboard always gets PNG, and so does a card, to copy and to stand in for its pixels.
     let wants_png = prefs.copy_after_capture || quick || (wants_file && file_is_png);
     let written = std::thread::scope(|scope| {
         let other = (wants_file && !file_is_png).then(|| scope.spawn(|| shot.encode(prefs.format)));
@@ -655,7 +549,6 @@ fn deliver(shot: Shot) {
     });
     drop(shot);
     if quick {
-        // The card's own copy of the pixels goes once it has had its moment to be annotated.
         let _ = rune::task::spawn_after("glimp.release-pixels", crate::surfaces::quick::KEEP_PIXELS, move || {
             if let Some(hub) = get() {
                 hub.quick.update_if(move |q, _| {
@@ -669,18 +562,14 @@ fn deliver(shot: Shot) {
     } else if written == Some(true) {
         toast::show(toast::Kind::Done, "Saved".into());
     }
-    // The thumbnail's window may be new: have it in the listing for the next capture. A little
-    // later, once the window is up and at its level, so the listing has it as it will be.
     let _ = rune::task::spawn_after("glimp.relist", Duration::from_millis(400), || {
         let _ = platform::screen::refresh_listing();
     });
 }
 
-/// Hide the quick-access overlay once its last card is gone. Called from the overlay's thread.
 pub fn quick_emptied() {
     if let Some(hub) = get() {
         let quick = hub.quick.clone();
-        // Let the last card's exit transition finish first.
         let _ = rune::task::spawn_after("glimp.quick-hide", Duration::from_millis(280), move || {
             quick.update_if(move |q, _| {
                 if q.items.is_empty() {
@@ -694,18 +583,13 @@ pub fn quick_emptied() {
     }
 }
 
-/// Open `shot` in the annotation editor, sized to it.
 pub fn open_editor(shot: Shot) {
     open_editor_titled(shot, format!("Capture {}", platform::clock_time()));
 }
 
-/// Open `shot` in the editor with the window titled `title` (HIG › Toolbars: a concise title
-/// that says what the window holds, never the app's name).
 pub fn open_editor_titled(shot: Shot, title: String) {
     let Some(hub) = get() else { return };
     let size = editor::window_size_for(shot.point_size());
-    // While the editor is open Glimp is an ordinary app, with a Dock icon and a menu bar, so
-    // every toolbar command also has a menu command.
     hub.root.set_dock_icon(true);
     hub.editor.open();
     hub.editor.update(move |e, tx| {
@@ -716,7 +600,6 @@ pub fn open_editor_titled(shot: Shot, title: String) {
     hub.editor.focus();
 }
 
-/// The editor closed: back to living in the menu bar alone.
 pub fn editor_closed() {
     if let Some(hub) = get() {
         hub.root.set_dock_icon(false);
@@ -726,7 +609,6 @@ pub fn editor_closed() {
 pub fn open_settings() {
     if let Some(hub) = get() {
         hub.root.open();
-        // Titled after the pane it reopens on (HIG › Settings).
         hub.root.update(|s, tx| {
             let pane = s.pane;
             crate::settings::show_pane(s, pane, tx);

@@ -1,13 +1,7 @@
-//! Annotations: what the editor draws over a capture, and the geometry both the on-screen
-//! preview and the full-resolution export are built from, so the two always agree.
-//!
-//! All coordinates are image points (pixels divided by the capture's scale), top-left origin.
-
 use crate::capture::shot::Shot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
-    /// Pick, move, resize and delete what is already drawn.
     Select,
     Crop,
     Arrow,
@@ -20,7 +14,6 @@ pub enum Tool {
     Counter,
     Pixelate,
     Blur,
-    /// Dims everything outside the dragged region.
     Spotlight,
 }
 
@@ -59,7 +52,6 @@ impl Tool {
         }
     }
 
-    /// The key that selects the tool, shown in its tooltip.
     pub fn key(self) -> char {
         match self {
             Tool::Select => 'v',
@@ -82,17 +74,14 @@ impl Tool {
         Tool::ALL.into_iter().find(|t| t.key() == c.to_ascii_lowercase())
     }
 
-    /// Tools whose shape is the rectangle between two points.
     pub fn is_box(self) -> bool {
         matches!(self, Tool::Rect | Tool::Ellipse | Tool::Highlight | Tool::Pixelate | Tool::Blur | Tool::Spotlight)
     }
 
-    /// Whether Fill applies.
     pub fn can_fill(self) -> bool {
         matches!(self, Tool::Rect | Tool::Ellipse)
     }
 
-    /// Drawing order: redactions lie under the spotlight's dimming, and marks sit on top.
     pub fn layer(self) -> u8 {
         match self {
             Tool::Pixelate | Tool::Blur => 0,
@@ -102,7 +91,6 @@ impl Tool {
     }
 }
 
-/// The marker colours: the system palette, plus black and white.
 pub const PALETTE: [(&str, [u8; 3]); 8] = [
     ("Red", [0xFF, 0x3B, 0x30]),
     ("Orange", [0xFF, 0x95, 0x00]),
@@ -114,19 +102,13 @@ pub const PALETTE: [(&str, [u8; 3]); 8] = [
     ("White", [0xFF, 0xFF, 0xFF]),
 ];
 
-/// Stroke weights, in image points.
 pub const WIDTHS: [f32; 3] = [2.0, 4.0, 7.0];
 
-/// The highlighter's opacity.
 pub const HIGHLIGHT_ALPHA: f32 = 0.38;
-/// The side of one pixelation cell, in image points.
 pub const PIXEL_CELL: f32 = 10.0;
-/// How dark the spotlight makes everything outside it.
 pub const SPOTLIGHT_DIM: f32 = 0.55;
-/// The blur's strength, in image points.
 pub const BLUR_RADIUS: f32 = 7.0;
 
-/// Which end of an annotation a resize handle moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grab {
     A,
@@ -136,17 +118,13 @@ pub enum Grab {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Annotation {
     pub tool: Tool,
-    /// Two-point tools: the drag's start and end. Text and Counter: `a` is the anchor.
     pub a: [f32; 2],
     pub b: [f32; 2],
-    /// Pen only: the stroke.
     pub points: Vec<[f32; 2]>,
     pub color: [u8; 3],
     pub width: f32,
     pub text: String,
-    /// Counter only.
     pub number: u32,
-    /// Rectangle and Ellipse: solid instead of outlined.
     pub filled: bool,
 }
 
@@ -155,12 +133,10 @@ impl Annotation {
         Annotation { tool, a: at, b: at, points: if tool == Tool::Pen { vec![at] } else { Vec::new() }, color, width, text: String::new(), number: 0, filled: false }
     }
 
-    /// `[x, y, w, h]` spanned by the two points.
     pub fn rect(&self) -> [f32; 4] {
         rect_of(self.a, self.b)
     }
 
-    /// Whether the annotation is too small to be anything but a stray click.
     pub fn is_degenerate(&self) -> bool {
         match self.tool {
             Tool::Text => self.text.trim().is_empty(),
@@ -174,17 +150,14 @@ impl Annotation {
         }
     }
 
-    /// The text size for a Text annotation, from the stroke weight.
     pub fn font_size(&self) -> f32 {
         12.0 + self.width * 3.0
     }
 
-    /// A counter badge's radius.
     pub fn counter_radius(&self) -> f32 {
         9.0 + self.width * 1.5
     }
 
-    /// The smallest rectangle around everything the annotation draws.
     pub fn bounds(&self) -> [f32; 4] {
         match self.tool {
             Tool::Pen => {
@@ -207,8 +180,6 @@ impl Annotation {
         }
     }
 
-    /// Whether a press at `p` lands on the annotation, within `slop` points. Outlines are hit
-    /// on their stroke, not their empty middle, so what is behind them stays reachable.
     pub fn hit(&self, p: [f32; 2], slop: f32) -> bool {
         let reach = self.width / 2.0 + slop;
         match self.tool {
@@ -239,8 +210,6 @@ impl Annotation {
         }
     }
 
-    /// Where the resize handles sit: both ends of a line, the four corners of a box, and none
-    /// for marks that only move.
     pub fn handles(&self) -> Vec<[f32; 2]> {
         match self.tool {
             Tool::Arrow | Tool::Line => vec![self.a, self.b],
@@ -252,8 +221,6 @@ impl Annotation {
         }
     }
 
-    /// Take hold of handle `i` (an index into `handles`): returns which point now follows the
-    /// pointer. A box is re-anchored so the opposite corner stays put.
     pub fn grab(&mut self, i: usize) -> Grab {
         if self.tool.is_box() {
             let corners = self.handles();
@@ -275,14 +242,12 @@ impl Annotation {
     }
 }
 
-/// The distance from `p` to the segment `a`–`b`.
 pub fn segment_dist(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     let (ab, ap) = ([b[0] - a[0], b[1] - a[1]], [p[0] - a[0], p[1] - a[1]]);
     let t = ((ap[0] * ab[0] + ap[1] * ab[1]) / (ab[0] * ab[0] + ab[1] * ab[1]).max(1e-6)).clamp(0.0, 1.0);
     dist(p, [a[0] + ab[0] * t, a[1] + ab[1] * t])
 }
 
-/// Shift held: lines snap to 45° steps, boxes become squares.
 pub fn constrain(tool: Tool, a: [f32; 2], p: [f32; 2]) -> [f32; 2] {
     let (dx, dy) = (p[0] - a[0], p[1] - a[1]);
     if tool.is_box() {
@@ -296,8 +261,6 @@ pub fn constrain(tool: Tool, a: [f32; 2], p: [f32; 2]) -> [f32; 2] {
     }
 }
 
-/// `rect` (image points) as whole device pixels inside the image: `[x, y, w, h]`, or `None`
-/// when nothing of it is on the image.
 pub fn pixel_rect(shot: &Shot, rect: [f32; 4]) -> Option<[usize; 4]> {
     let x0 = (rect[0] * shot.scale).round().clamp(0.0, shot.width as f32) as usize;
     let y0 = (rect[1] * shot.scale).round().clamp(0.0, shot.height as f32) as usize;
@@ -306,12 +269,6 @@ pub fn pixel_rect(shot: &Shot, rect: [f32; 4]) -> Option<[usize; 4]> {
     (x1 > x0 && y1 > y0).then_some([x0, y0, x1 - x0, y1 - y0])
 }
 
-/// Divides a window's sum by the window's width, `2r + 1`, rounding down as `/` does.
-///
-/// A blur divides once per channel per pixel per pass, 24 times a pixel in all, and a hardware
-/// divide is the slowest thing in the loop; multiplying by a fixed-point reciprocal gives the
-/// same answer for every sum a window up to 127 wide can hold (255 × 127), which covers a
-/// 7 pt blur up to a 9× display. Wider windows divide.
 #[derive(Clone, Copy)]
 struct Mean {
     window: u32,
@@ -332,8 +289,6 @@ impl Mean {
     }
 }
 
-/// One box-blur pass along the rows of `w`-wide RGBA: each pixel becomes the mean of the
-/// `2r + 1` around it, the window's ends clamped to the row's edge pixels.
 fn blur_rows(src: &[u8], dst: &mut [u8], w: usize, r: usize) {
     let mean = Mean::over(r);
     for (row, out) in src.chunks_exact(w * 4).zip(dst.chunks_exact_mut(w * 4)) {
@@ -356,9 +311,6 @@ fn blur_rows(src: &[u8], dst: &mut [u8], w: usize, r: usize) {
     }
 }
 
-/// The same pass down the columns. It keeps one running sum per column and moves all of them
-/// a row at a time, so memory is read and written in order, a row after a row, rather than
-/// striding down each column in turn through an image far larger than the cache.
 fn blur_columns(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize) {
     let mean = Mean::over(r);
     let stride = w * 4;
@@ -380,8 +332,6 @@ fn blur_columns(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize) {
     }
 }
 
-/// The pixels under `rect`, blurred: `([x, y, w, h] in device pixels, RGBA)`. Three box passes
-/// each way approximate a Gaussian.
 pub fn blurred(shot: &Shot, rect: [f32; 4]) -> Option<([usize; 4], Vec<u8>)> {
     let [x, y, w, h] = pixel_rect(shot, rect)?;
     let stride = shot.width as usize * 4;
@@ -406,12 +356,9 @@ pub fn rect_of(a: [f32; 2], b: [f32; 2]) -> [f32; 4] {
     [a[0].min(b[0]), a[1].min(b[1]), (a[0] - b[0]).abs(), (a[1] - b[1]).abs()]
 }
 
-/// An arrow from `a` to `b`: where the shaft ends (inside the head, so its round cap never
-/// pokes through the tip) and the head's three corners.
 pub fn arrow(a: [f32; 2], b: [f32; 2], width: f32) -> ([f32; 2], [[f32; 2]; 3]) {
     let len = dist(a, b).max(0.001);
     let (ux, uy) = ((b[0] - a[0]) / len, (b[1] - a[1]) / len);
-    // The head grows with the stroke but never swallows a short arrow.
     let head = (width * 4.5 + 4.0).min(len * 0.6);
     let half = head * 0.42;
     let base = [b[0] - ux * head, b[1] - uy * head];
@@ -419,7 +366,6 @@ pub fn arrow(a: [f32; 2], b: [f32; 2], width: f32) -> ([f32; 2], [[f32; 2]; 3]) 
     (shaft_end, [b, [base[0] - uy * half, base[1] + ux * half], [base[0] + uy * half, base[1] - ux * half]])
 }
 
-/// A closed polyline around the ellipse inscribed in `[x, y, w, h]`.
 pub fn ellipse([x, y, w, h]: [f32; 4], segments: usize) -> Vec<[f32; 2]> {
     let (cx, cy, rx, ry) = (x + w / 2.0, y + h / 2.0, w / 2.0, h / 2.0);
     (0..=segments)
@@ -430,20 +376,16 @@ pub fn ellipse([x, y, w, h]: [f32; 4], segments: usize) -> Vec<[f32; 2]> {
         .collect()
 }
 
-/// A closed polyline around a rectangle.
 pub fn rect_outline([x, y, w, h]: [f32; 4]) -> Vec<[f32; 2]> {
     vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]
 }
 
-/// A pixelation region snapped to whole cells and kept inside the image, as
-/// `(x, y, columns, rows)` with `x`, `y` in image points.
 pub fn pixel_grid(rect: [f32; 4], image: (f32, f32)) -> (f32, f32, u32, u32) {
     let x = rect[0].clamp(0.0, image.0);
     let y = rect[1].clamp(0.0, image.1);
     let w = (rect[0] + rect[2]).clamp(0.0, image.0) - x;
     let h = (rect[1] + rect[3]).clamp(0.0, image.1) - y;
     let (x, y) = (x.floor(), y.floor());
-    // Round to the nearest whole cell, then drop any cell that would cross the image's edge.
     let fit = |from: f32, len: f32, limit: f32| {
         let mut n = (len / PIXEL_CELL).round().max(0.0) as u32;
         while n > 0 && from + n as f32 * PIXEL_CELL > limit + 0.01 {
@@ -454,7 +396,6 @@ pub fn pixel_grid(rect: [f32; 4], image: (f32, f32)) -> (f32, f32, u32, u32) {
     (x, y, fit(x, w, image.0), fit(y, h, image.1))
 }
 
-/// The average colour of each pixelation cell: `columns * rows` RGBA values, row-major.
 pub fn mosaic(shot: &Shot, rect: [f32; 4]) -> (f32, f32, u32, u32, Vec<u8>) {
     let (x, y, cols, rows) = pixel_grid(rect, shot.point_size());
     let cell = (PIXEL_CELL * shot.scale).max(1.0);
@@ -486,8 +427,6 @@ pub fn mosaic(shot: &Shot, rect: [f32; 4]) -> (f32, f32, u32, u32, Vec<u8>) {
 mod tests {
     use super::*;
 
-    /// The blur as it is defined, one pixel and one channel at a time with a plain divide: what
-    /// the fast passes have to match exactly.
     fn box_pass_reference(src: &[u8], dst: &mut [u8], w: usize, h: usize, r: usize, horizontal: bool) {
         let (lines, len) = if horizontal { (h, w) } else { (w, h) };
         let at = |line: usize, i: usize| if horizontal { (line * w + i) * 4 } else { (i * w + line) * 4 };
@@ -504,8 +443,6 @@ mod tests {
 
     #[test]
     fn the_fast_blur_passes_match_the_definition_exactly() {
-        // Noise, so every sum and every rounding is exercised; radii past the image's size and
-        // past the reciprocal's range too.
         let (w, h) = (37usize, 23usize);
         let mut seed = 0x2545_F491u32;
         let src: Vec<u8> = (0..w * h * 4)
@@ -525,7 +462,6 @@ mod tests {
             box_pass_reference(&src, &mut slow, w, h, r, false);
             assert_eq!(fast, slow, "columns, radius {r}");
         }
-        // The largest sum a window can hold divides exactly as well.
         for r in 1..=63 {
             let mean = Mean::over(r);
             for sum in [0, 1, mean.window - 1, mean.window, 255 * mean.window - 1, 255 * mean.window] {
@@ -570,7 +506,6 @@ mod tests {
 
     #[test]
     fn mosaic_averages_each_cell() {
-        // 40×20 px at 2×: 20×10 pt, so two 10 pt cells side by side. Left half black, right white.
         let mut px = Vec::new();
         for _ in 0..20 {
             for x in 0..40 {
@@ -625,7 +560,7 @@ mod tests {
     fn grabbing_a_corner_pins_the_opposite_one() {
         let mut r = boxed(Tool::Rect, [10.0, 10.0], [110.0, 90.0]);
         assert_eq!(r.handles().len(), 4);
-        let grab = r.grab(0); // top-left
+        let grab = r.grab(0);
         r.set_point(grab, [30.0, 40.0]);
         assert_eq!(r.rect(), [30.0, 40.0, 80.0, 50.0], "the bottom-right corner stayed at (110, 90)");
         let mut arrow = boxed(Tool::Arrow, [0.0, 0.0], [50.0, 0.0]);
@@ -647,7 +582,6 @@ mod tests {
 
     #[test]
     fn blur_smooths_an_edge_and_keeps_flat_areas_flat() {
-        // Left half black, right half white.
         let mut px = Vec::new();
         for _ in 0..40 {
             for x in 0..80 {

@@ -1,12 +1,9 @@
-//! Prepared editor states for headless snapshots (`--scene`) and `--render-demo`.
-
 use crate::capture::shot::Shot;
 
 use super::annot::{Annotation, PALETTE, Tool, WIDTHS};
 use super::render::Backdrop;
 use super::{Editor, Pop, export, init};
 
-/// The demo session exported to an image: the export path, end to end, without a screen.
 pub fn render_demo() -> Result<Shot, String> {
     let mut e = init();
     demo(&mut e);
@@ -14,7 +11,6 @@ pub fn render_demo() -> Result<Shot, String> {
     export(&shot, &doc)
 }
 
-/// The demo with a background, for checking that the editor and the export agree on it.
 pub fn render_demo_backdrop() -> Result<Shot, String> {
     let mut e = init();
     demo_backdrop(&mut e);
@@ -22,7 +18,6 @@ pub fn render_demo_backdrop() -> Result<Shot, String> {
     export(&shot, &doc)
 }
 
-/// A sample session for snapshots: a gradient "capture" with one of each annotation.
 pub fn demo(s: &mut Editor) {
     let (w, h) = (1280u32, 800u32);
     let mut px = Vec::with_capacity((w * h * 4) as usize);
@@ -60,27 +55,23 @@ pub fn demo(s: &mut Editor) {
     s.undo_stack.clear();
 }
 
-/// The demo with the ellipse selected.
 pub fn demo_select(s: &mut Editor) {
     demo(s);
     s.set_tool(Tool::Select);
     s.selected = s.doc.items.iter().position(|a| a.tool == Tool::Ellipse);
 }
 
-/// The demo with the Style popover open.
 pub fn demo_style(s: &mut Editor) {
     demo(s);
     s.popover = Some(Pop::Style);
 }
 
-/// The demo part-way through a crop.
 pub fn demo_crop(s: &mut Editor) {
     demo(s);
     s.set_tool(Tool::Crop);
     s.crop_draft = Some([40.0, 20.0, 400.0, 260.0]);
 }
 
-/// The demo cropped, spotlit and set on a background.
 pub fn demo_backdrop(s: &mut Editor) {
     demo(s);
     let mut spot = Annotation::new(Tool::Spotlight, [40.0, 30.0], PALETTE[0].1, WIDTHS[1]);

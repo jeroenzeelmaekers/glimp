@@ -1,7 +1,3 @@
-//! `glimp --bench [image]`: times each step of the capture and editing pipeline on a real
-//! full-display capture (or on `image`, read as a 2× capture), without any interface. The
-//! numbers are medians of several runs, in milliseconds.
-
 use std::time::Instant;
 
 use crate::editor::annot::{self, Annotation, Tool};
@@ -15,7 +11,6 @@ fn median(mut v: Vec<f64>) -> f64 {
     v[v.len() / 2]
 }
 
-/// Runs `f` `n` times and returns the median time in milliseconds with the last result.
 fn time<T>(n: usize, mut f: impl FnMut() -> T) -> (f64, T) {
     let mut times = Vec::with_capacity(n);
     let mut last = None;
@@ -49,7 +44,6 @@ pub fn run(image: Option<&str>) -> i32 {
                 eprintln!("glimp: no Screen Recording permission; pass an image to benchmark on instead");
                 return 2;
             }
-            // The whole main display, the largest thing a capture can be.
             let bounds = platform::screen::main_display_bounds();
             let (cold, first) = time(1, || platform::screen::capture_rect(bounds));
             row("capture display (first call)", cold, "");
@@ -62,8 +56,6 @@ pub fn run(image: Option<&str>) -> i32 {
             row("capture display (warm)", warm, "");
             let (query, _) = time(7, platform::screen::bench_content_query);
             row("  of which: what-can-be-captured", query, "");
-            // How long the system's capture service stays quick after a capture, and whether a
-            // throwaway capture of a few pixels wakes it for the real one.
             for idle in [100u64, 300, 700, 1500, 3000] {
                 let mut times = Vec::new();
                 for _ in 0..3 {

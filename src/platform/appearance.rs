@@ -1,13 +1,9 @@
-//! What AppKit says things look like: the system colours for each appearance, and the symbols
-//! the menu bar item's menu gets.
-
 use block2::RcBlock;
 use objc2_app_kit::{
     NSAppearance, NSAppearanceNameAccessibilityHighContrastAqua, NSAppearanceNameAccessibilityHighContrastDarkAqua,
     NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSColor, NSColorSpace,
 };
 
-/// AppKit's dynamic system colours, resolved for one appearance, as straight sRGB `[r, g, b, a]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SystemColors {
     pub window_background: [f32; 4],
@@ -30,13 +26,7 @@ fn srgb(color: &NSColor) -> [f32; 4] {
     })
 }
 
-/// Reads the system colours as they are in the light or dark appearance. HIG › Color: "Avoid
-/// hard-coding system color values"; these follow the release, the accessibility settings and
-/// Increase Contrast. Cheap enough, but callers should cache the result.
-/// The system colours as `dark` (or light) resolves them, and with `high_contrast` the
-/// Increase Contrast variants (HIG › Accessibility: the accessibility appearances).
 pub fn system_colors(dark: bool, high_contrast: bool) -> SystemColors {
-    // SAFETY: the appearance names are valid static strings.
     let name = unsafe {
         match (dark, high_contrast) {
             (false, false) => NSAppearanceNameAqua,
@@ -66,19 +56,11 @@ pub fn system_colors(dark: bool, high_contrast: bool) -> SystemColors {
     out.take().unwrap_or_else(read)
 }
 
-/// Whether menus put a symbol beside their items: macOS 26 and later (HIG › Menus). Earlier
-/// releases show text only, and an app's own menu shouldn't be the odd one out.
 pub fn menus_show_symbols() -> bool {
     let at_least = objc2_foundation::NSOperatingSystemVersion { majorVersion: 26, minorVersion: 0, patchVersion: 0 };
     objc2_foundation::NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(at_least)
 }
 
-/// Gives the menu bar item's menu SF Symbols, as AppKit gives the standard menu items theirs on
-/// macOS 26 and later. Rune builds that menu as a real `NSMenu` but has no item images, so this
-/// watches `NSMenuDidAddItemNotification` (posted synchronously as each item is added, before
-/// the menu is shown) and sets the symbol `symbol_for` names for the item's title. Only items
-/// whose action is Rune's tray menu action are touched, so other menus are left alone. Does
-/// nothing before macOS 26. Call once, on the main thread.
 pub fn decorate_tray_menus(symbol_for: fn(&str) -> Option<&'static str>) {
     use objc2::sel;
     use objc2_app_kit::{NSImage, NSMenu, NSMenuDidAddItemNotification};
@@ -94,7 +76,6 @@ pub fn decorate_tray_menus(symbol_for: fn(&str) -> Option<&'static str>) {
             if objc2::MainThreadMarker::new().is_none() {
                 return;
             }
-            // SAFETY: AppKit passes a live notification for the duration of the call.
             let note = unsafe { note.as_ref() };
             let Some(menu) = note.object().and_then(|o| o.downcast::<NSMenu>().ok()) else { return };
             for i in 0..menu.numberOfItems() {
@@ -103,14 +84,11 @@ pub fn decorate_tray_menus(symbol_for: fn(&str) -> Option<&'static str>) {
                     continue;
                 }
                 let Some(name) = symbol_for(&item.title().to_string()) else { continue };
-                // The title names the item, so the symbol needs no description of its own.
                 if let Some(image) = NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None) {
                     item.setImage(Some(&image));
                 }
             }
         });
-        // SAFETY: a valid notification name, any sender, delivered synchronously on the
-        // posting thread; the observer lives for the rest of the process.
         let observer = unsafe {
             NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
                 Some(NSMenuDidAddItemNotification),

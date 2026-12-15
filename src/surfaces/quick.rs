@@ -1,9 +1,3 @@
-//! Quick access: the floating thumbnails that appear in the corner after a capture. Hover one
-//! for Copy and Save, drag it into another app as a file, or dismiss it.
-//!
-//! Each card is the capture itself, as content; its controls appear on hover as Liquid Glass
-//! floating on the image (HIG › Materials).
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -14,47 +8,30 @@ use crate::ui::theme::{Access, Theme, metric, type_};
 use crate::ui::{self, icons};
 use crate::{hub, platform};
 
-/// A card, in points, and its thumbnail at 2×.
 pub const CARD: (f32, f32) = (216.0, 136.0);
-/// The smallest a card gets, for a tall or wide capture: room for its controls.
 pub const CARD_MIN: (f32, f32) = (176.0, 112.0);
 pub const THUMB_PX: (u32, u32) = (432, 272);
-/// Room around the stack for the cards' shadows.
 pub const MARGIN: f32 = 24.0;
 pub const GAP: f32 = 12.0;
 pub const MAX_ITEMS: usize = 4;
-/// The overlay's size: a column tall enough for `MAX_ITEMS` cards.
 pub const SIZE: (f32, f32) = (CARD.0 + 2.0 * MARGIN, MAX_ITEMS as f32 * (CARD.1 + GAP) - GAP + 2.0 * MARGIN);
 
 pub struct Item {
     pub id: u64,
-    /// The capture's own pixels. A card shows as soon as its thumbnail is made, before anything
-    /// is encoded, so at first this is all there is; and it stays for `KEEP_PIXELS` so Annotate
-    /// opens at once. After that `png` stands in for it: a full-display capture is 16 to 60 MB
-    /// as pixels and one or two as PNG, and a card can sit in the corner for hours.
     pub shot: Option<Shot>,
     pub thumb: Pixels,
-    /// The capture as PNG, once it is encoded: what Copy puts on the clipboard.
     pub png: Option<Arc<Vec<u8>>>,
-    /// Where the capture is on disk, once it is written: the save folder if `saved`, the cache
-    /// otherwise.
     pub path: Option<PathBuf>,
     pub saved: bool,
     pub hover: bool,
-    /// The card's size in points: the capture's own aspect ratio (see `card_size`).
     pub size: (f32, f32),
-    /// Whether the capture is light overall, which sets the tone of the glass over it.
     pub bright: bool,
-    /// The capture's pixels per point, which a PNG read back doesn't carry.
     scale: f32,
 }
 
-/// How long a card keeps its capture as pixels before leaving it to the PNG.
 pub const KEEP_PIXELS: std::time::Duration = std::time::Duration::from_secs(20);
 
 impl Item {
-    /// A card for `shot`, with its thumbnail made here. Nothing is encoded yet: `Quick::encoded`
-    /// and `Quick::written` fill those in as the worker gets to them.
     pub fn new(id: u64, shot: Shot) -> Item {
         let thumb = shot.thumbnail(THUMB_PX.0, THUMB_PX.1);
         let size = card_size(thumb.width, thumb.height);
@@ -63,7 +40,6 @@ impl Item {
         Item { id, scale: shot.scale, shot: Some(shot), thumb: pixels, png: None, path: None, saved: false, hover: false, size, bright }
     }
 
-    /// The capture's pixels: the ones kept, or the PNG read back.
     fn into_shot(self) -> Result<Shot, String> {
         match (self.shot, self.png) {
             (Some(shot), _) => Ok(shot),
@@ -75,7 +51,6 @@ impl Item {
 
 #[derive(Default)]
 pub struct Quick {
-    /// Oldest first; the newest card sits at the bottom, nearest the corner.
     pub items: Vec<Item>,
 }
 
@@ -88,13 +63,10 @@ impl Quick {
         }
     }
 
-    /// Card `id`'s capture is encoded. Returns whether the card is still there.
     pub fn encoded(&mut self, id: u64, png: Arc<Vec<u8>>) -> bool {
         self.items.iter_mut().find(|i| i.id == id).map(|item| item.png = Some(png)).is_some()
     }
 
-    /// Card `id`'s capture is on disk at `path`. A card closed before its file was written
-    /// left nothing to delete then, so an unsaved file goes now.
     pub fn written(&mut self, id: u64, path: PathBuf, saved: bool) {
         match self.items.iter_mut().find(|i| i.id == id) {
             Some(item) => (item.path, item.saved) = (Some(path), saved),
@@ -103,7 +75,6 @@ impl Quick {
         }
     }
 
-    /// Card `id` has been up for `KEEP_PIXELS`: its PNG stands in for its pixels from here.
     pub fn release_pixels(&mut self, id: u64) {
         if let Some(item) = self.items.iter_mut().find(|i| i.id == id && i.png.is_some()) {
             item.shot = None;
@@ -127,7 +98,6 @@ fn remove_file(path: PathBuf) {
     });
 }
 
-/// An unsaved capture's cache file goes with its card.
 fn discard(item: &Item) {
     if let (false, Some(path)) = (item.saved, &item.path) {
         remove_file(path.clone());
@@ -136,7 +106,6 @@ fn discard(item: &Item) {
 
 fn copy(s: &mut Quick, id: u64) {
     if let Some(item) = s.take(id) {
-        // Pressed before the encoder got to it (it takes milliseconds): encode here.
         let png = item.png.clone().ok_or(()).or_else(|()| item.shot.as_ref().ok_or(()).and_then(|shot| shot.png().map(Arc::new).map_err(|_| ())));
         let ok = png.is_ok_and(|png| platform::copy_png(&png));
         if ok { hub::toast_done("Copied to clipboard".into()) } else { hub::toast_error("Couldn't copy".into()) }
@@ -154,7 +123,6 @@ fn save(s: &mut Quick, id: u64) {
     let _ = rune::task::spawn("glimp.save", move || {
         let folder = prefs.save_dir.file_name().map_or_else(|| prefs.save_dir.display().to_string(), |n| n.to_string_lossy().into_owned());
         let saved = match item.path.clone() {
-            // The cached file is already in the chosen format, unless it changed since the capture.
             Some(from) => {
                 let format = crate::capture::shot::Format::from_id(&from.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default());
                 let to = crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, format);
@@ -164,8 +132,6 @@ fn save(s: &mut Quick, id: u64) {
                 }
                 moved.map_err(|e| e.to_string())
             }
-            // Pressed before the file was written: write it where it belongs. The worker's
-            // cache copy is deleted when it finds the card gone.
             None => item.into_shot().and_then(|shot| shot.save(&crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, prefs.format), prefs.format)),
         };
         match saved {
@@ -180,7 +146,6 @@ fn edit(s: &mut Quick, id: u64) {
     discard(&item);
     match item.shot {
         Some(shot) => hub::open_editor(shot),
-        // Its pixels were let go: read the PNG back, off this thread.
         None => {
             let _ = rune::task::spawn("glimp.reopen", move || match item.into_shot() {
                 Ok(shot) => hub::open_editor(shot),
@@ -196,18 +161,10 @@ fn close(s: &mut Quick, id: u64) {
     }
 }
 
-/// The shape every card shares: a macOS 27 window's 16 pt continuous corner, so a thumbnail
-/// reads as a little window of content, not a control.
 const RADIUS: f32 = metric::WINDOW_RADIUS;
-/// How far the round buttons sit in from the card's top corners.
 const CORNER_INSET: f32 = 6.0;
-/// The Copy and Save capsules: macOS's large control, a 28 pt capsule.
 const PILL: (f32, f32) = (96.0, metric::CONTROL_LARGE_H);
 
-/// The quick-access card's appearance: what Glimp's own theme says, with the controls' tone
-/// following the capture beneath them, as small Liquid Glass elements flip light or dark with
-/// their backdrop (WWDC25 "Meet Liquid Glass"). A bright capture gets light glass and dark labels;
-/// a dark one, dark glass and light labels.
 fn control_theme(t: &Theme, bright: bool) -> Theme {
     Theme::with_access(
         !bright,
@@ -216,8 +173,6 @@ fn control_theme(t: &Theme, bright: bool) -> Theme {
     )
 }
 
-/// Liquid Glass over the capture: Glimp's in-window glass, which blurs the capture itself.
-/// macOS's own glass would cut a hole through the capture to the desktop behind the overlay.
 fn glass_control(element: El, radius: f32, t: &Theme) -> El {
     let body = t.glass_fill;
     let (hover, press) = if t.increase_contrast || t.reduce_transparency {
@@ -228,7 +183,6 @@ fn glass_control(element: El, radius: f32, t: &Theme) -> El {
     let enter = if t.reduce_motion {
         Transition::opacity()
     } else {
-        // Glass materializes: it swells into place on a brisk, barely bouncy spring.
         Transition::scale(0.9).springs(SpringPair::new(Spring::new(0.3, 0.12), Spring::new(0.2, 0.0)))
     };
     ui::glass(element.role("button").hit(), radius, t)
@@ -238,24 +192,18 @@ fn glass_control(element: El, radius: f32, t: &Theme) -> El {
         .transition(enter)
 }
 
-/// A text capsule on glass over the capture.
 fn pill(key: String, label: &'static str, t: &Theme, on_press: impl Fn(&mut Quick) + 'static) -> El {
     glass_control(row().key(key).label(label).size(PILL.0, PILL.1).center(), PILL.1 / 2.0, t)
         .on_press(move |s: &mut Quick| on_press(s))
         .child(text(label).font(type_::BODY_EMPHASIZED).color(t.label))
 }
 
-/// A round glass button in a top corner of the capture, as large as the default hit target.
 fn corner(key: String, label: &'static str, glyph: &'static rune::Icon, t: &Theme, on_press: impl Fn(&mut Quick) + 'static) -> El {
     glass_control(el().key(key).label(label).help(label).size(metric::HIT, metric::HIT).center(), metric::HIT / 2.0, t)
         .on_press(move |s: &mut Quick| on_press(s))
         .child(icon(glyph, 13.0).color(t.label))
 }
 
-/// One capture. The screenshot is the card: content, at its own aspect ratio, with a hairline
-/// edge and a soft lift off the desktop (no glass of its own). Hovering shows Copy and Save,
-/// with Close and Annotate in its top corners, as Liquid Glass controls floating on the image
-/// (HIG › Materials: glass for controls, never content, and never glass on glass).
 fn card(item: &Item, t: &Theme) -> El {
     let id = item.id;
     let (w, h) = item.size;
@@ -266,12 +214,8 @@ fn card(item: &Item, t: &Theme) -> El {
         .radius(RADIUS)
         .continuous_corners()
         .clip_rounded(RADIUS)
-        // Under a capture with transparent edges (a window's rounded corners), the stage the
-        // editor puts documents on.
         .fill(t.under_page)
         .child(el().key("pixels").absolute(0.0, 0.0).size(w, h).pixels_fit(&item.thumb, SurfaceFit::Fill).inert());
-    // The hairline keeps a capture's own edge from melting into a desktop of the same colour;
-    // under Increase Contrast it is a solid contrasting border.
     let edge = if t.increase_contrast {
         (1.0, t.contrast_border)
     } else {
@@ -285,7 +229,6 @@ fn card(item: &Item, t: &Theme) -> El {
         .size(w, h)
         .radius(RADIUS)
         .continuous_corners()
-        // A contact shadow and a soft ambient lift, deeper in the dark (HIG: floating panels).
         .box_shadow(Shadow::core_animation(0.0, 1.0, 1.5, Color::BLACK.alpha(if t.dark { 0.3 } else { 0.12 })))
         .box_shadow(Shadow::core_animation(0.0, 8.0, 20.0, Color::BLACK.alpha(if t.dark { 0.36 } else { 0.2 })))
         .transition(if t.reduce_motion {
@@ -303,7 +246,6 @@ fn card(item: &Item, t: &Theme) -> El {
         .child(hairline);
     if item.hover {
         let c = control_theme(t, item.bright);
-        // The capture dims a touch so its controls stand clear of it, without blurring it.
         let scrim = if item.bright { Color::BLACK.alpha(0.1) } else { Color::BLACK.alpha(0.2) };
         card = card.child(
             el().key("actions")
@@ -330,18 +272,14 @@ fn card(item: &Item, t: &Theme) -> El {
     card
 }
 
-/// A card's size: the capture's aspect ratio fitted into `CARD`, but never smaller than
-/// `CARD_MIN`, so the controls fit (a narrow capture is cropped to fill, centred).
 fn card_size(width: u32, height: u32) -> (f32, f32) {
     let (w, h) = (width.max(1) as f32, height.max(1) as f32);
     let k = (CARD.0 / w).min(CARD.1 / h);
     ((w * k).clamp(CARD_MIN.0, CARD.0).round(), (h * k).clamp(CARD_MIN.1, CARD.1).round())
 }
 
-/// Whether a capture is light overall: the mean of its pixels' luma, by coverage.
 fn is_bright(rgba: &[u8]) -> bool {
     let (mut sum, mut weight) = (0.0f64, 0.0f64);
-    // Every fourth pixel is plenty for a thumbnail.
     for px in rgba.chunks_exact(4).step_by(4) {
         let a = px[3] as f64 / 255.0;
         let luma = (0.2126 * px[0] as f64 + 0.7152 * px[1] as f64 + 0.0722 * px[2] as f64) / 255.0;
@@ -351,7 +289,6 @@ fn is_bright(rgba: &[u8]) -> bool {
     weight > 0.0 && sum / weight > 0.6
 }
 
-/// Two sample cards for snapshots, the newer one hovered.
 pub fn demo(s: &mut Quick, shot: Shot) {
     for id in 1..=2 {
         let mut item = Item::new(id, shot.clone());

@@ -1,18 +1,3 @@
-//! The area and window picker: one full-display overlay per display. The screen stays as it
-//! is until a drag begins. The pointer is the system's Cross pointer, which the HIG reserves
-//! for precise rectangular selection, with its coordinates beside it; while dragging,
-//! everything outside the selection dims and its size is shown at the pointer.
-//! Shift makes the selection square, Option grows it from its centre, Space switches to
-//! picking a window, and Escape or a right-click cancels.
-//!
-//! Letting go leaves the selection on screen to adjust: drag an edge or corner handle to
-//! realign it, drag inside it to move it (both still snap), nudge it with the arrow keys, then
-//! capture with Return, a double-click or the Capture button. A press outside starts afresh.
-//!
-//! A scrolling capture picks its area the same way. Once it starts, the picker stays up around
-//! the area but lets every press and scroll through to what is under it, apart from its own
-//! bar: Done (or Return) ends the capture and Cancel (or Escape) drops it.
-
 mod geometry;
 pub mod snap;
 mod view;
@@ -32,71 +17,45 @@ use crate::hub;
 
 use geometry::{inside, moved, window_under};
 
-/// A drag shorter than this on either side is a stray click, not a selection.
 const MIN_SIDE: f32 = 4.0;
-/// What a press on the picker is doing until it's released.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Gesture {
     #[default]
     None,
-    /// Dragging out a new selection.
     Draw,
-    /// Dragging some edges of the selection, which was `from` when the press began.
     Resize { edges: Edges, from: [f32; 4] },
-    /// Dragging the whole selection, held at `grab`.
     Move { from: [f32; 4], grab: [f32; 2] },
 }
 
-/// A scrolling capture under way in the selection.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Scrolling {
-    /// How tall the capture is so far, in points; zero until its first frame.
     pub height: f32,
-    /// The last frame couldn't be joined to the rest: it scrolled too far at once.
     pub lost: bool,
-    /// Glimp is doing the scrolling, until the content stops moving.
     pub auto: bool,
 }
 
 pub struct Picker {
-    /// The display's rectangle in global points (top-left origin), as `CGDisplayBounds`.
     pub display: [f64; 4],
     pub mode: Mode,
-    /// The selection in this overlay's points.
     pub sel: Option<[f32; 4]>,
     pub dragging: bool,
-    /// Where the pointer is on this display, if it is here: only that display draws a crosshair.
     pub pointer: Option<[f32; 2]>,
-    /// Windows on this display, front to back, in this overlay's points.
     pub windows: Vec<(u32, [f32; 4])>,
-    /// The window under the pointer in window mode: an index into `windows`.
     pub over: Option<usize>,
-    /// Whether selections snap to windows and edges (Settings); ⌘ while dragging turns it off.
     pub snap: bool,
-    /// The lines on this display, once the picker's look at the screen has come back.
     pub edges: Option<Arc<EdgeMap>>,
-    /// Which capture this picker is showing, so a late screen read for an earlier one is dropped.
     pub session: u64,
-    /// Where the drag began, after snapping, and which axes snapped there and at the pointer.
     pub anchor: Option<[f32; 2]>,
     pub anchor_snapped: Snapped,
     pub point_snapped: Snapped,
-    /// The selection was squared or centred: its edges aren't where the points snapped.
     pub constrained: bool,
-    /// Whether a released selection waits to be adjusted (Settings), rather than capturing.
     pub adjust: bool,
-    /// The selection is waiting: to be adjusted, then captured or cancelled.
     pub adjusting: bool,
     pub gesture: Gesture,
-    /// Which edges of the selection — left, right, top, bottom — caught on something.
     pub lit: [bool; 4],
-    /// The pointer as it is, before snapping: what handles and the cursor go by.
     pub hover: Option<[f32; 2]>,
-    /// Extra room captured around the selection, in points.
     pub padding: f32,
-    /// Area or Region: what Space returns to from picking a window.
     pub pick_mode: Mode,
-    /// The scrolling capture the selection is being used for, once it has started.
     pub scroll: Option<Scrolling>,
 }
 
@@ -128,7 +87,6 @@ impl Picker {
         }
     }
 
-    /// Reset for a new capture.
     pub fn begin(&mut self, mode: Mode, windows: Vec<(u32, [f32; 4])>) {
         self.mode = mode;
         if mode != Mode::Window {
@@ -150,14 +108,11 @@ impl Picker {
         self.scroll = None;
     }
 
-    /// Back to a blank picker: no selection, pointer, highlight or screen read. Done as a
-    /// capture ends, so the frame a hidden picker keeps is blank when it's next shown.
     pub fn reset(&mut self) {
         let mode = self.mode;
         self.begin(mode, Vec::new());
     }
 
-    /// Drop the selection (another display's picker took over).
     pub fn clear(&mut self) {
         self.sel = None;
         self.adjusting = false;
@@ -166,7 +121,6 @@ impl Picker {
         self.lit = [false; 4];
     }
 
-    /// What will be captured for `rect`: it, with the padding around it, kept on the display.
     pub fn padded(&self, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
         let (bw, bh) = self.size();
         let p = self.padding.max(0.0);
@@ -175,8 +129,6 @@ impl Picker {
         [x0, y0, x1 - x0, y1 - y0]
     }
 
-    /// Capture the waiting selection. For a scrolling capture that starts it, and a second
-    /// time ends it.
     pub fn confirm(&mut self) {
         if self.scroll.is_some() {
             hub::finish_scroll();
@@ -194,7 +146,6 @@ impl Picker {
         }
     }
 
-    /// Move the waiting selection by `d` points.
     pub fn nudge(&mut self, d: [f32; 2]) {
         if let (true, Some(rect)) = (self.adjusting, self.sel) {
             self.sel = Some(moved(rect, d, self.size()));
@@ -203,16 +154,12 @@ impl Picker {
         }
     }
 
-    /// Tell the live look at the screen what would be captured now: it has to stop before a
-    /// selection that reaches a menu bar is captured (see `watch`).
     pub fn selection_changed(&self) {
         if let Some(rect) = self.sel {
             crate::capture::watch::selection(self.global(self.padded(rect)));
         }
     }
 
-    /// The pointer's shape: resize arrows over a handle, a hand over a waiting selection, the
-    /// cross elsewhere, and the arrow when picking a window.
     fn cursor(&self) -> Cursor {
         if self.mode == Mode::Window {
             return Cursor::Default;
@@ -233,13 +180,10 @@ impl Picker {
         }
     }
 
-    /// `rect` moved by `d`, then nudged onto the nearest edges within reach, with the edges
-    /// that caught.
     fn snap_move(&self, rect: [f32; 4], d: [f32; 2], free: bool) -> ([f32; 4], [bool; 4]) {
         let bounds = self.size();
         let [x, y, w, h] = moved(rect, d, bounds);
         let (mid_x, mid_y) = (x + w / 2.0, y + h / 2.0);
-        // The nearer catch on each axis wins: the left or the right edge, the top or the bottom.
         let best = |a: Option<f32>, b: Option<f32>| match (a, b) {
             (Some(a), Some(b)) => Some(if a.abs() <= b.abs() { (a, 0) } else { (b, 1) }),
             (Some(a), None) => Some((a, 0)),
@@ -263,14 +207,10 @@ impl Picker {
         (moved(out, [0.0, 0.0], bounds), lit)
     }
 
-    /// `p` snapped to the nearest window edge, display edge or line on screen, unless snapping
-    /// is off or `free` (⌘ held).
     pub fn snap_point(&self, p: [f32; 2], free: bool) -> ([f32; 2], Snapped) {
         self.snap_along(p, &[p[1]], &[p[0]], free)
     }
 
-    /// `p` snapped as the end of a selection's edges: its x to what runs past any of the
-    /// heights `ys`, its y to what runs past any of `xs`.
     fn snap_along(&self, p: [f32; 2], ys: &[f32], xs: &[f32], free: bool) -> ([f32; 2], Snapped) {
         if !self.snap || free || self.mode == Mode::Window {
             return (p, Snapped::default());
@@ -279,16 +219,10 @@ impl Picker {
         Snapper { display: self.size(), windows: &rects, edges: self.edges.as_deref() }.snap_along(p, ys, xs)
     }
 
-    /// `p` snapped as the corner of a selection whose opposite corner is `far`: each of the two
-    /// sides meeting at it catches what runs along that side, not only what passes through the
-    /// corner, where the lines of a panel's or a table's own corner end.
     fn snap_corner(&self, p: [f32; 2], far: [f32; 2], free: bool) -> ([f32; 2], Snapped) {
         self.snap_along(p, &along_edge(p[1], far[1]), &along_edge(p[0], far[0]), free)
     }
 
-    /// `p` snapped as the pointer dragging `edges` of the selection `from`. A side's far end
-    /// is the selection's opposite edge when the pointer drags its near end (a corner handle);
-    /// a side dragged whole (an edge handle) is looked along at the pointer and at its middle.
     fn snap_resize(&self, p: [f32; 2], edges: Edges, from: [f32; 4], free: bool) -> ([f32; 2], Snapped) {
         let side = |at: f32, near: bool, far: bool, lo: f32, len: f32| match (near, far) {
             (true, _) => along_edge(at, lo + len),
@@ -300,7 +234,6 @@ impl Picker {
         self.snap_along(p, &ys, &xs, free)
     }
 
-    /// Space: between dragging an area and clicking a window.
     pub fn toggle_window_mode(&mut self) {
         self.mode = match self.mode {
             Mode::Area | Mode::Region => Mode::Window,
@@ -318,13 +251,11 @@ impl Picker {
         (self.display[2] as f32, self.display[3] as f32)
     }
 
-    /// The selection in global points.
     fn global(&self, [x, y, w, h]: [f32; 4]) -> [f64; 4] {
         [self.display[0] + x as f64, self.display[1] + y as f64, w as f64, h as f64]
     }
 }
 
-/// Which of the selection's edges — left, right, top, bottom — sit where a point snapped.
 fn snapped_edges(s: &Picker) -> [bool; 4] {
     let (Some(anchor), Some(point)) = (s.anchor, s.pointer) else { return [false; 4] };
     if s.constrained {
@@ -337,7 +268,6 @@ fn snapped_edges(s: &Picker) -> [bool; 4] {
 }
 
 pub fn on_key(_: &mut Picker, ev: &KeyEvent, _: &mut Tx) -> bool {
-    // The first display's picker holds the keys for all of them; the hub passes them on.
     let step = if ev.mods.shift { 10.0 } else { 1.0 };
     match &ev.key {
         Key::Escape => hub::cancel_pick(),
@@ -352,7 +282,6 @@ pub fn on_key(_: &mut Picker, ev: &KeyEvent, _: &mut Tx) -> bool {
     true
 }
 
-/// Where a press begins: on a waiting selection's handle, inside it, or a new selection.
 fn begin_gesture(s: &mut Picker, raw: [f32; 2], clicks: u32, free: bool) {
     if let (true, Some(rect)) = (s.adjusting, s.sel) {
         if clicks >= 2 && inside(rect, raw) {
@@ -368,7 +297,6 @@ fn begin_gesture(s: &mut Picker, raw: [f32; 2], clicks: u32, free: bool) {
             return;
         }
     }
-    // A fresh selection, here and on no other display.
     hub::picker_started(s.display);
     s.adjusting = false;
     s.sel = None;
@@ -387,7 +315,6 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
     tx.instant();
     let bounds = s.size();
     if s.mode == Mode::Window {
-        // A click, not a drag: capture the window the press landed on.
         if d.phase == Phase::Up && !d.cancelled() {
             if let Some((id, _)) = window_under(&s.windows, d.x, d.y).and_then(|i| s.windows.get(i)) {
                 hub::finish_window(*id);
@@ -402,8 +329,6 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
         s.dragging = s.gesture != Gesture::None;
         return;
     }
-    // The pointer is a corner of the selection while drawing or resizing it, so its sides
-    // catch what runs along them; otherwise it is only a point.
     let (point, snapped) = match (s.gesture, s.anchor) {
         (Gesture::Draw, Some(anchor)) => s.snap_corner(raw, anchor, mods.cmd),
         (Gesture::Resize { edges, from }, _) => s.snap_resize(raw, edges, from, mods.cmd),

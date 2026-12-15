@@ -1,0 +1,143 @@
+# Publishes a release when a version tag is pushed: tests, builds Glimp.app, attaches the zip
+# and the Homebrew cask to a GitHub release, and updates the tap. See docs/releasing.md.
+#
+# Optional secrets, each group switching on one step that is otherwise skipped:
+#   MACOS_CERTIFICATE, MACOS_CERTIFICATE_PASSWORD     Developer ID Application certificate (.p12, base64)
+#   NOTARY_KEY, NOTARY_KEY_ID, NOTARY_ISSUER_ID       App Store Connect API key (.p8 contents)
+#   TAP_TOKEN                                         token with contents: write on the tap repository
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST_TOOLCHAIN: "1.99.1" # the version Rune pins
+  TAP_REPO: jeroenzeelmaekers/homebrew-tap
+
+jobs:
+  release:
+    # macOS 26 with Xcode: bundle.sh needs actool to compile the layered app icon.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag matches Cargo.toml
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $VERSION in Cargo.toml"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Import the signing certificate
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          if [ -z "$MACOS_CERTIFICATE" ]; then
+            echo "No signing certificate: the release will be signed ad hoc and not notarized."
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 16)"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" \
+            -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/certificate.p12"
+
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" \
+            | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::MACOS_CERTIFICATE holds no Developer ID Application identity"
+            exit 1
+          fi
+          echo "GLIMP_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+          if [ -n "$NOTARY_KEY" ]; then
+            printf '%s' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+            {
+              echo "GLIMP_NOTARY_KEY=$RUNNER_TEMP/notary.p8"
+              echo "GLIMP_NOTARY_KEY_ID=$NOTARY_KEY_ID"
+              echo "GLIMP_NOTARY_ISSUER=$NOTARY_ISSUER_ID"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::Signing without the NOTARY_* secrets: the release will not be notarized."
+          fi
+
+      - name: Build the release
+        run: ./scripts/release.sh
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ZIP="dist/Glimp-$VERSION.zip"
+          if xcrun stapler validate target/Glimp.app >/dev/null 2>&1; then
+            NOTES=""
+          else
+            NOTES="$(printf '%s\n\n```sh\n%s\n```\n' \
+              'This build is not notarized. After installing, clear the quarantine flag once so macOS will open it:' \
+              'xattr -dr com.apple.quarantine /Applications/Glimp.app')"
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$ZIP" dist/glimp.rb --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$ZIP" dist/glimp.rb \
+              --title "Glimp $VERSION" --notes "$NOTES" --generate-notes --verify-tag
+          fi
+
+      - name: Update the Homebrew tap
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning::No TAP_TOKEN secret: copy glimp.rb from the release into $TAP_REPO as Casks/glimp.rb by hand."
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:$TAP_TOKEN@github.com/$TAP_REPO.git" "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Casks"
+          cp dist/glimp.rb "$RUNNER_TEMP/tap/Casks/glimp.rb"
+          cd "$RUNNER_TEMP/tap"
+          git add Casks/glimp.rb
+          if git diff --cached --quiet; then
+            echo "The tap already has this cask."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "glimp $VERSION"
+          git push
+
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8"

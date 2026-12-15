@@ -1,83 +1,35 @@
-//! Scrolling capture: frames of one area, taken while what is in it scrolls, joined into one
-//! tall image.
-//!
-//! Each frame is compared with the last one that was placed. What scrolled between them is
-//! found from how far the rows moved, not from the scroll wheel: the pixels are the only thing
-//! every app agrees on. The rows a frame newly shows are added below (or above, when it is
-//! scrolled the other way) what is already there.
-//!
-//! Three things on screen don't scroll with the rest, and each is allowed for:
-//!
-//! - A bar stuck to the top or the bottom (a toolbar, a table's header) is the same in both
-//!   frames. Only the rows between the first and the last that changed are looked at, and new
-//!   rows are taken from just inside them, so a header stays at the top of the result once and
-//!   a footer ends it once.
-//! - A column that stands still (a sidebar inside the selection) is left out of the
-//!   comparison, so the columns that do scroll decide.
-//! - Small changes in place (a scroll bar's thumb, a blinking insertion point, a row lit under
-//!   the pointer) are a few rows that don't match among many that do, and are tolerated.
-//!
-//! The rows near a frame's edge are not to be trusted either: a window's translucent hairline
-//! border, a fade where content runs under a bar, or something that floats in a corner for a
-//! moment (a browser's link address, a tooltip) is drawn over whatever is scrolling past. So
-//! the half of a frame nearest the edge it grows at is provisional: each frame that adds rows
-//! also redraws those, and a row keeps what it showed as it passed the middle of the area.
-//! Only the final image's own ends keep what was drawn at the edges.
-//!
-//! A frame that can't be placed (it scrolled further than the frames overlap, or the content
-//! changed) is skipped, and the next one is compared with the same placed frame: scrolling back
-//! picks the capture up again.
-
 use crate::capture::shot::Shot;
 
-/// How many samples across a row its signature keeps.
 const COLS: usize = 64;
-/// How many pixels each of those samples averages.
 const SAMPLES: usize = 8;
-/// Two signature cells further apart than this are different content, not noise.
 const CELL_TOL: u8 = 2;
-/// A change in place shorter than this many rows (an insertion point, a hairline) is not a scroll.
 const MIN_BAND: usize = 12;
-/// How many points at a frame's far edge are never drawn from.
 const EDGE_POINTS: f32 = 16.0;
-/// The most pixels a capture grows to (600 MB of RGBA), and the most rows.
 const MAX_PIXELS: usize = 150_000_000;
 const MAX_ROWS: usize = 60_000;
 
-/// What a frame did to the capture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    /// Nothing scrolled.
     Same,
-    /// It scrolled over rows the capture already has.
     Moved,
-    /// New rows were added.
     Grew,
-    /// The frame couldn't be placed against the last one; it was skipped.
     Lost,
-    /// The capture is as tall as it may get.
     Full,
 }
 
 pub struct Stitcher {
     width: usize,
-    /// A frame's height in pixels.
     height: usize,
     scale: f32,
-    /// The capture so far: RGBA rows, top first.
     canvas: Vec<u8>,
-    /// The row of `canvas` the last placed frame's top is at.
     pos: usize,
     cols: usize,
-    /// The last placed frame's row signatures, `cols` bytes a row.
     sigs: Vec<u8>,
     max_rows: usize,
-    /// It has reached `max_rows`: nothing more is placed.
     full: bool,
 }
 
 impl Stitcher {
-    /// A capture that starts as `first`.
     pub fn new(first: &Shot) -> Stitcher {
         let (width, height) = (first.width as usize, first.height as usize);
         let cols = COLS.min(width).max(1);
@@ -94,23 +46,19 @@ impl Stitcher {
         }
     }
 
-    /// The capture's height so far, in pixels.
     pub fn rows(&self) -> usize {
         self.canvas.len() / (self.width * 4)
     }
 
-    /// The capture's height so far, in points.
     pub fn point_height(&self) -> f32 {
         self.rows() as f32 / self.scale
     }
 
-    /// The capture as one image.
     pub fn finish(self) -> Shot {
         let rows = self.rows();
         Shot { opaque: true, ..Shot::new(self.width as u32, rows as u32, self.canvas, self.scale) }
     }
 
-    /// Places `frame`, the same area a moment later.
     pub fn push(&mut self, frame: &Shot) -> Step {
         if self.full {
             return Step::Full;
@@ -129,28 +77,19 @@ impl Stitcher {
         step
     }
 
-    /// Adds what `frame` shows that the capture doesn't have. Its content is `shift` rows
-    /// further up than the last placed frame's (down, when negative).
     fn place(&mut self, frame: &Shot, change: &Change, shift: isize) -> Step {
         let stride = self.width * 4;
         let rows = self.rows();
         let (top, bottom) = (change.top, self.height - change.end);
-        // How many of the capture's rows next to the new ones are drawn again: back to the
-        // middle of what scrolls, or as far as this frame shows them clear of its other edge.
         let clear = ((EDGE_POINTS * self.scale).round() as usize).min(change.least());
         let redrawn = |new: usize| (change.len() / 2).min(change.len().saturating_sub(new + clear));
         let at = self.pos as isize + shift;
         if at < 0 {
-            // Scrolled up past where the capture starts: the new rows go in under whatever
-            // stays stuck to the top.
             let room = self.max_rows - rows;
             let new = (-at) as usize;
             let take = new.min(room);
-            // The rows nearest what the capture already has, so it stays continuous if it
-            // can't take them all.
             let from = top + new - take;
             let edge = redrawn(new);
-            // With them, the capture's first `edge` rows again, which were near a frame's edge.
             self.canvas.splice(top * stride..(top + edge) * stride, frame.rgba[from * stride..(top + new + edge) * stride].iter().copied());
             self.pos = 0;
             self.full = take < new;
@@ -162,9 +101,6 @@ impl Stitcher {
         if end <= rows {
             return Step::Moved;
         }
-        // Scrolled down past where the capture ends: the new rows, and whatever stays stuck to
-        // the bottom after them, replace the capture's last `bottom` rows; and before them the
-        // `edge` rows above those are drawn again, which were near a frame's edge.
         let new = end - rows;
         let edge = redrawn(new);
         let take = new.min(self.max_rows - rows);
@@ -177,12 +113,8 @@ impl Stitcher {
     }
 }
 
-/// One byte for each of `cols` stretches of every row: the mean luminance of `SAMPLES` pixels
-/// spread across the stretch. Rows that show the same content have the same signature wherever
-/// they are in the frame, which is all that placing a frame needs.
 fn signatures(shot: &Shot, cols: usize) -> Vec<u8> {
     let (w, h) = (shot.width as usize, shot.height as usize);
-    // Where each sample is read, as a byte offset into a row.
     let offsets: Vec<usize> = (0..cols)
         .flat_map(|c| {
             let (x0, x1) = (c * w / cols, ((c + 1) * w / cols).max(c * w / cols + 1));
@@ -199,19 +131,14 @@ fn signatures(shot: &Shot, cols: usize) -> Vec<u8> {
     out
 }
 
-/// What differs between two frames of the same area.
 struct Change {
-    /// The rows from the first that changed up to, not including, `end`, past the last.
     top: usize,
     end: usize,
-    /// 0xFF for each column that changed somewhere, 0 for those that stood still.
     mask: Vec<u8>,
-    /// How many columns changed.
     active: u32,
 }
 
 impl Change {
-    /// `None` when nothing changed.
     fn between(old: &[u8], new: &[u8], cols: usize) -> Option<Change> {
         let mut mask = vec![0u8; cols];
         let (mut top, mut end) = (usize::MAX, 0);
@@ -236,28 +163,18 @@ impl Change {
         self.end - self.top
     }
 
-    /// The fewest rows two frames must share for a shift between them to count.
     fn least(&self) -> usize {
         (self.len() / 10).max(MIN_BAND)
     }
 
-    /// How different two rows are over the columns that scroll.
     fn distance(&self, a: &[u8], b: &[u8]) -> u32 {
         a.iter().zip(b).zip(&self.mask).map(|((a, b), m)| (a.abs_diff(*b) & m) as u32).sum()
     }
 
-    /// How many rows the content moved up between `old` and `new` (negative for down): the
-    /// shift at which the rows both frames show line up. `None` when no shift lines them up.
-    ///
-    /// Blank rows line up with blank rows at any shift, so they say nothing. A shift counts by
-    /// the rows that carry something (they differ from the row above them): there must be some
-    /// in the overlap, and all but an eighth of that many rows must match.
     fn shift(&self, old: &[u8], new: &[u8], cols: usize) -> Option<isize> {
         let len = self.len();
         let row = |i: usize| (self.top + i) * cols..(self.top + i + 1) * cols;
-        // Rows that match are within a mean of `CELL_TOL` a cell of each other.
         let near = self.active * CELL_TOL as u32;
-        // How many rows of `old` before each one carry something.
         let mut carrying = Vec::with_capacity(len + 1);
         carrying.push(0u32);
         for i in 0..len {
@@ -266,10 +183,8 @@ impl Change {
         }
         let least = self.least();
         let mut best: Option<(isize, u32, u32)> = None;
-        // Small shifts first: of two that line up as well, the smaller is the likelier.
         for by in 1..=len.saturating_sub(least) {
             for up in [true, false] {
-                // Rows `i` of `new` and `i + by` of `old` when scrolled up, the reverse when down.
                 let info = if up { carrying[len] - carrying[by] } else { carrying[len - by] };
                 if info < 2 {
                     continue;
@@ -292,7 +207,6 @@ impl Change {
                 if missed == 0 {
                     return Some(shift);
                 }
-                // A smaller share of rows missed is the better fit.
                 if best.is_none_or(|(_, m, i)| (missed as u64) * (i as u64) < (m as u64) * (info as u64)) {
                     best = Some((shift, missed, info));
                 }
@@ -308,7 +222,6 @@ mod tests {
 
     const W: usize = 240;
 
-    /// A page `rows` tall where every pixel depends on where it is: no two rows alike.
     fn page(rows: usize) -> Vec<u8> {
         let mut px = Vec::with_capacity(rows * W * 4);
         for y in 0..rows as u32 {
@@ -320,12 +233,10 @@ mod tests {
         px
     }
 
-    /// What a 200-row view of `page` shows when scrolled to `at`.
     fn view(page: &[u8], at: usize) -> Shot {
         Shot::new(W as u32, 200, page[at * W * 4..(at + 200) * W * 4].to_vec(), 2.0)
     }
 
-    /// The same, under a bar of `head` rows stuck to the top and over one of `foot` rows.
     fn framed(page: &[u8], at: usize, head: usize, foot: usize) -> Shot {
         let mut shot = view(page, at).rgba.to_vec();
         shot[..head * W * 4].fill(40);
@@ -391,7 +302,6 @@ mod tests {
     #[test]
     fn what_is_drawn_over_a_frames_edges_does_not_stripe_the_capture() {
         let page = page(900);
-        // A window's hairline border: the first and last rows of every frame are lightened.
         let bordered = |at: usize| {
             let mut px = view(&page, at).rgba.to_vec();
             let len = px.len();
@@ -412,7 +322,6 @@ mod tests {
     #[test]
     fn what_floats_in_a_corner_for_a_while_leaves_no_mark() {
         let page = page(900);
-        // A dark box over the bottom-left of the area, as a browser shows a link's address.
         let boxed = |at: usize, shown: bool| {
             let mut px = view(&page, at).rgba.to_vec();
             for y in (187..195).filter(|_| shown) {
@@ -430,7 +339,6 @@ mod tests {
     #[test]
     fn a_column_that_stands_still_does_not_stop_the_rest_being_followed() {
         let page = page(600);
-        // The left third is a sidebar: the same in every frame.
         let with_sidebar = |at: usize| {
             let mut px = view(&page, at).rgba.to_vec();
             for (y, row) in px.chunks_exact_mut(W * 4).enumerate() {
@@ -453,13 +361,11 @@ mod tests {
     fn small_changes_in_place_are_not_scrolling() {
         let page = page(600);
         let mut s = Stitcher::new(&view(&page, 0));
-        // An insertion point appears: a few rows of one column.
         let mut blink = view(&page, 0).rgba.to_vec();
         for y in 80..88 {
             blink[(y * W + 50) * 4..(y * W + 58) * 4].fill(0);
         }
         assert_eq!(s.push(&Shot::new(W as u32, 200, blink, 2.0)), Step::Same);
-        // A row lit under the pointer while the page scrolls is tolerated.
         let mut lit = view(&page, 60).rgba.to_vec();
         for b in &mut lit[100 * W * 4..110 * W * 4] {
             *b = b.saturating_add(40);
@@ -470,7 +376,6 @@ mod tests {
 
     #[test]
     fn blank_rows_say_nothing_about_how_far_it_scrolled() {
-        // Text lines 6 rows tall, each different, on white, with a blank stretch among them.
         let mut page = vec![255u8; 800 * W * 4];
         for line in (0..800).step_by(20).filter(|l| !(300..400).contains(l)) {
             for y in line..line + 6 {
@@ -505,7 +410,6 @@ mod tests {
         assert_eq!(s.push(&view(&page, 200)), Step::Full);
         assert_eq!(s.rows(), 330);
         assert!(s.finish().rgba[..] == page[..330 * W * 4], "what it has is still the page");
-        // And above, the rows nearest what it has.
         let mut s = Stitcher::new(&view(&page, 500));
         s.max_rows = 260;
         assert_eq!(s.push(&view(&page, 400)), Step::Full);

@@ -19,14 +19,12 @@ fn line(e: &mut Editor, a: [f32; 2], b: [f32; 2]) {
     e.place(ann);
 }
 
-/// A 400 × 300 pt capture in a default-size window: shown 1:1, centred on the stage.
 fn runtime(e: Editor) -> rune::Runtime<Editor> {
     let mut rt = rune::Runtime::new(e, view, DEFAULT_SIZE, rune::Env { system_dark: true, scale: 2.0 });
     rt.frame(0.0);
     rt
 }
 
-/// The window point over image point `p`, for a capture shown 1:1.
 fn at(rt: &rune::Runtime<Editor>, p: [f32; 2]) -> (f32, f32) {
     let (cx, cy) = rt.find("canvas").expect("the capture is on the stage");
     let [_, _, vw, vh] = rt.state.view_rect();
@@ -114,7 +112,6 @@ fn select_picks_moves_and_deletes() {
     line(&mut e, [100.0, 200.0], [200.0, 200.0]);
     e.set_tool(Tool::Select);
     let mut rt = runtime(e);
-    // Drag the first line down by 30.
     drag(&mut rt, [150.0, 100.0], [150.0, 130.0]);
     assert_eq!(rt.state.selected, Some(0));
     assert!(annot::dist(rt.state.doc.items[0].a, [100.0, 130.0]) < 1.0, "{:?}", rt.state.doc.items[0].a);
@@ -123,7 +120,6 @@ fn select_picks_moves_and_deletes() {
     click(&mut rt, "Delete");
     assert_eq!(rt.state.doc.items.len(), 1);
     assert_eq!(rt.state.selected, None);
-    // One undo brings the line back where it was moved to; another puts it where it began.
     rt.state.undo();
     assert_eq!(rt.state.doc.items.len(), 2);
     rt.state.undo();
@@ -176,16 +172,13 @@ fn what_was_just_drawn_is_adjusted_without_changing_tool() {
     drag(&mut rt, [100.0, 100.0], [200.0, 100.0]);
     assert_eq!((rt.state.tool, rt.state.selected), (Tool::Arrow, Some(0)), "the new arrow keeps its handles");
     assert!(rt.find("handle-1").is_some());
-    // Its head is dragged somewhere else, then the whole arrow down by 40.
     drag(&mut rt, [200.0, 100.0], [260.0, 160.0]);
     drag(&mut rt, [180.0, 130.0], [180.0, 170.0]);
     assert_eq!(rt.state.doc.items.len(), 1, "neither drag drew a second arrow");
     let arrow = &rt.state.doc.items[0];
     assert!(annot::dist(arrow.a, [100.0, 140.0]) < 1.0 && annot::dist(arrow.b, [260.0, 200.0]) < 1.0, "{arrow:?}");
-    // A drag anywhere else draws the next one, which takes the selection.
     drag(&mut rt, [300.0, 50.0], [350.0, 80.0]);
     assert_eq!((rt.state.doc.items.len(), rt.state.selected), (2, Some(1)));
-    // Each change is its own undo step.
     for _ in 0..3 {
         rt.state.undo();
     }
@@ -254,7 +247,6 @@ fn text_is_reopened_recoloured_and_reworded() {
     rt.state.popover = None;
     rt.invalidate();
     rt.frame(0.0);
-    // A click on it with the Text tool puts it back in the field, as it was styled.
     press(&mut rt, [110.0, 110.0]);
     assert!(rt.state.doc.items.is_empty());
     assert_eq!(rt.state.field.text, "Look here");
@@ -262,7 +254,6 @@ fn text_is_reopened_recoloured_and_reworded() {
     rt.state.field = TextEdit::new("Look there");
     rt.state.commit_text();
     assert_eq!(rt.state.doc.items[0].text, "Look there");
-    // One undo returns the old wording; a click elsewhere starts a new text instead.
     rt.state.undo();
     assert_eq!(rt.state.doc.items[0].text, "Look here");
     rt.invalidate();
@@ -321,7 +312,6 @@ fn crop_is_dragged_applied_and_undone() {
     assert_eq!(rt.state.tool, Tool::Select);
     assert_eq!(rt.state.view_rect(), draft, "the stage now shows the crop");
     assert_eq!(rt.state.doc.items[0].a, [100.0, 100.0], "annotations keep their image coordinates");
-    // Drawing on the cropped view lands in image coordinates.
     rt.state.set_tool(Tool::Line);
     rt.frame(0.0);
     drag(&mut rt, [60.0, 50.0], [120.0, 50.0]);
@@ -336,21 +326,18 @@ fn a_crop_edge_is_dragged_by_itself() {
     let mut e = loaded();
     e.set_tool(Tool::Crop);
     let mut rt = runtime(e);
-    // Straight from the whole image: the right edge in, then the top edge down.
     drag(&mut rt, [398.0, 150.0], [300.0, 180.0]);
     let d = rt.state.crop_draft.unwrap();
     assert!(d[0] == 0.0 && d[1] == 0.0 && (d[2] - 300.0).abs() < 1.0 && d[3] == 300.0, "only the right edge moved: {d:?}");
     drag(&mut rt, [150.0, 2.0], [170.0, 60.0]);
     let d = rt.state.crop_draft.unwrap();
     assert!(d[0] == 0.0 && (d[1] - 60.0).abs() < 1.0 && (d[2] - 300.0).abs() < 1.0 && (d[3] - 240.0).abs() < 1.0, "then only the top: {d:?}");
-    // An edge stops short of the one opposite, and at the image's own.
     drag(&mut rt, [0.0, 150.0], [390.0, 150.0]);
     let d = rt.state.crop_draft.unwrap();
     assert!((d[2] - MIN_CROP).abs() < 1.0 && (d[0] + d[2] - 300.0).abs() < 1.0, "{d:?}");
     drag(&mut rt, [d[0], 150.0], [-50.0, 150.0]);
     assert!(rt.state.crop_draft.unwrap()[0] == 0.0);
     assert!(rt.find("crop-edge-0").is_some() && rt.find("crop-edge-3").is_some(), "each edge has its handle");
-    // Corners still move two edges, and the middle still moves the crop.
     assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [200.0, 150.0], 8.0), None);
     assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [296.0, 150.0], 8.0), Some(1));
     assert_eq!(crop_edge_at([100.0, 100.0, 200.0, 100.0], [200.0, 204.0], 8.0), Some(3));
@@ -467,16 +454,12 @@ fn load_starts_a_fresh_session_but_keeps_the_tool_settings() {
 fn zooming_keeps_the_point_under_the_pointer_still() {
     let mut e = loaded();
     e.stage_size = (1000.0, 600.0);
-    // The image point at stage (560, 330), inside the capture, before zooming…
     let before = e.scale();
     let at = [560.0, 330.0];
     let u = [(at[0] - 500.0 - e.pan[0]) / before, (at[1] - 300.0 - e.pan[1]) / before];
     e.zoom_to(3.0, Some(at));
-    // …is still under the pointer after.
     let after = [500.0 + e.pan[0] + u[0] * 3.0, 300.0 + e.pan[1] + u[1] * 3.0];
     assert!((after[0] - at[0]).abs() < 0.01 && (after[1] - at[1]).abs() < 0.01, "{after:?}");
-    // At the capture's very edge, holding it under the pointer would push the capture off
-    // the stage, so the pan stops at the edge instead.
     e.zoom_to_fit();
     e.zoom_to(3.0, Some([700.0, 400.0]));
     assert_eq!(e.pan[0], -((1200.0 - 1000.0) / 2.0 + STAGE_PAD));
@@ -507,7 +490,6 @@ fn panning_stops_at_the_content_edges() {
     assert!(!e.pan_by([50.0, 0.0]), "a fitted capture doesn't pan");
     e.zoom_to(4.0, None);
     e.pan_by([1e6, -1e6]);
-    // 400 pt wide at 4× is 1600: it can move until its edge meets the stage's, plus the margin.
     let room = (1600.0 - 1000.0) / 2.0 + STAGE_PAD;
     assert_eq!(e.pan[0], room);
     assert_eq!(e.pan[1], -((300.0 * 4.0 - 600.0) / 2.0 + STAGE_PAD));
@@ -520,7 +502,6 @@ fn drawing_while_zoomed_lands_in_image_coordinates() {
     let mut rt = runtime(e);
     rt.frame(0.0);
     let (cx, cy) = rt.find("canvas").unwrap();
-    // The canvas centre is the image's centre, (200, 150); 20 stage points is 10 image points.
     rt.pointer_down(cx - 40.0, cy);
     rt.pointer_move(cx, cy);
     rt.pointer_move(cx + 40.0, cy);

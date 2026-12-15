@@ -1,14 +1,4 @@
 #!/bin/bash
-# Builds a release of Glimp for Homebrew: dist/Glimp-<version>.zip and dist/glimp.rb, the cask
-# that installs it from the GitHub release.
-#
-#   scripts/release.sh                       # the version in Cargo.toml
-#
-# Signing and notarization, when the credentials are there:
-#   GLIMP_SIGN_IDENTITY="Developer ID Application: …"   # from `security find-identity -p codesigning`
-#   GLIMP_NOTARY_PROFILE=glimp                          # from `xcrun notarytool store-credentials glimp`
-# Without them the app is signed ad hoc, and macOS will refuse to open the downloaded copy
-# until it is notarized (see the README).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,10 +10,17 @@ rm -f "$ZIP"
 ./scripts/bundle.sh
 APP="target/Glimp.app"
 
-if [ -n "${GLIMP_SIGN_IDENTITY:-}" ] && [ -n "${GLIMP_NOTARY_PROFILE:-}" ]; then
+NOTARY_AUTH=()
+if [ -n "${GLIMP_NOTARY_PROFILE:-}" ]; then
+    NOTARY_AUTH=(--keychain-profile "$GLIMP_NOTARY_PROFILE")
+elif [ -n "${GLIMP_NOTARY_KEY:-}" ]; then
+    NOTARY_AUTH=(--key "$GLIMP_NOTARY_KEY" --key-id "$GLIMP_NOTARY_KEY_ID" --issuer "$GLIMP_NOTARY_ISSUER")
+fi
+
+if [ -n "${GLIMP_SIGN_IDENTITY:-}" ] && [ ${#NOTARY_AUTH[@]} -gt 0 ]; then
     echo "Notarizing…"
     ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/notarize.zip"
-    xcrun notarytool submit "dist/notarize.zip" --keychain-profile "$GLIMP_NOTARY_PROFILE" --wait
+    xcrun notarytool submit "dist/notarize.zip" "${NOTARY_AUTH[@]}" --wait
     xcrun stapler staple "$APP"
     rm -f "dist/notarize.zip"
     NOTARIZED=yes

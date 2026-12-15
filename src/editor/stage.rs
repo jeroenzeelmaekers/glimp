@@ -1,6 +1,3 @@
-//! The stage: the capture and the marks on it as they are drawn on screen, with the handles
-//! of whatever is selected or being cropped.
-
 use rune::{Color, El, FillRule, ImageFilter, LineCap, Shadow, Shape, TextStyle, Tx, canvas, col, el, icon, text, text_input};
 
 use crate::ui::icons;
@@ -15,7 +12,6 @@ pub(super) fn rgb(c: [u8; 3]) -> Color {
     Color::srgb_u8(c[0], c[1], c[2])
 }
 
-/// Maps image points to stage points: `k` stage points per image point, from `origin`.
 #[derive(Clone, Copy)]
 struct Map {
     k: f32,
@@ -37,7 +33,6 @@ impl Map {
     }
 }
 
-/// Every vector mark as one shape, in stage points: the spotlight's dimming, then the marks.
 fn shape<'a>(items: impl Iterator<Item = &'a Annotation> + Clone, m: Map, stage: (f32, f32)) -> Shape {
     let mut shape = Shape::new();
     let mut holes = String::new();
@@ -77,7 +72,6 @@ fn text_style(a: &Annotation, k: f32) -> TextStyle {
     TextStyle::new(size * k, 700.0).lh(typeset::line_height(size) * k)
 }
 
-/// The parts of an annotation that aren't strokes: text and counter badges.
 fn mark_el(a: &Annotation, i: usize, m: Map) -> Option<El> {
     let k = m.k;
     match a.tool {
@@ -121,7 +115,6 @@ fn handle(key: String, at: [f32; 2], t: &Theme, round: bool) -> El {
         .inert()
 }
 
-/// The outline and resize handles around the selected annotation.
 fn selection_chrome(a: &Annotation, m: Map, t: &Theme) -> Vec<El> {
     let [x, y, w, h] = m.rect(a.bounds());
     let pad = a.width * m.k / 2.0 + 4.0;
@@ -138,12 +131,8 @@ fn selection_chrome(a: &Annotation, m: Map, t: &Theme) -> Vec<El> {
     out
 }
 
-/// The crop rectangle: everything outside it under a scrim, a white hairline with a dark one
-/// outside it so the edge shows on any image, and a handle on each corner and each edge.
 fn crop_chrome(draft: [f32; 4], m: Map, stage: (f32, f32), scale: f32, t: &Theme) -> Vec<El> {
     let [x, y, w, h] = m.rect(draft);
-    // A content-layer scrim, not glass: plain black, a little past Apple's 35 % dimming so the
-    // part being cut away reads as gone (more under Increase Contrast).
     let scrim = Color::BLACK.alpha(if t.increase_contrast { 0.6 } else { 0.45 });
     let dim = |key: &'static str, x: f32, y: f32, w: f32, h: f32| el().key(key).absolute(x, y).size(w.max(0.0), h.max(0.0)).fill(scrim).inert();
     let mut out = vec![
@@ -156,12 +145,8 @@ fn crop_chrome(draft: [f32; 4], m: Map, stage: (f32, f32), scale: f32, t: &Theme
     ];
     let corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
     out.extend(corners.into_iter().enumerate().map(|(i, p)| handle(format!("crop-handle-{i}"), p, t, false)));
-    // The whole of an edge can be dragged; the handle at its middle says so.
     let edges = [[x, y + h / 2.0], [x + w, y + h / 2.0], [x + w / 2.0, y], [x + w / 2.0, y + h]];
     out.extend(edges.into_iter().enumerate().map(|(i, p)| handle(format!("crop-edge-{i}"), p, t, false)));
-    // The size it will export at, in pixels, just inside the bottom edge: a readout floating
-    // over the image, so a small capsule of glass (it holds text, so regular glass) with
-    // tabular digits.
     let size = format!("{} × {}", (draft[2] * scale).round(), (draft[3] * scale).round());
     const READOUT: (f32, f32) = (104.0, 24.0);
     out.push(ui::glass(
@@ -212,8 +197,6 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
         .radius(radius)
         .clip_rounded(radius)
         .on_drag(on_stage_drag)
-        // Zoomed in far enough that one pixel covers two or more points, pixels stay square and
-        // sharp, as in Preview, instead of blurring.
         .child({
             let image = el().key("image").absolute(ix, iy).size(iw * k, ih * k).pixels(&s.pixels).inert();
             let px_per_pt = s.shot.as_ref().map_or(1.0, |shot| shot.scale);
@@ -243,12 +226,10 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
         );
     }
 
-    // The shadow is its own layer under the capture, so the capture's clip can't cut it off.
     let (shadow_y, shadow_blur, shadow_alpha) = render::BACKDROP_SHADOW;
     let shadow = match backdrop {
         Some(b) if b.shadow => el().box_shadow(Shadow::core_animation(0.0, shadow_y * k, shadow_blur * k, Color::BLACK.alpha(shadow_alpha))),
         Some(_) => el(),
-        // A page lifted off the stage: lighter on the light stage, where a dark shadow reads heavy.
         None => el()
             .box_shadow(Shadow::core_animation(0.0, 1.0, 3.0, Color::BLACK.alpha(if t.dark { 0.25 } else { 0.12 })))
             .box_shadow(Shadow::core_animation(0.0, 10.0, 30.0, Color::BLACK.alpha(if t.dark { 0.3 } else { 0.16 }))),
@@ -259,11 +240,6 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
         let stops: Vec<(f32, Color)> = render::backdrop_stops(b.preset).into_iter().map(|(at, c)| (at, rgb(c))).collect();
         frame = frame.linear_gradient(render::BACKDROP_ANGLE, stops);
     }
-    // The stage is a drawing surface: a crop or a new background lands at once, without the
-    // layout springing between sizes while the marks inside jump. It fills the window, as a
-    // full-size content view does, so zoomed content runs on under the toolbar; at rest the
-    // capture is centred in the part below it (HIG › Layout; WWDC25 "Meet Liquid Glass": keep
-    // content and glass apart when nothing is moving).
     let pan = s.clamped_pan(s.pan, k);
     el().key("stage")
         .w_full()
@@ -272,7 +248,6 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
         .instant_changes()
         .clip_rounded(0.0)
         .on_layout(|s: &mut Editor, [_, _, w, h]| s.stage_size = (w, (h - TOOLBAR_H).max(0.0)))
-        // Pinch to zoom about the fingers, ⌘-scroll to zoom about the pointer, scroll to pan.
         .on_magnify(|s: &mut Editor, e, tx| {
             tx.instant();
             let k = s.scale() * (1.0 + e.delta);

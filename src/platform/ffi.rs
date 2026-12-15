@@ -1,5 +1,3 @@
-//! The CoreGraphics, ImageIO and CoreFoundation calls the rest of `platform` is written with.
-
 use std::ffi::c_void;
 
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -109,7 +107,6 @@ unsafe extern "C" {
     pub(super) static kCFTypeDictionaryValueCallBacks: u8;
 }
 
-/// `kCFNumberSInt64Type` and `kCFNumberFloat64Type`.
 pub(super) const CF_NUMBER_I64: isize = 4;
 pub(super) const CF_NUMBER_F64: isize = 6;
 

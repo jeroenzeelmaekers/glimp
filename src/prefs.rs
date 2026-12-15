@@ -1,40 +1,28 @@
-//! User preferences, kept as `key = value` lines in
-//! `~/Library/Application Support/Glimp/prefs.conf`.
-
 use std::path::{Path, PathBuf};
 
 use crate::platform;
 
-/// The padding choices for area captures, in points.
 pub const AREA_PADDINGS: [f32; 6] = [0.0, 4.0, 8.0, 16.0, 24.0, 32.0];
 
-/// `8 pt`, or `None` for no padding.
 pub fn padding_label(points: f32) -> String {
     if points <= 0.0 { "None".into() } else { format!("{} pt", points as i32) }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
-    /// Where captures are saved.
     pub save_dir: PathBuf,
-    /// File name prefix: `Glimp 2026-12-14 at 15.42.10.png`. Empty for none.
     pub file_prefix: String,
-    /// The format captures are saved in.
     pub format: crate::capture::shot::Format,
     pub copy_after_capture: bool,
     pub save_after_capture: bool,
-    /// Show the floating thumbnail after a capture.
     pub show_quick_access: bool,
-    /// Area selections snap to windows, display edges and lines on screen.
     pub snap_area: bool,
-    /// Extra room captured around an area selection, in points (one of `AREA_PADDINGS`).
     pub area_padding: f32,
     pub shortcut_area: String,
     pub shortcut_window: String,
     pub shortcut_fullscreen: String,
     pub shortcut_region: String,
     pub shortcut_scrolling: String,
-    /// The Settings pane that was showing last, to reopen on.
     pub settings_pane: String,
 }
 
@@ -49,7 +37,6 @@ impl Default for Prefs {
             show_quick_access: true,
             snap_area: true,
             area_padding: 0.0,
-            // ⌘⇧3/4/5 belong to macOS's own screenshot tool; these mirror them with ⌃.
             shortcut_area: "ctrl+shift+4".into(),
             shortcut_window: "ctrl+shift+5".into(),
             shortcut_fullscreen: "ctrl+shift+3".into(),
@@ -60,10 +47,8 @@ impl Default for Prefs {
     }
 }
 
-// Saving is skipped under test, so tests never touch the real file.
 #[cfg_attr(test, allow(dead_code))]
 impl Prefs {
-    /// The shortcut string for a capture mode (`ctrl+shift+4`; empty for none).
     pub fn shortcut(&self, mode: crate::capture::Mode) -> &str {
         use crate::capture::Mode;
         match mode {
@@ -105,7 +90,6 @@ impl Prefs {
         std::fs::write(path, self.serialize())
     }
 
-    /// Unknown keys and malformed lines are ignored, so an older or newer file still loads.
     pub fn parse(text: &str) -> Prefs {
         let mut p = Prefs::default();
         for line in text.lines() {
@@ -114,7 +98,6 @@ impl Prefs {
             let flag = || matches!(value, "true" | "1" | "yes");
             match key {
                 "save_dir" if !value.is_empty() => p.save_dir = PathBuf::from(value),
-                // An empty prefix is a choice: no prefix.
                 "file_prefix" => p.file_prefix = value.into(),
                 "format" => p.format = crate::capture::shot::Format::from_id(value),
                 "copy_after_capture" => p.copy_after_capture = flag(),

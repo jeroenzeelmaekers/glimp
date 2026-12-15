@@ -1,5 +1,3 @@
-//! The toolbar: the tools, the style and background popovers, zoom, and the actions.
-
 use rune::{Align, BackdropBlur, Color, El, Side, Spring, SpringPair, Transition, Tx, Vec2, col, el, icon, row, text};
 
 use crate::ui::icons;
@@ -11,7 +9,6 @@ use super::render::{BACKDROPS, Backdrop, PADDINGS};
 use super::stage::rgb;
 use super::{Editor, Pop, TOOLBAR_H, copy, fit_scale, render, save};
 
-/// A control that can't be used right now: dimmed, and announced as unavailable.
 fn dimmed(control: El, disabled: bool) -> El {
     if disabled { control.disabled(true).opacity(0.3) } else { control }
 }
@@ -39,8 +36,6 @@ fn toggle(s: &mut Editor, pop: Pop) {
     s.popover = if s.popover == Some(pop) { None } else { Some(pop) };
 }
 
-/// The style the toolbar's swatch shows and the Style popover edits: the selected
-/// annotation's, or what the next one will get.
 struct Style {
     color: Option<usize>,
     width: Option<usize>,
@@ -58,19 +53,12 @@ fn style_of(s: &Editor) -> Style {
     }
 }
 
-/// The toolbar: one row, on Liquid Glass, laid out as macOS 27's unified toolbar (HIG ›
-/// Toolbars): the title on the leading edge, not on glass; the tools with the style and
-/// background buttons in the centre; the edit actions, then the one prominent action, on the
-/// trailing edge — three glass groupings in all. Groups are 36 pt capsules 8 pt from the bar's
-/// edges and 8 pt apart. While cropping, the trailing edge holds the crop's actions, and Crop is
-/// the prominent one.
 pub(super) fn toolbar(s: &Editor, t: &Theme, leading: f32) -> El {
     let tool = |tool: Tool| {
         ui::bar_button(tool.label(), format!("{} ({})", tool.label(), tool.key().to_ascii_uppercase()), tool_icon(tool), s.tool == tool, t)
             .on_press(move |s: &mut Editor| s.set_tool(tool))
     };
     let style = style_of(s);
-    // The swatch is a colour well: it shows the colour in use, the one coloured thing here.
     let ink = style.color.map_or(t.secondary, |i| rgb(PALETTE[i].1));
     let swatch = ui::bar_slot("style-button", "Colour and Stroke".into(), s.popover == Some(Pop::Style), t)
         .label("Style")
@@ -88,13 +76,11 @@ pub(super) fn toolbar(s: &Editor, t: &Theme, leading: f32) -> El {
         .children(Tool::ALL[..2].iter().map(|t| tool(*t)))
         .child(ui::bar_divider(t))
         .children(Tool::ALL[2..].iter().map(|t| tool(*t)));
-    // Cropping has no style to set: the room goes to the crop's own actions.
     if s.tool != Tool::Crop {
         tools = tools.child(ui::bar_divider(t)).child(swatch).child(background);
     }
 
     let trailing = if s.tool == Tool::Crop {
-        // Text buttons get a group of their own, apart from the icon groups (HIG › Toolbars).
         let text_button = |key: &'static str, label: &'static str| {
             ui::bar_slot(key, label.into(), false, t).w_fit().px(12.0).child(text(label).font(type_::BODY).color(t.label))
         };
@@ -137,18 +123,9 @@ pub(super) fn toolbar(s: &Editor, t: &Theme, leading: f32) -> El {
         .window_drag()
         .child(row().grow(1.0).min_w(0.0).child(text(s.title.as_str()).key("title").font(type_::HEADLINE).color(t.label).truncate()))
         .child(tools)
-        // The trailing items keep their size; when the window is narrow the title gives way.
         .child(row().grow(1.0).justify_end().child(trailing))
 }
 
-/// macOS 27's hard scroll edge under a toolbar with a free-floating title: while content runs
-/// under the toolbar, what is beneath it is blurred and evened out towards the stage's colour,
-/// with a hairline along the bottom, so the title and the glass groups stay legible (WWDC26
-/// "Modernize your AppKit app": the automatic edge effect resolves to hard when the title is
-/// free-floating; HIG › Layout: a scroll edge effect, not a solid bar). It shows only while
-/// something is under the toolbar. Under Reduce Transparency the blur is skipped (Rune does
-/// that) and the fill is opaque; under Increase Contrast the hairline is a contrasting line;
-/// under Reduce Motion it comes and goes without a fade, since a blur shouldn't animate.
 pub(super) fn toolbar_pocket(t: &Theme) -> El {
     let solid = t.reduce_transparency || t.increase_contrast;
     el().key("toolbar-pocket")
@@ -162,8 +139,6 @@ pub(super) fn toolbar_pocket(t: &Theme) -> El {
         .transition(if t.reduce_motion { Transition::none() } else { Transition::opacity().springs(SpringPair::new(Spring::new(0.2, 0.0), Spring::new(0.2, 0.0))) })
 }
 
-/// Whether the content runs under the toolbar: zoomed or panned so that its top edge is above
-/// the part of the stage below the toolbar.
 pub(super) fn runs_under_toolbar(s: &Editor, window: (f32, f32)) -> bool {
     if s.shot.is_none() {
         return false;
@@ -174,8 +149,6 @@ pub(super) fn runs_under_toolbar(s: &Editor, window: (f32, f32)) -> bool {
     (window.1 - TOOLBAR_H) / 2.0 + pan[1] - ch * k / 2.0 < -0.5
 }
 
-/// The zoom level, as a pop-up button whose menu zooms in, out, to actual size or to fit. Wide
-/// enough for "1600%", so the group doesn't shift as the level changes.
 fn zoom_button(s: &Editor, t: &Theme) -> El {
     let percent = format!("{}%", (s.scale() * 100.0).round() as i32);
     ui::bar_slot("zoom", "Zoom".into(), false, t)
@@ -202,7 +175,6 @@ fn zoom_button(s: &Editor, t: &Theme) -> El {
         .child(icon(&icons::CHEVRON_UP_DOWN, 9.0).color(t.secondary))
 }
 
-/// A round colour or gradient chip, 28 pt to hit, with an accent ring when chosen.
 fn chip(key: &'static str, selected: bool, t: &Theme, inner: El) -> El {
     el().key(key)
         .role("radio")
@@ -224,14 +196,6 @@ fn chip(key: &'static str, selected: bool, t: &Theme, inner: El) -> El {
         )
 }
 
-/// A popover, under the toolbar button keyed `anchor`; a click outside or Escape closes it.
-///
-/// macOS 27's popover: regular Liquid Glass at a 20 pt corner, its content 13 pt in, so the
-/// 28 pt round chips and capsules inside sit concentric with it. The editor's window is opaque,
-/// and what the glass has to show is the capture under it rather than the desktop behind the
-/// window, so it is Glimp's in-window glass (`ui::glass`), not the system's. It grows out of its
-/// button on a short spring (WWDC25 "Meet Liquid Glass": a popover pops open from its control),
-/// and only fades under Reduce Motion.
 fn popover(key: &'static str, label: &'static str, anchor: &'static str, t: &Theme) -> El {
     let appear = if t.reduce_motion {
         Transition::opacity().springs(SpringPair::new(Spring::new(0.15, 0.0), Spring::new(0.12, 0.0)))
@@ -246,12 +210,10 @@ fn popover(key: &'static str, label: &'static str, anchor: &'static str, t: &The
         .on_escape(|s: &mut Editor, _: &mut Tx| s.popover = None)
 }
 
-/// A labelled row of a popover: the label in a fixed column, then its control.
 fn popover_row(label: &'static str, t: &Theme, control: El) -> El {
     row().min_h(metric::HIT).items_center().child(text(label).font(type_::BODY).color(t.secondary).w(64.0)).child(control)
 }
 
-/// Colour, stroke weight and fill.
 pub(super) fn style_popover(s: &Editor, t: &Theme) -> El {
     let style = style_of(s);
     let swatches = PALETTE.iter().enumerate().map(|(i, (name, c))| chip(name, style.color == Some(i), t, el().fill(rgb(*c))).on_press(move |s: &mut Editor| s.set_color(i)));
@@ -266,7 +228,6 @@ pub(super) fn style_popover(s: &Editor, t: &Theme) -> El {
         .child(popover_row("Fill", t, dimmed(ui::switch("Fill", "Fill Shape", style.filled && style.can_fill, t), !style.can_fill).on_press(|s: &mut Editor| s.toggle_fill())))
 }
 
-/// The Background popover: a standard popover's layout of labelled rows.
 pub(super) fn backdrop_popover(s: &Editor, t: &Theme) -> El {
     let backdrop = s.doc.backdrop;
     let presets = BACKDROPS.iter().enumerate().map(|(i, (name, _, _))| {

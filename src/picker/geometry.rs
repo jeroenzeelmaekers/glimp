@@ -1,15 +1,9 @@
-//! The selection's geometry: the rectangle a drag makes, its edge and corner handles, and
-//! moving and resizing it inside the display. Plain arithmetic on rectangles, in the display's points.
-
 use rune::Cursor;
 
 use crate::platform::screen::WindowInfo;
 
-/// How close, in points, a press must be to a corner or an edge to take hold of it: a 20 pt
-/// target across the edge, the smallest the HIG allows.
 const HANDLE_REACH: f32 = 10.0;
 
-/// Which edges of the selection a gesture moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Edges {
     pub left: bool,
@@ -29,12 +23,10 @@ impl Edges {
     }
 }
 
-/// The handle of `rect` at `p`, if any: a corner first, then an edge.
 pub fn handle_at([x, y, w, h]: [f32; 4], [px, py]: [f32; 2]) -> Option<Edges> {
     let near = |a: f32, b: f32| (a - b).abs() <= HANDLE_REACH;
     let (on_x, on_y) = (px >= x - HANDLE_REACH && px <= x + w + HANDLE_REACH, py >= y - HANDLE_REACH && py <= y + h + HANDLE_REACH);
     let edges = Edges { left: near(px, x) && on_y, right: near(px, x + w) && on_y, top: near(py, y) && on_x, bottom: near(py, y + h) && on_x };
-    // A small selection has both of an axis's edges in reach: take the nearer.
     let edges = Edges {
         left: edges.left && (!edges.right || (px - x).abs() <= (px - x - w).abs()),
         right: edges.right && (!edges.left || (px - x - w).abs() < (px - x).abs()),
@@ -48,7 +40,6 @@ pub(super) fn inside([x, y, w, h]: [f32; 4], [px, py]: [f32; 2]) -> bool {
     px > x && px < x + w && py > y && py < y + h
 }
 
-/// `from` with the chosen `edges` moved to `p`, kept the right way round and on the display.
 pub fn resized(from: [f32; 4], edges: Edges, p: [f32; 2], bounds: (f32, f32)) -> [f32; 4] {
     let (mut x0, mut y0, mut x1, mut y1) = (from[0], from[1], from[0] + from[2], from[1] + from[3]);
     let (px, py) = (p[0].clamp(0.0, bounds.0), p[1].clamp(0.0, bounds.1));
@@ -67,12 +58,10 @@ pub fn resized(from: [f32; 4], edges: Edges, p: [f32; 2], bounds: (f32, f32)) ->
     [x0.min(x1).round(), y0.min(y1).round(), (x1 - x0).abs().round(), (y1 - y0).abs().round()]
 }
 
-/// `rect` moved by `d`, kept whole on the display.
 pub(super) fn moved([x, y, w, h]: [f32; 4], d: [f32; 2], bounds: (f32, f32)) -> [f32; 4] {
     [(x + d[0]).clamp(0.0, (bounds.0 - w).max(0.0)).round(), (y + d[1]).clamp(0.0, (bounds.1 - h).max(0.0)).round(), w, h]
 }
 
-/// The parts of `windows` that are on `display`, in the display's own points.
 pub fn windows_on(windows: &[WindowInfo], display: [f64; 4]) -> Vec<(u32, [f32; 4])> {
     windows
         .iter()
@@ -86,13 +75,10 @@ pub fn windows_on(windows: &[WindowInfo], display: [f64; 4]) -> Vec<(u32, [f32; 
         .collect()
 }
 
-/// The front-most window containing the point.
 pub(super) fn window_under(windows: &[(u32, [f32; 4])], x: f32, y: f32) -> Option<usize> {
     windows.iter().position(|(_, r)| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
 }
 
-/// The rectangle a drag from `start` to `now` selects, kept on the display. `square` (Shift)
-/// makes it as tall as it is wide; `centred` (Option) grows it from `start` in every direction.
 pub fn drag_rect(start: (f32, f32), now: (f32, f32), bounds: (f32, f32), square: bool, centred: bool) -> [f32; 4] {
     let (mut dx, mut dy) = (now.0 - start.0, now.1 - start.1);
     if square {
