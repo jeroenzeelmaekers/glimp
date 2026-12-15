@@ -29,7 +29,7 @@ permission beyond Screen Recording and Accessibility.
   retention setting. ([#13](https://github.com/jeroenzeelmaekers/glimp/issues/13))
 - [x] **Self-timer**: capture after a delay.
   ([#14](https://github.com/jeroenzeelmaekers/glimp/issues/14))
-- [ ] **Retake last selection**: capture the same region again, and lock a region to a fixed size or
+- [x] **Retake last selection**: capture the same region again, and lock a region to a fixed size or
   aspect ratio. ([#15](https://github.com/jeroenzeelmaekers/glimp/issues/15))
 
 ## Later
@@ -52,7 +52,7 @@ permission beyond Screen Recording and Accessibility.
   ([#21](https://github.com/jeroenzeelmaekers/glimp/issues/21))
 - [ ] Combine several captures on one canvas
   ([#22](https://github.com/jeroenzeelmaekers/glimp/issues/22))
-- [ ] Redact only the text in an area, and detect emails and keys automatically
+- [x] Redact only the text in an area, and detect emails and keys automatically
   ([#23](https://github.com/jeroenzeelmaekers/glimp/issues/23))
 - [x] Editable project file: save a capture with its annotations still live
   ([#24](https://github.com/jeroenzeelmaekers/glimp/issues/24))
