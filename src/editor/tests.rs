@@ -5,6 +5,7 @@ use crate::capture::shot::Shot;
 use super::annot::{Annotation, PALETTE, Tool};
 use super::gestures::{MIN_CROP, crop_edge_at};
 use super::render::{BACKDROPS, Backdrop, PADDINGS};
+use super::transform::Turn;
 use super::{
     DEFAULT_SIZE, Editor, MAX_ZOOM, MIN_SIZE, Pop, STAGE_PAD, TOOLBAR_H, ZOOM_STEP, annot, export, fit_scale, init,
     view, window_size_for,
@@ -654,4 +655,59 @@ fn the_capture_fits_the_stage_and_never_scales_up() {
 fn the_window_is_sized_to_the_capture_within_bounds() {
     assert_eq!(window_size_for((100.0, 80.0)), MIN_SIZE);
     assert_eq!(window_size_for((5000.0, 4000.0)), (1440.0, 900.0));
+}
+
+#[test]
+fn rotating_turns_the_image_and_its_marks_and_undo_turns_them_back() {
+    let mut e = loaded();
+    line(&mut e, [10.0, 20.0], [110.0, 20.0]);
+    e.doc.crop = Some([0.0, 0.0, 200.0, 100.0]);
+    e.turn(Turn::Right);
+    assert_eq!(e.image_size(), (300.0, 400.0));
+    assert_eq!((e.doc.items[0].a, e.doc.items[0].b), ([280.0, 10.0], [280.0, 110.0]));
+    assert_eq!(e.doc.crop, Some([200.0, 0.0, 100.0, 200.0]));
+    e.turn(Turn::FlipH);
+    assert_eq!(e.doc.items[0].a, [20.0, 10.0]);
+    e.undo();
+    e.undo();
+    assert_eq!(e.image_size(), (400.0, 300.0));
+    assert_eq!(e.doc.items[0].a, [10.0, 20.0]);
+    e.redo();
+    assert_eq!(e.image_size(), (300.0, 400.0), "redo turns it again");
+}
+
+#[test]
+fn resizing_keeps_the_marks_where_they_are_and_is_undoable() {
+    let mut e = loaded();
+    line(&mut e, [10.0, 20.0], [110.0, 20.0]);
+    assert!(e.resize_percent(50));
+    let shot = e.shot.as_ref().unwrap();
+    assert_eq!((shot.width, shot.height), (200, 150));
+    assert_eq!(e.image_size(), (400.0, 300.0), "the canvas keeps its size in points");
+    assert_eq!(e.doc.items[0].a, [10.0, 20.0]);
+    let (shot, doc) = e.snapshot().unwrap();
+    assert_eq!(export(&shot, &doc).unwrap().width, 200);
+    e.undo();
+    assert_eq!(e.shot.as_ref().map(|s| s.width), Some(400));
+    assert!(!e.resize_to(0), "nothing to resize to");
+}
+
+#[test]
+fn the_image_popover_rotates_and_resizes_to_typed_pixels() {
+    let mut rt = runtime(loaded());
+    click(&mut rt, "image-button");
+    assert_eq!(rt.state.popover, Some(Pop::Image));
+    assert_eq!(
+        (rt.state.size_w.text.as_str(), rt.state.size_h.text.as_str()),
+        ("400", "300")
+    );
+    click(&mut rt, "Rotate Left");
+    assert_eq!(rt.state.image_size(), (300.0, 400.0));
+    rt.state.size_w = TextEdit::new("150");
+    rt.state.width_typed();
+    assert_eq!(rt.state.size_h.text, "200", "the height follows the width");
+    rt.invalidate();
+    rt.frame(0.0);
+    click(&mut rt, "size-apply");
+    assert_eq!(rt.state.shot.as_ref().map(|s| (s.width, s.height)), Some((150, 200)));
 }

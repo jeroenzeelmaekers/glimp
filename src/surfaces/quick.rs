@@ -31,6 +31,7 @@ pub struct Item {
     pub hover: bool,
     pub size: (f32, f32),
     pub bright: bool,
+    pub expired: bool,
     scale: f32,
 }
 
@@ -53,6 +54,7 @@ impl Item {
             hover: false,
             size,
             bright,
+            expired: false,
         }
     }
 
@@ -84,7 +86,7 @@ impl Quick {
     }
 
     fn shelve(&mut self, mut item: Item) {
-        item.hover = false;
+        (item.hover, item.expired) = (false, false);
         if item.png.is_some() {
             item.shot = None;
         }
@@ -135,6 +137,27 @@ impl Quick {
         });
     }
 
+    pub fn expire(&mut self, id: u64) {
+        let Some(item) = self.items.iter_mut().find(|i| i.id == id) else {
+            return;
+        };
+        if item.hover {
+            item.expired = true;
+        } else {
+            close(self, id);
+        }
+    }
+
+    fn hovered(&mut self, id: u64, on: bool) {
+        let Some(item) = self.items.iter_mut().find(|i| i.id == id) else {
+            return;
+        };
+        item.hover = on;
+        if !on && item.expired {
+            close(self, id);
+        }
+    }
+
     fn take(&mut self, id: u64) -> Option<Item> {
         let at = self.items.iter().position(|i| i.id == id)?;
         let item = self.items.remove(at);
@@ -143,6 +166,24 @@ impl Quick {
         }
         Some(item)
     }
+}
+
+pub fn close_after(id: u64, seconds: u32) {
+    if seconds == 0 {
+        return;
+    }
+    let _ = rune::task::spawn_after(
+        "glimp.quick-close",
+        std::time::Duration::from_secs(seconds.into()),
+        move || {
+            if let Some(hub) = hub::get() {
+                hub.quick.update(move |q, tx| {
+                    q.expire(id);
+                    tx.animated();
+                });
+            }
+        },
+    );
 }
 
 fn remove_file(path: PathBuf) {
@@ -381,11 +422,7 @@ fn card(item: &Item, t: &Theme) -> El {
         } else {
             Transition::scale(0.92).springs(SpringPair::new(Spring::new(0.4, 0.15), Spring::new(0.25, 0.0)))
         })
-        .on_hover_change(move |s: &mut Quick, on, _| {
-            if let Some(item) = s.items.iter_mut().find(|i| i.id == id) {
-                item.hover = on;
-            }
-        })
+        .on_hover_change(move |s: &mut Quick, on, _| s.hovered(id, on))
         .drag_out(move |s: &Quick| {
             s.items
                 .iter()
@@ -565,6 +602,21 @@ mod tests {
             Some(PathBuf::from("/nowhere/a.png")),
             "a closed card still takes its file"
         );
+    }
+
+    #[test]
+    fn an_expired_card_closes_unless_the_pointer_is_on_it() {
+        let mut q = Quick::default();
+        q.push(card(1));
+        q.push(card(2));
+        q.expire(1);
+        assert_eq!(q.items.iter().map(|i| i.id).collect::<Vec<_>>(), [2]);
+        q.hovered(2, true);
+        q.expire(2);
+        assert_eq!(q.items.len(), 1, "a card under the pointer waits");
+        q.hovered(2, false);
+        assert!(q.items.is_empty(), "and closes once the pointer leaves");
+        q.expire(7);
     }
 
     #[test]
