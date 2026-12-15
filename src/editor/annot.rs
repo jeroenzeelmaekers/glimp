@@ -1,3 +1,5 @@
+use rune::Pixels;
+
 use crate::capture::shot::Shot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,6 +17,7 @@ pub enum Tool {
     Pixelate,
     Blur,
     Spotlight,
+    Image,
 }
 
 impl Tool {
@@ -49,6 +52,7 @@ impl Tool {
             Tool::Pixelate => "Pixelate",
             Tool::Blur => "Blur",
             Tool::Spotlight => "Spotlight",
+            Tool::Image => "Image",
         }
     }
 
@@ -67,6 +71,7 @@ impl Tool {
             Tool::Pixelate => 'x',
             Tool::Blur => 'b',
             Tool::Spotlight => 's',
+            Tool::Image => 'i',
         }
     }
 
@@ -77,7 +82,7 @@ impl Tool {
     pub fn is_box(self) -> bool {
         matches!(
             self,
-            Tool::Rect | Tool::Ellipse | Tool::Highlight | Tool::Pixelate | Tool::Blur | Tool::Spotlight
+            Tool::Rect | Tool::Ellipse | Tool::Highlight | Tool::Pixelate | Tool::Blur | Tool::Spotlight | Tool::Image
         )
     }
 
@@ -87,7 +92,7 @@ impl Tool {
 
     pub fn layer(self) -> u8 {
         match self {
-            Tool::Pixelate | Tool::Blur => 0,
+            Tool::Pixelate | Tool::Blur | Tool::Image => 0,
             Tool::Spotlight => 1,
             _ => 2,
         }
@@ -161,6 +166,33 @@ pub fn text_pad(size: f32) -> [f32; 2] {
 
 pub const CURVE_STEPS: usize = 32;
 
+#[derive(Clone)]
+pub struct Picture {
+    pub shot: Shot,
+    pub pixels: Pixels,
+}
+
+impl Picture {
+    pub fn new(shot: Shot) -> Picture {
+        Picture {
+            pixels: Pixels::from_shared(shot.width, shot.height, shot.rgba.clone()),
+            shot,
+        }
+    }
+}
+
+impl PartialEq for Picture {
+    fn eq(&self, other: &Picture) -> bool {
+        std::sync::Arc::ptr_eq(&self.shot.rgba, &other.shot.rgba) && self.shot.scale == other.shot.scale
+    }
+}
+
+impl std::fmt::Debug for Picture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Picture({}×{})", self.shot.width, self.shot.height)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Annotation {
     pub tool: Tool,
@@ -174,6 +206,7 @@ pub struct Annotation {
     pub filled: bool,
     pub bend: Option<[f32; 2]>,
     pub look: Look,
+    pub picture: Option<Picture>,
 }
 
 impl Annotation {
@@ -190,6 +223,7 @@ impl Annotation {
             filled: false,
             bend: None,
             look: Look::Plain,
+            picture: None,
         }
     }
 

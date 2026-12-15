@@ -57,6 +57,9 @@ impl Turn {
         {
             *p = self.point(size, *p);
         }
+        if let Some(picture) = &mut ann.picture {
+            *picture = super::annot::Picture::new(self.pixels(&picture.shot));
+        }
     }
 
     pub fn pixels(self, shot: &Shot) -> Shot {
