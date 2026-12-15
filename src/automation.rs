@@ -3,13 +3,14 @@ use crate::{hub, platform};
 
 pub const SCHEME: &str = "glimp";
 
-const MODES: [(&str, Mode); 6] = [
+const MODES: [(&str, Mode); 7] = [
     ("area", Mode::Area),
     ("region", Mode::Region),
     ("window", Mode::Window),
     ("fullscreen", Mode::Fullscreen),
     ("scrolling", Mode::Scrolling),
     ("timed", Mode::Timed),
+    ("previous", Mode::Previous),
 ];
 
 pub fn mode_named(name: &str) -> Option<Mode> {

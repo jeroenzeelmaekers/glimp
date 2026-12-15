@@ -175,7 +175,7 @@ without the menu bar:
 
 | Flag | Does |
 | --- | --- |
-| `--capture <mode>` | Start a capture: `area`, `region`, `window`, `fullscreen`, `scrolling` or `timed`. When Glimp is already running, the running app takes it |
+| `--capture <mode>` | Start a capture: `area`, `region`, `window`, `fullscreen`, `scrolling`, `timed` or `previous` (the last area again). When Glimp is already running, the running app takes it |
 | `--open <image>` | Open an image file in the editor |
 | `--self-test [out.png]` | Check the Screen Recording permission, capture a corner of the screen and the front window, and write the first to `out.png` |
 | `--bench [image]` | Time each step of the capture pipeline, on a real capture or on an image ([Performance](docs/performance.md)) |
