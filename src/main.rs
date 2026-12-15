@@ -315,6 +315,14 @@ fn main() {
             });
         }
 
+        editor = editor.menu_item(
+            MenuItem::new("Redact Sensitive Text", |s: &mut editor::Editor, _| {
+                s.find_text(s.redact_tool(), None)
+            })
+            .menu("Edit")
+            .key_equivalent("cmd+shift+r".parse().expect("a valid shortcut")),
+        );
+
         hub::install(Hub {
             root: app.handle(),
             editor: editor.handle(),
@@ -389,6 +397,7 @@ fn main() {
                             "window" => hub::start(Mode::Window),
                             "fullscreen" => hub::start(Mode::Fullscreen),
                             "scrolling" => hub::start(Mode::Scrolling),
+                            "previous" => hub::start(Mode::Previous),
                             "timed" => hub::start(Mode::Timed),
                             "colour" => hub::start(Mode::Colour),
                             "cancel" => hub::cancel_pick(),

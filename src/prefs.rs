@@ -32,6 +32,9 @@ pub struct Prefs {
     pub shortcut_scrolling: String,
     pub settings_pane: String,
     pub thumbnail_close_after: u32,
+    pub area_lock: String,
+    pub last_area: Option<[f64; 4]>,
+    pub shortcut_previous: String,
     pub timer_delay: u32,
     pub shortcut_timed: String,
     pub shortcut_colour: String,
@@ -55,6 +58,9 @@ impl Default for Prefs {
             shortcut_scrolling: "ctrl+shift+6".into(),
             settings_pane: "general".into(),
             thumbnail_close_after: 0,
+            area_lock: "free".into(),
+            last_area: None,
+            shortcut_previous: String::new(),
             timer_delay: 5,
             shortcut_timed: String::new(),
             shortcut_colour: String::new(),
@@ -72,6 +78,7 @@ impl Prefs {
             Mode::Fullscreen => &self.shortcut_fullscreen,
             Mode::Region => &self.shortcut_region,
             Mode::Scrolling => &self.shortcut_scrolling,
+            Mode::Previous => &self.shortcut_previous,
             Mode::Timed => &self.shortcut_timed,
             Mode::Colour => &self.shortcut_colour,
         }
@@ -85,6 +92,7 @@ impl Prefs {
             Mode::Fullscreen => &mut self.shortcut_fullscreen,
             Mode::Region => &mut self.shortcut_region,
             Mode::Scrolling => &mut self.shortcut_scrolling,
+            Mode::Previous => &mut self.shortcut_previous,
             Mode::Timed => &mut self.shortcut_timed,
             Mode::Colour => &mut self.shortcut_colour,
         }
@@ -141,6 +149,9 @@ impl Prefs {
                 "shortcut_scrolling" => p.shortcut_scrolling = value.into(),
                 "settings_pane" if !value.is_empty() => p.settings_pane = value.into(),
                 "thumbnail_close_after" => p.thumbnail_close_after = value.parse::<u32>().map_or(0, |v| v.min(3600)),
+                "area_lock" if !value.is_empty() => p.area_lock = value.into(),
+                "last_area" => p.last_area = parse_area(value),
+                "shortcut_previous" => p.shortcut_previous = value.into(),
                 "timer_delay" => p.timer_delay = value.parse::<u32>().map_or(5, |v| v.clamp(1, 60)),
                 "shortcut_timed" => p.shortcut_timed = value.into(),
                 "shortcut_colour" => p.shortcut_colour = value.into(),
@@ -152,7 +163,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_colour = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_colour = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -168,10 +179,23 @@ impl Prefs {
             self.shortcut_scrolling,
             self.settings_pane,
             self.thumbnail_close_after,
+            self.area_lock,
+            self.last_area
+                .map(|a| a.map(|v| v.to_string()).join(","))
+                .unwrap_or_default(),
+            self.shortcut_previous,
             self.timer_delay,
             self.shortcut_timed,
             self.shortcut_colour,
         )
+    }
+}
+
+fn parse_area(value: &str) -> Option<[f64; 4]> {
+    let n: Vec<f64> = value.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+    match n.as_slice() {
+        &[x, y, w, h] if [x, y, w, h].iter().all(|v| v.is_finite()) && w >= 1.0 && h >= 1.0 => Some([x, y, w, h]),
+        _ => None,
     }
 }
 
@@ -197,6 +221,9 @@ mod tests {
             shortcut_scrolling: "alt+s".into(),
             settings_pane: "shortcuts".into(),
             thumbnail_close_after: 10,
+            area_lock: "16:9".into(),
+            last_area: Some([-1440.0, 25.5, 640.0, 400.0]),
+            shortcut_previous: "alt+p".into(),
             timer_delay: 10,
             shortcut_timed: "alt+t".into(),
             shortcut_colour: "alt+shift+c".into(),
@@ -219,6 +246,16 @@ mod tests {
         assert_eq!(
             Prefs::parse("thumbnail_close_after = 99999").thumbnail_close_after,
             3600
+        );
+    }
+
+    #[test]
+    fn a_broken_previous_area_is_forgotten() {
+        assert_eq!(Prefs::parse("last_area = 1,2,3").last_area, None);
+        assert_eq!(Prefs::parse("last_area = 1,2,0,4").last_area, None);
+        assert_eq!(
+            Prefs::parse("last_area = 1,2,30,40").last_area,
+            Some([1.0, 2.0, 30.0, 40.0])
         );
     }
 

@@ -11,17 +11,19 @@ pub enum Mode {
     Window,
     Fullscreen,
     Scrolling,
+    Previous,
     Timed,
     Colour,
 }
 
 impl Mode {
-    pub const SHORTCUT_ORDER: [Mode; 7] = [
+    pub const SHORTCUT_ORDER: [Mode; 8] = [
         Mode::Area,
         Mode::Region,
         Mode::Window,
         Mode::Fullscreen,
         Mode::Scrolling,
+        Mode::Previous,
         Mode::Timed,
         Mode::Colour,
     ];
@@ -33,6 +35,7 @@ impl Mode {
             Mode::Window => "Capture window",
             Mode::Fullscreen => "Capture fullscreen",
             Mode::Scrolling => "Capture scrolling",
+            Mode::Previous => "Capture previous area",
             Mode::Timed => "Capture with timer",
             Mode::Colour => "Pick colour",
         }
