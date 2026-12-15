@@ -16,7 +16,7 @@ fn glyph() -> TrayIcon {
     }
 }
 
-const ITEMS: [(&str, &str, &str); 11] = [
+const ITEMS: [(&str, &str, &str); 12] = [
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
@@ -24,6 +24,7 @@ const ITEMS: [(&str, &str, &str); 11] = [
     ("scrolling", "Capture Scrolling", "arrow.up.and.down.square"),
     ("settings", "Settings…", "gear"),
     ("quit", "Quit Glimp", "xmark.rectangle"),
+    ("restore", "Restore Thumbnail", "arrow.uturn.backward.square"),
     ("unlock-pins", "Unlock Pinned Captures", "lock.open"),
     ("close-pins", "Close Pinned Captures", "pin.slash"),
     ("previous", "Capture Previous Area", "arrow.counterclockwise.square"),
@@ -59,6 +60,7 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("previous", &prefs.shortcut_previous),
         item("timed", &prefs.shortcut_timed),
         TrayItem::Separator,
+        item("restore", ""),
         item("unlock-pins", ""),
         item("close-pins", ""),
         TrayItem::Separator,
@@ -94,6 +96,7 @@ pub fn install(prefs: &Prefs) {
                 "timed" => hub::start(Mode::Timed),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
+                "restore" => crate::surfaces::quick::restore(),
                 "unlock-pins" => crate::surfaces::pin::unlock_all(),
                 "close-pins" => crate::surfaces::pin::close_all(),
                 _ => {}

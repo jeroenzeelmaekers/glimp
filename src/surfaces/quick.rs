@@ -79,6 +79,7 @@ impl Item {
 #[derive(Default)]
 pub struct Quick {
     pub items: Vec<Item>,
+    pub closed: Option<Item>,
 }
 
 impl Quick {
@@ -86,11 +87,35 @@ impl Quick {
         self.items.push(item);
         while self.items.len() > MAX_ITEMS {
             let old = self.items.remove(0);
+            self.shelve(old);
+        }
+    }
+
+    fn shelve(&mut self, mut item: Item) {
+        (item.hover, item.expired) = (false, false);
+        if item.png.is_some() {
+            item.shot = None;
+        }
+        if let Some(old) = self.closed.replace(item) {
             discard(&old);
         }
     }
 
+    pub fn restore(&mut self) -> bool {
+        match self.closed.take() {
+            Some(item) => {
+                self.push(item);
+                true
+            }
+            None => false,
+        }
+    }
+
     pub fn encoded(&mut self, id: u64, png: Arc<Vec<u8>>) -> bool {
+        if let Some(item) = self.closed.as_mut().filter(|i| i.id == id) {
+            (item.png, item.shot) = (Some(png), None);
+            return true;
+        }
         self.items
             .iter_mut()
             .find(|i| i.id == id)
@@ -99,7 +124,7 @@ impl Quick {
     }
 
     pub fn written(&mut self, id: u64, path: PathBuf, saved: bool) {
-        match self.items.iter_mut().find(|i| i.id == id) {
+        match self.items.iter_mut().chain(self.closed.as_mut()).find(|i| i.id == id) {
             Some(item) => (item.path, item.saved) = (Some(path), saved),
             None if !saved => remove_file(path),
             None => {}
@@ -281,8 +306,23 @@ fn pin(s: &mut Quick, id: u64) {
 
 fn close(s: &mut Quick, id: u64) {
     if let Some(item) = s.take(id) {
-        discard(&item);
+        s.shelve(item);
     }
+}
+
+pub fn restore() {
+    let Some(hub) = hub::get() else { return };
+    hub.quick.show();
+    hub.quick.update(|q, tx| {
+        if q.restore() {
+            tx.animated();
+        } else {
+            hub::toast_error("No closed thumbnail to restore".into());
+            if q.items.is_empty() {
+                hub::quick_emptied();
+            }
+        }
+    });
 }
 
 const RADIUS: f32 = metric::WINDOW_RADIUS;
@@ -600,6 +640,39 @@ mod tests {
         );
         q.written(2, PathBuf::from("/nowhere/b.png"), true);
         assert_eq!(q.items.len(), 1, "no card appears for it");
+    }
+
+    #[test]
+    fn the_last_closed_card_comes_back() {
+        let mut q = Quick::default();
+        assert!(!q.restore(), "nothing closed yet");
+        q.push(card(1));
+        q.push(card(2));
+        close(&mut q, 1);
+        close(&mut q, 2);
+        assert!(q.items.is_empty());
+        assert!(q.restore());
+        assert_eq!(
+            q.items.iter().map(|i| i.id).collect::<Vec<_>>(),
+            [2],
+            "only the most recent"
+        );
+        assert!(!q.restore());
+    }
+
+    #[test]
+    fn a_card_pushed_out_by_a_new_one_can_come_back() {
+        let mut q = Quick::default();
+        for id in 1..=MAX_ITEMS as u64 + 1 {
+            q.push(card(id));
+        }
+        assert_eq!(q.closed.as_ref().map(|i| i.id), Some(1));
+        q.written(1, PathBuf::from("/nowhere/a.png"), true);
+        assert_eq!(
+            q.closed.as_ref().and_then(|i| i.path.clone()),
+            Some(PathBuf::from("/nowhere/a.png")),
+            "a closed card still takes its file"
+        );
     }
 
     #[test]
