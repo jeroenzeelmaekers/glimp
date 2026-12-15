@@ -138,14 +138,14 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
         CGContextSetLineJoin(ctx, JOIN_ROUND);
         match a.tool {
             Tool::Arrow => {
-                let (shaft_end, head) = annot::arrow(a.a, a.b, a.width);
-                polyline(ctx, &[a.a, shaft_end], false);
+                let (shaft, head) = annot::curved_arrow(a);
+                polyline(ctx, &shaft, false);
                 CGContextStrokePath(ctx);
                 polyline(ctx, &head, true);
                 CGContextFillPath(ctx);
             }
             Tool::Line => {
-                polyline(ctx, &[a.a, a.b], false);
+                polyline(ctx, &a.shaft(), false);
                 CGContextStrokePath(ctx);
             }
             Tool::Pen => {
@@ -205,6 +205,20 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
             }
             Tool::Text => {
                 let size = a.font_size();
+                let (fill, ink) = a.look.colors(a.color);
+                if let Some(fill) = fill {
+                    let [x, y, w, h] = a.bounds();
+                    let (fr, fg, fb) = channels(fill);
+                    CGContextSetRGBFillColor(ctx, fr, fg, fb, 1.0);
+                    rounded_rect(
+                        ctx,
+                        [x as f64, y as f64, w as f64, h as f64],
+                        (size * 0.3).round() as f64,
+                    );
+                    CGContextFillPath(ctx);
+                }
+                let (ir, ig, ib) = channels(ink);
+                CGContextSetRGBFillColor(ctx, ir, ig, ib, 1.0);
                 for (i, text) in a.text.lines().enumerate() {
                     if let Some(line) = Line::new(text, size) {
                         let lh = line_height(size) as f64;
@@ -771,6 +785,31 @@ mod tests {
         assert_eq!(backdrop_stops(0).len(), 9);
         assert_eq!(backdrop_stops(0)[0].1, BACKDROPS[0].1);
         assert_eq!(backdrop_stops(0)[8].1, BACKDROPS[0].2);
+    }
+
+    #[test]
+    fn a_curved_arrow_bows_out_and_a_label_boxes_its_text() {
+        let s = white(120, 80, 1.0);
+        let mut arrow = boxed(Tool::Arrow, [10.0, 10.0], [110.0, 10.0], [255, 0, 0]);
+        arrow.bend = Some([60.0, 90.0]);
+        let out = flatten(&s, &[arrow]).unwrap();
+        assert!(
+            (44..58).any(|y| close(pixel(&out, 59, y), [255, 0, 0])),
+            "the curve crosses the middle well below the straight line"
+        );
+        assert!(
+            close(pixel(&out, 60, 10), [255, 255, 255]),
+            "not along the straight line"
+        );
+        let mut label = Annotation::new(Tool::Text, [20.0, 20.0], [0, 0, 255], 4.0);
+        label.text = "Hi".into();
+        label.look = annot::Look::Label;
+        let out = flatten(&s, &[label]).unwrap();
+        assert!(
+            close(pixel(&out, 17, 20), [0, 0, 255]),
+            "the box reaches past the text: {:?}",
+            pixel(&out, 17, 20)
+        );
     }
 
     #[test]
