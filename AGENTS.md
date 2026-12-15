@@ -13,6 +13,8 @@ The engineering contract for Glimp. `README.md` describes what users see; `docs/
 - Snapshot interface changes before and after ([docs/development.md › Headless
   snapshots](docs/development.md#headless-snapshots)).
 - Code shape: when a Rust file nears 800 non-test lines, split a module out (`scripts/file-size.sh` fails it at 1,500).
+- Write code, scripts, workflows and config comment-free: carry the reason in names, tests or `docs/`. The Claude
+  hook `.claude/hooks/strip_comments.py` removes whole-line comments Claude adds.
 
 ## Architecture
 

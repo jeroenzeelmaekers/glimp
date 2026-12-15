@@ -39,6 +39,12 @@ A second workflow, `pr.yml`, runs on every pull request, docs included. It check
 backs the Claude Code hook in `.claude/settings.json`, which refuses a commit or `gh pr create`
 whose title doesn't pass.
 
+Another Claude Code hook, `.claude/hooks/strip_comments.py`, runs after every edit Claude makes
+and deletes the whole-line comments among the lines it added, in Rust, shell, Python, TOML, YAML
+(including `run:` blocks) and Nix. It reads strings and heredocs, so a `//` or `#` inside one is
+kept, leaves comments at the end of a code line alone, and changes nothing in a file it can't
+read with confidence. Comments that were already there, like those in `Cargo.toml`, stay.
+
 ## Running
 
 ```sh
