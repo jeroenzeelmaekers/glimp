@@ -323,6 +323,15 @@ fn main() {
             .key_equivalent("cmd+shift+r".parse().expect("a valid shortcut")),
         );
 
+        for item in [
+            MenuItem::new("Add Image…", editor::add_image)
+                .menu("File")
+                .key_equivalent("cmd+shift+o".parse().expect("a valid shortcut")),
+            MenuItem::new("Paste Image", |s: &mut editor::Editor, _| editor::paste_image(s)).menu("Edit"),
+        ] {
+            editor = editor.menu_item(item);
+        }
+
         hub::install(Hub {
             root: app.handle(),
             editor: editor.handle(),

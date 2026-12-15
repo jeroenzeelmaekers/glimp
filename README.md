@@ -56,7 +56,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
   opens any image file (`--open`, or **Open With** in Finder). Rectangles and ellipses can be
   filled, an arrow bends into a curve by its middle handle, and text comes plain, as a label or on
-  a card (**Style**).
+  a card (**Style**). Paste another capture or add an image file to the same canvas, then move
+  and resize it like any mark.
 - **Redaction**: pixelate and blur can cover only the text in an area (**Style › Text Only**),
   and one action finds emails, keys, tokens and card numbers and covers them all. Text is read
   on the Mac with Vision.
@@ -165,6 +166,7 @@ Click **Annotate** on a thumbnail to open it in the editor.
 | <kbd>Esc</kbd> | Cancel a crop, finish typing, close a popover or deselect |
 | <kbd>⌘</kbd> <kbd>Z</kbd> · <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo, redo |
 | <kbd>⌘</kbd> <kbd>C</kbd> | Copy the image |
+| <kbd>⌘</kbd> <kbd>V</kbd> · <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>O</kbd> | Paste an image from the clipboard onto the canvas, add an image file |
 | <kbd>⌘</kbd> <kbd>S</kbd> · <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>S</kbd> | Save to the save folder and close, save as |
 | <kbd>⌘</kbd> <kbd>+</kbd> · <kbd>⌘</kbd> <kbd>−</kbd> | Zoom in, zoom out |
 | <kbd>⌘</kbd> <kbd>0</kbd> · <kbd>⌘</kbd> <kbd>9</kbd> | Actual size, zoom to fit |

@@ -10,7 +10,7 @@ pub mod pointer;
 pub mod screen;
 pub mod text;
 
-use objc2_app_kit::{NSPasteboard, NSPasteboardTypePNG};
+use objc2_app_kit::{NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeTIFF};
 use objc2_foundation::NSData;
 
 pub fn pooled<T>(work: impl FnOnce() -> T) -> T {
@@ -24,6 +24,14 @@ pub fn copy_png(png: &[u8]) -> bool {
     let pb = NSPasteboard::generalPasteboard();
     pb.clearContents();
     pb.setData_forType(Some(&NSData::with_bytes(png)), unsafe { NSPasteboardTypePNG })
+}
+
+pub fn pasted_image() -> Option<Vec<u8>> {
+    let pb = NSPasteboard::generalPasteboard();
+    [unsafe { NSPasteboardTypePNG }, unsafe { NSPasteboardTypeTIFF }]
+        .into_iter()
+        .find_map(|kind| pb.dataForType(kind))
+        .map(|data| data.to_vec())
 }
 
 pub fn timestamp() -> String {
