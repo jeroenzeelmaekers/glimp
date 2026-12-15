@@ -52,7 +52,7 @@ permission beyond Screen Recording and Accessibility.
   ([#21](https://github.com/jeroenzeelmaekers/glimp/issues/21))
 - [ ] Combine several captures on one canvas
   ([#22](https://github.com/jeroenzeelmaekers/glimp/issues/22))
-- [ ] Redact only the text in an area, and detect emails and keys automatically
+- [x] Redact only the text in an area, and detect emails and keys automatically
   ([#23](https://github.com/jeroenzeelmaekers/glimp/issues/23))
 - [ ] Editable project file: save a capture with its annotations still live
   ([#24](https://github.com/jeroenzeelmaekers/glimp/issues/24))

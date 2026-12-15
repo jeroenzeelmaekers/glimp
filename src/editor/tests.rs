@@ -711,3 +711,49 @@ fn the_image_popover_rotates_and_resizes_to_typed_pixels() {
     click(&mut rt, "size-apply");
     assert_eq!(rt.state.shot.as_ref().map(|s| (s.width, s.height)), Some((150, 200)));
 }
+
+#[test]
+fn found_text_is_covered_in_one_undo_step() {
+    let mut e = loaded();
+    let rects = [[10.0, 10.0, 50.0, 20.0], [10.0, 40.0, 50.0, 20.0]];
+    assert_eq!(e.cover(Tool::Blur, &rects), 2);
+    assert_eq!(e.doc.items[1].rect(), rects[1]);
+    assert!(e.patches.iter().all(Option::is_some), "each box is blurred");
+    e.undo();
+    assert!(e.doc.items.is_empty());
+    assert_eq!(e.cover(Tool::Blur, &[]), 0);
+    assert!(e.undo_stack.is_empty(), "finding nothing adds no step");
+}
+
+#[test]
+fn a_text_only_area_looks_for_text_instead_of_covering_it_all() {
+    let mut e = loaded();
+    e.set_tool(Tool::Pixelate);
+    e.text_only = true;
+    let mut rt = runtime(e);
+    click(&mut rt, "style-button");
+    assert!(
+        rt.find("redact-sensitive").is_some(),
+        "redaction tools offer the sensitive pass"
+    );
+    rt.state.popover = None;
+    rt.invalidate();
+    rt.frame(0.0);
+    drag(&mut rt, [50.0, 50.0], [200.0, 120.0]);
+    assert!(rt.state.doc.items.is_empty());
+    assert!(rt.state.scanning, "the area is read for text");
+}
+
+#[test]
+#[ignore = "loads Vision's text model, which takes most of a minute; run with --ignored"]
+fn vision_finds_the_email_in_rendered_text() {
+    let blank = Shot::new(640, 80, vec![255; 640 * 80 * 4], 1.0);
+    let mut line = Annotation::new(Tool::Text, [10.0, 24.0], [0, 0, 0], 4.0);
+    line.text = "write to jane.doe@example.com today".into();
+    let rendered = super::render::flatten(&blank, &[line]).unwrap();
+    let lines = crate::platform::text::recognize(&rendered).unwrap();
+    let rects = super::redact::boxes(&lines, None);
+    assert_eq!(rects.len(), 1, "{lines:?}");
+    let [x, y, w, _] = rects[0];
+    assert!(x > 80.0 && x + w < 520.0 && y > 10.0 && y < 40.0, "{rects:?}");
+}
