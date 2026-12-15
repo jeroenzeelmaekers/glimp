@@ -25,7 +25,9 @@ pub fn copy_png(png: &[u8]) -> bool {
 }
 
 pub fn timestamp() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as libc::time_t;
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs()) as libc::time_t;
     let tm = unsafe {
         let mut tm: libc::tm = std::mem::zeroed();
         libc::localtime_r(&secs, &mut tm);
@@ -43,7 +45,10 @@ pub fn timestamp() -> String {
 }
 
 pub fn clock_time() -> String {
-    timestamp().rsplit(" at ").next().map_or_else(String::new, |t| t.rsplit_once('.').map_or(t, |(hm, _)| hm).to_string())
+    timestamp()
+        .rsplit(" at ")
+        .next()
+        .map_or_else(String::new, |t| t.rsplit_once('.').map_or(t, |(hm, _)| hm).to_string())
 }
 
 #[cfg(test)]

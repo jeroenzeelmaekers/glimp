@@ -54,13 +54,36 @@ impl Theme {
         let window = color(s.window_background);
         let (glass_fill, glass_rim) = match (a.reduce_transparency, a.increase_contrast) {
             (_, true) => (
-                if dark { Color::BLACK.alpha(0.86) } else { Color::WHITE.alpha(0.92) },
-                if dark { Color::WHITE.alpha(0.9) } else { Color::BLACK.alpha(0.85) },
+                if dark {
+                    Color::BLACK.alpha(0.86)
+                } else {
+                    Color::WHITE.alpha(0.92)
+                },
+                if dark {
+                    Color::WHITE.alpha(0.9)
+                } else {
+                    Color::BLACK.alpha(0.85)
+                },
             ),
-            (true, false) => (window.alpha(0.96), if dark { Color::WHITE.alpha(0.14) } else { Color::BLACK.alpha(0.12) }),
+            (true, false) => (
+                window.alpha(0.96),
+                if dark {
+                    Color::WHITE.alpha(0.14)
+                } else {
+                    Color::BLACK.alpha(0.12)
+                },
+            ),
             _ => (
-                if dark { Color::WHITE.alpha(0.1) } else { Color::WHITE.alpha(0.82) },
-                if dark { Color::WHITE.alpha(0.06) } else { Color::BLACK.alpha(0.06) },
+                if dark {
+                    Color::WHITE.alpha(0.1)
+                } else {
+                    Color::WHITE.alpha(0.82)
+                },
+                if dark {
+                    Color::WHITE.alpha(0.06)
+                } else {
+                    Color::BLACK.alpha(0.06)
+                },
             ),
         };
         let glass_fallback = if a.increase_contrast {
@@ -78,13 +101,25 @@ impl Theme {
             glass_fill,
             glass_rim,
             glass_fallback,
-            contrast_border: if a.increase_contrast { if dark { Color::WHITE.alpha(0.9) } else { Color::BLACK.alpha(0.85) } } else { Color::TRANSPARENT },
+            contrast_border: if a.increase_contrast {
+                if dark {
+                    Color::WHITE.alpha(0.9)
+                } else {
+                    Color::BLACK.alpha(0.85)
+                }
+            } else {
+                Color::TRANSPARENT
+            },
             accent,
             on_accent: Color::WHITE,
             window,
             control_background: color(s.control_background),
             under_page: color(s.under_page_background),
-            sidebar: if dark { Color::srgba_u8(50, 50, 50, 255) } else { Color::srgba_u8(236, 236, 236, 255) },
+            sidebar: if dark {
+                Color::srgba_u8(50, 50, 50, 255)
+            } else {
+                Color::srgba_u8(236, 236, 236, 255)
+            },
             label: color(s.label),
             secondary: color(s.secondary_label),
             tertiary: color(s.tertiary_label),
@@ -103,15 +138,15 @@ impl Theme {
             increase_contrast: cx.system_increased_contrast(),
             reduce_motion: cx.is_reduced_motion(),
         };
-        if cfg!(debug_assertions) {
-            if let Ok(flags) = std::env::var("GLIMP_ACCESS") {
-                for flag in flags.split(',') {
-                    match flag.trim() {
-                        "rt" => access.reduce_transparency = true,
-                        "ic" => access.increase_contrast = true,
-                        "rm" => access.reduce_motion = true,
-                        _ => {}
-                    }
+        if cfg!(debug_assertions)
+            && let Ok(flags) = std::env::var("GLIMP_ACCESS")
+        {
+            for flag in flags.split(',') {
+                match flag.trim() {
+                    "rt" => access.reduce_transparency = true,
+                    "ic" => access.increase_contrast = true,
+                    "rm" => access.reduce_motion = true,
+                    _ => {}
                 }
             }
         }

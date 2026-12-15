@@ -69,12 +69,24 @@ pub struct Shot {
 impl Shot {
     pub fn new(width: u32, height: u32, rgba: Vec<u8>, scale: f32) -> Shot {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
-        Shot { width, height, rgba: rgba.into(), scale, opaque: false }
+        Shot {
+            width,
+            height,
+            rgba: rgba.into(),
+            scale,
+            opaque: false,
+        }
     }
 
     pub fn from_shared(width: u32, height: u32, rgba: Arc<[u8]>, scale: f32, opaque: bool) -> Shot {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
-        Shot { width, height, rgba, scale, opaque }
+        Shot {
+            width,
+            height,
+            rgba,
+            scale,
+            opaque,
+        }
     }
 
     #[allow(unsafe_code)]
@@ -111,7 +123,10 @@ impl Shot {
         if k <= 1.0 {
             return self.clone();
         }
-        let (w, h) = (((self.width as f32 / k).round() as u32).max(1), ((self.height as f32 / k).round() as u32).max(1));
+        let (w, h) = (
+            ((self.width as f32 / k).round() as u32).max(1),
+            ((self.height as f32 / k).round() as u32).max(1),
+        );
         let (w, h) = (w as usize, h as usize);
         let (sw, sh) = (self.width as usize, self.height as usize);
         let mut buffer = Shot::buffer(w * h * 4);
@@ -127,12 +142,12 @@ impl Shot {
             let y0 = ty * sh / h;
             let y1 = ((ty + 1) * sh).div_ceil(h).clamp(y0 + 1, sh);
             let rows = &self.rgba[y0 * stride..y1 * stride];
-            for (px_out, &(x0, x1)) in line.chunks_exact_mut(4).zip(&spans) {
+            for (px_out, &(x0, x1)) in line.as_chunks_mut::<4>().0.iter_mut().zip(&spans) {
                 let n = ((y1 - y0) * (x1 - x0)) as u32;
                 if self.opaque {
                     let mut acc = [0u32; 3];
                     for row in rows.chunks_exact(stride) {
-                        for px in row[x0 * 4..x1 * 4].chunks_exact(4) {
+                        for px in row[x0 * 4..x1 * 4].as_chunks::<4>().0 {
                             acc[0] += px[0] as u32;
                             acc[1] += px[1] as u32;
                             acc[2] += px[2] as u32;
@@ -143,7 +158,7 @@ impl Shot {
                 }
                 let mut acc = [0u64; 4];
                 for row in rows.chunks_exact(stride) {
-                    for px in row[x0 * 4..x1 * 4].chunks_exact(4) {
+                    for px in row[x0 * 4..x1 * 4].as_chunks::<4>().0 {
                         let a = px[3] as u64;
                         acc[0] += px[0] as u64 * a;
                         acc[1] += px[1] as u64 * a;
@@ -151,10 +166,10 @@ impl Shot {
                         acc[3] += a;
                     }
                 }
-                if acc[3] > 0 {
-                    px_out[0] = (acc[0] / acc[3]) as u8;
-                    px_out[1] = (acc[1] / acc[3]) as u8;
-                    px_out[2] = (acc[2] / acc[3]) as u8;
+                for c in 0..3 {
+                    if let Some(v) = acc[c].checked_div(acc[3]) {
+                        px_out[c] = v as u8;
+                    }
                 }
                 px_out[3] = (acc[3] / n as u64) as u8;
             }
@@ -171,7 +186,11 @@ impl Shot {
             enc.set_compression(png::Compression::Fast);
             enc.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
             let ppm = (72.0 * self.scale as f64 / 0.0254).round() as u32;
-            enc.set_pixel_dims(Some(png::PixelDimensions { xppu: ppm, yppu: ppm, unit: png::Unit::Meter }));
+            enc.set_pixel_dims(Some(png::PixelDimensions {
+                xppu: ppm,
+                yppu: ppm,
+                unit: png::Unit::Meter,
+            }));
             let mut writer = enc.write_header().map_err(|e| e.to_string())?;
             writer.write_image_data(&self.rgba).map_err(|e| e.to_string())?;
         }
@@ -185,7 +204,6 @@ impl Shot {
             .map_err(|e| e.to_string())?;
         Ok(out)
     }
-
 }
 
 #[inline]
@@ -248,7 +266,10 @@ mod tests {
             }
         }
         let general = Shot::new(160, 90, px, 2.0);
-        let opaque = Shot { opaque: true, ..general.clone() };
+        let opaque = Shot {
+            opaque: true,
+            ..general.clone()
+        };
         let (a, b) = (general.thumbnail(48, 48), opaque.thumbnail(48, 48));
         assert_eq!((a.width, a.height), (b.width, b.height));
         assert_eq!(&a.rgba[..], &b.rgba[..]);
@@ -263,7 +284,11 @@ mod tests {
         let at = buffer.as_ptr();
         let shot = Shot::from_shared(4, 2, buffer, 1.0, true);
         assert_eq!((shot.rgba.as_ptr(), shot.rgba[5]), (at, 9));
-        assert_eq!(shot.crop([0, 0, 4, 2]).rgba.as_ptr(), at, "a crop to the whole image shares it");
+        assert_eq!(
+            shot.crop([0, 0, 4, 2]).rgba.as_ptr(),
+            at,
+            "a crop to the whole image shares it"
+        );
     }
 
     #[test]

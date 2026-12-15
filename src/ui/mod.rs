@@ -31,7 +31,15 @@ pub fn button(key: &'static str, label: &'static str, kind: ButtonKind, t: &Them
         .hover_fill(hover)
         .press_fill(press)
         .border(1.0, t.contrast_border)
-        .child(text(label).font(if kind == ButtonKind::Prominent { type_::BODY_EMPHASIZED } else { type_::BODY }).color(ink))
+        .child(
+            text(label)
+                .font(if kind == ButtonKind::Prominent {
+                    type_::BODY_EMPHASIZED
+                } else {
+                    type_::BODY
+                })
+                .color(ink),
+        )
 }
 
 pub fn switch(key: &'static str, label: &'static str, on: bool, t: &Theme) -> El {
@@ -60,7 +68,10 @@ pub fn switch(key: &'static str, label: &'static str, on: bool, t: &Theme) -> El
 }
 
 pub fn section(title: &'static str, t: &Theme) -> El {
-    col().w_full().gap(8.0).child(text(title).font(type_::HEADLINE).color(t.label).px(4.0))
+    col()
+        .w_full()
+        .gap(8.0)
+        .child(text(title).font(type_::HEADLINE).color(t.label).px(4.0))
 }
 
 pub fn group(t: &Theme) -> El {
@@ -68,7 +79,11 @@ pub fn group(t: &Theme) -> El {
         .w_full()
         .radius(metric::GROUP_RADIUS)
         .continuous_corners()
-        .fill(if t.dark { Color::WHITE.alpha(0.03) } else { Color::BLACK.alpha(0.035) })
+        .fill(if t.dark {
+            Color::WHITE.alpha(0.03)
+        } else {
+            Color::BLACK.alpha(0.035)
+        })
         .border(1.0, t.contrast_border)
 }
 
@@ -94,11 +109,20 @@ pub fn glass(element: El, radius: f32, t: &Theme) -> El {
         .backdrop_blur(BackdropBlur::new(12.0).saturate(1.4))
         .fill(t.glass_fill)
         .border(if t.increase_contrast { 1.0 } else { 0.5 }, t.glass_rim);
-    if t.dark { element } else { element.box_shadow(Shadow::core_animation(0.0, 1.0, 3.0, Color::BLACK.alpha(0.08))) }
+    if t.dark {
+        element
+    } else {
+        element.box_shadow(Shadow::core_animation(0.0, 1.0, 3.0, Color::BLACK.alpha(0.08)))
+    }
 }
 
 pub fn system_glass(element: El, radius: f32, t: &Theme) -> El {
-    element.radius(radius).continuous_corners().system_material(SystemMaterial::Glass).fill(t.glass_fallback).border(1.0, t.contrast_border)
+    element
+        .radius(radius)
+        .continuous_corners()
+        .system_material(SystemMaterial::Glass)
+        .fill(t.glass_fallback)
+        .border(1.0, t.contrast_border)
 }
 
 pub fn glass_popover(element: El, t: &Theme) -> El {
@@ -106,7 +130,16 @@ pub fn glass_popover(element: El, t: &Theme) -> El {
 }
 
 pub fn bar_group(key: &'static str, label: &'static str, t: &Theme) -> El {
-    glass(rune::row().key(key).label(label).h(metric::BAR_H).px(metric::BAR_INSET).items_center(), metric::BAR_H / 2.0, t)
+    glass(
+        rune::row()
+            .key(key)
+            .label(label)
+            .h(metric::BAR_H)
+            .px(metric::BAR_INSET)
+            .items_center(),
+        metric::BAR_H / 2.0,
+        t,
+    )
 }
 
 pub fn bar_slot(key: &'static str, help: String, selected: bool, t: &Theme) -> El {

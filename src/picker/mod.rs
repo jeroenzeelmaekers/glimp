@@ -1,8 +1,8 @@
 mod geometry;
 pub mod snap;
-mod view;
 #[cfg(test)]
 mod tests;
+mod view;
 
 pub use geometry::{Edges, drag_rect, handle_at, resized, windows_on};
 pub use view::view;
@@ -12,8 +12,8 @@ use std::sync::Arc;
 use rune::{Cursor, Key, KeyEvent, Phase, Tx};
 
 use crate::capture::Mode;
-use crate::picker::snap::{EdgeMap, Snapped, Snapper, along_edge};
 use crate::hub;
+use crate::picker::snap::{EdgeMap, Snapped, Snapper, along_edge};
 
 use geometry::{inside, moved, window_under};
 
@@ -23,8 +23,14 @@ pub enum Gesture {
     #[default]
     None,
     Draw,
-    Resize { edges: Edges, from: [f32; 4] },
-    Move { from: [f32; 4], grab: [f32; 2] },
+    Resize {
+        edges: Edges,
+        from: [f32; 4],
+    },
+    Move {
+        from: [f32; 4],
+        grab: [f32; 2],
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -192,7 +198,11 @@ impl Picker {
         };
         let shift = |p: [f32; 2], horizontal: bool| {
             let (q, snapped) = self.snap_point(p, free);
-            if horizontal { snapped.x.then(|| q[0] - p[0]) } else { snapped.y.then(|| q[1] - p[1]) }
+            if horizontal {
+                snapped.x.then(|| q[0] - p[0])
+            } else {
+                snapped.y.then(|| q[1] - p[1])
+            }
         };
         let mut lit = [false; 4];
         let mut out = [x, y, w, h];
@@ -216,7 +226,12 @@ impl Picker {
             return (p, Snapped::default());
         }
         let rects: Vec<[f32; 4]> = self.windows.iter().map(|(_, r)| *r).collect();
-        Snapper { display: self.size(), windows: &rects, edges: self.edges.as_deref() }.snap_along(p, ys, xs)
+        Snapper {
+            display: self.size(),
+            windows: &rects,
+            edges: self.edges.as_deref(),
+        }
+        .snap_along(p, ys, xs)
     }
 
     fn snap_corner(&self, p: [f32; 2], far: [f32; 2], free: bool) -> ([f32; 2], Snapped) {
@@ -252,12 +267,19 @@ impl Picker {
     }
 
     fn global(&self, [x, y, w, h]: [f32; 4]) -> [f64; 4] {
-        [self.display[0] + x as f64, self.display[1] + y as f64, w as f64, h as f64]
+        [
+            self.display[0] + x as f64,
+            self.display[1] + y as f64,
+            w as f64,
+            h as f64,
+        ]
     }
 }
 
 fn snapped_edges(s: &Picker) -> [bool; 4] {
-    let (Some(anchor), Some(point)) = (s.anchor, s.pointer) else { return [false; 4] };
+    let (Some(anchor), Some(point)) = (s.anchor, s.pointer) else {
+        return [false; 4];
+    };
     if s.constrained {
         return [false; 4];
     }
@@ -315,10 +337,11 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
     tx.instant();
     let bounds = s.size();
     if s.mode == Mode::Window {
-        if d.phase == Phase::Up && !d.cancelled() {
-            if let Some((id, _)) = window_under(&s.windows, d.x, d.y).and_then(|i| s.windows.get(i)) {
-                hub::finish_window(*id);
-            }
+        if d.phase == Phase::Up
+            && !d.cancelled()
+            && let Some((id, _)) = window_under(&s.windows, d.x, d.y).and_then(|i| s.windows.get(i))
+        {
+            hub::finish_window(*id);
         }
         return;
     }
@@ -334,7 +357,10 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
         (Gesture::Resize { edges, from }, _) => s.snap_resize(raw, edges, from, mods.cmd),
         _ => s.snap_point(raw, mods.cmd),
     };
-    s.pointer = Some([point[0].clamp(0.0, bounds.0).round(), point[1].clamp(0.0, bounds.1).round()]);
+    s.pointer = Some([
+        point[0].clamp(0.0, bounds.0).round(),
+        point[1].clamp(0.0, bounds.1).round(),
+    ]);
     s.hover = Some(raw);
     match s.gesture {
         Gesture::None => {}
@@ -342,7 +368,13 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
             let anchor = s.anchor.unwrap_or([d.start_x, d.start_y]);
             s.point_snapped = snapped;
             s.constrained = mods.shift || mods.alt;
-            let rect = drag_rect((anchor[0], anchor[1]), (point[0], point[1]), bounds, mods.shift, mods.alt);
+            let rect = drag_rect(
+                (anchor[0], anchor[1]),
+                (point[0], point[1]),
+                bounds,
+                mods.shift,
+                mods.alt,
+            );
             s.lit = snapped_edges(s);
             match d.phase {
                 Phase::Up => {
@@ -363,7 +395,12 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
         }
         Gesture::Resize { edges, from } => {
             let rect = resized(from, edges, point, bounds);
-            s.lit = [edges.left && snapped.x, edges.right && snapped.x, edges.top && snapped.y, edges.bottom && snapped.y];
+            s.lit = [
+                edges.left && snapped.x,
+                edges.right && snapped.x,
+                edges.top && snapped.y,
+                edges.bottom && snapped.y,
+            ];
             s.sel = Some(if d.cancelled() { from } else { rect });
             if d.phase == Phase::Up {
                 s.gesture = Gesture::None;

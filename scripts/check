@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+profile="${GLIMP_CHECK_PROFILE:-dev}"
+steps=("$@")
+[ ${#steps[@]} -gt 0 ] || steps=(fmt size clippy test audit diff)
+
+step() { printf '\n== %s\n' "$*"; }
+for s in "${steps[@]}"; do
+  case "$s" in
+    fmt) step fmt; cargo fmt --all -- --check ;;
+    size) step file size; scripts/file-size.sh ;;
+    clippy) step clippy; cargo clippy --locked --profile "$profile" --all-targets -- -D warnings ;;
+    test)
+      step test; cargo test --locked --profile "$profile" --all-targets
+      step render demo; cargo run --locked --quiet --profile "$profile" -- --render-demo "$(mktemp -d)/demo.png"
+      ;;
+    audit)
+      step audit
+      if cargo audit --version >/dev/null 2>&1; then cargo audit; else echo "cargo-audit isn't installed here; skipped (CI runs it)"; fi
+      ;;
+    diff) step diff; git diff --check ;;
+    *) echo "unknown step: $s (fmt, size, clippy, test, audit, diff)" >&2; exit 2 ;;
+  esac
+done

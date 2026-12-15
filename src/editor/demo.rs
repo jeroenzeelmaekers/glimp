@@ -24,7 +24,12 @@ pub fn demo(s: &mut Editor) {
     for y in 0..h {
         for x in 0..w {
             let stripe = if (x / 8) % 2 == 0 { 18 } else { 0 };
-            px.extend_from_slice(&[(40 + x * 60 / w) as u8 + stripe, (70 + y * 80 / h) as u8, (150 + x * 70 / w) as u8, 255]);
+            px.extend_from_slice(&[
+                (40 + x * 60 / w) as u8 + stripe,
+                (70 + y * 80 / h) as u8,
+                (150 + x * 70 / w) as u8,
+                255,
+            ]);
         }
     }
     s.load(Shot::new(w, h, px, 2.0));
@@ -35,7 +40,11 @@ pub fn demo(s: &mut Editor) {
         match tool {
             Tool::Text => ann.text = "Ship this".into(),
             Tool::Counter => ann.number = s.next_number(),
-            Tool::Pen => ann.points = (0..40).map(|i| [a[0] + i as f32 * 3.0, a[1] + (i as f32 * 0.5).sin() * 12.0]).collect(),
+            Tool::Pen => {
+                ann.points = (0..40)
+                    .map(|i| [a[0] + i as f32 * 3.0, a[1] + (i as f32 * 0.5).sin() * 12.0])
+                    .collect()
+            }
             _ => {}
         }
         s.place(ann);
@@ -78,6 +87,9 @@ pub fn demo_backdrop(s: &mut Editor) {
     spot.b = [300.0, 180.0];
     s.place(spot);
     s.doc.crop = Some([20.0, 10.0, 580.0, 370.0]);
-    s.doc.backdrop = Some(Backdrop { preset: 2, ..Backdrop::default() });
+    s.doc.backdrop = Some(Backdrop {
+        preset: 2,
+        ..Backdrop::default()
+    });
     s.undo_stack.clear();
 }

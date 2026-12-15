@@ -47,5 +47,7 @@ pub fn can_post_events() -> bool {
 }
 
 pub fn open_accessibility_settings() {
-    let _ = std::process::Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").spawn();
+    let _ = std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        .spawn();
 }

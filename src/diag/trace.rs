@@ -3,7 +3,12 @@ use std::time::Instant;
 
 fn state() -> &'static (bool, Instant) {
     static STATE: OnceLock<(bool, Instant)> = OnceLock::new();
-    STATE.get_or_init(|| (std::env::var_os("GLIMP_TRACE").is_some_and(|v| v != "0"), Instant::now()))
+    STATE.get_or_init(|| {
+        (
+            std::env::var_os("GLIMP_TRACE").is_some_and(|v| v != "0"),
+            Instant::now(),
+        )
+    })
 }
 
 pub fn init() {

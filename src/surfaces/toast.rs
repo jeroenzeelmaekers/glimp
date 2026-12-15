@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use rune::{Anim, Cx, El, Spring, SpringPair, Transition, col, icon, row, text};
 
-use crate::ui::theme::{Theme, metric, type_};
 use crate::hub;
+use crate::ui::theme::{Theme, metric, type_};
 use crate::ui::{self, icons};
 
 pub const SIZE: (f32, f32) = (460.0, 76.0);
@@ -38,10 +38,10 @@ pub fn show(kind: Kind, text: String) {
     hub.toast.fade_in(Duration::from_millis(160));
     let hold = if kind == Kind::Error { SHOWN_FOR * 2 } else { SHOWN_FOR };
     let _ = rune::task::spawn_after("glimp.toast", hold, move || {
-        if GENERATION.load(Ordering::Relaxed) == generation {
-            if let Some(hub) = hub::get() {
-                hub.toast.fade_out(Duration::from_millis(220));
-            }
+        if GENERATION.load(Ordering::Relaxed) == generation
+            && let Some(hub) = hub::get()
+        {
+            hub.toast.fade_out(Duration::from_millis(220));
         }
     });
 }
@@ -64,8 +64,20 @@ pub fn view(s: &Toast, cx: &mut Cx<Toast>) -> El {
         .gap(6.0)
         .center()
         .transition(enter)
-        .transition_motion(if t.reduce_motion { Spring::new(0.15, 0.0) } else { Spring::new(0.25, 0.1) }, Anim::INSTANT)
+        .transition_motion(
+            if t.reduce_motion {
+                Spring::new(0.15, 0.0)
+            } else {
+                Spring::new(0.25, 0.1)
+            },
+            Anim::INSTANT,
+        )
         .child(icon(glyph, 14.0).color(tint))
         .child(text(s.text.as_str()).font(type_::BODY).color(t.label));
-    col().key("toast").w_full().h_full().center().child(ui::system_glass(pill, metric::CONTROL_XL_H / 2.0, &t))
+    col()
+        .key("toast")
+        .w_full()
+        .h_full()
+        .center()
+        .child(ui::system_glass(pill, metric::CONTROL_XL_H / 2.0, &t))
 }

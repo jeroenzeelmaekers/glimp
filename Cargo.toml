@@ -36,6 +36,14 @@ naga = { git = "https://github.com/anomalyco/rune", rev = "e585972d7211cd58ad181
 winit = { git = "https://github.com/anomalyco/rune", rev = "e585972d7211cd58ad181eb60e5f99ffbe04283a" }
 parley_engine = { git = "https://github.com/anomalyco/rune", rev = "e585972d7211cd58ad181eb60e5f99ffbe04283a" }
 
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "warn"
+
 [profile.dev]
 opt-level = 1
 
@@ -47,3 +55,12 @@ opt-level = 2
 lto = "thin"
 codegen-units = 1
 strip = true
+
+[profile.ci]
+inherits = "dev"
+opt-level = 0
+debug = false
+incremental = false
+
+[profile.ci.package."*"]
+opt-level = 0

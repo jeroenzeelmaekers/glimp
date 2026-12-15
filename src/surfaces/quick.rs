@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use rune::{Color, Cx, DragItem, El, Pixels, Shadow, Spring, SpringPair, SurfaceFit, Transition, col, el, icon, row, text};
+use rune::{
+    Color, Cx, DragItem, El, Pixels, Shadow, Spring, SpringPair, SurfaceFit, Transition, col, el, icon, row, text,
+};
 
 use crate::capture::shot::Shot;
 use crate::ui::theme::{Access, Theme, metric, type_};
@@ -14,7 +16,10 @@ pub const THUMB_PX: (u32, u32) = (432, 272);
 pub const MARGIN: f32 = 24.0;
 pub const GAP: f32 = 12.0;
 pub const MAX_ITEMS: usize = 4;
-pub const SIZE: (f32, f32) = (CARD.0 + 2.0 * MARGIN, MAX_ITEMS as f32 * (CARD.1 + GAP) - GAP + 2.0 * MARGIN);
+pub const SIZE: (f32, f32) = (
+    CARD.0 + 2.0 * MARGIN,
+    MAX_ITEMS as f32 * (CARD.1 + GAP) - GAP + 2.0 * MARGIN,
+);
 
 pub struct Item {
     pub id: u64,
@@ -37,13 +42,27 @@ impl Item {
         let size = card_size(thumb.width, thumb.height);
         let bright = is_bright(&thumb.rgba);
         let pixels = Pixels::from_shared(thumb.width, thumb.height, thumb.rgba);
-        Item { id, scale: shot.scale, shot: Some(shot), thumb: pixels, png: None, path: None, saved: false, hover: false, size, bright }
+        Item {
+            id,
+            scale: shot.scale,
+            shot: Some(shot),
+            thumb: pixels,
+            png: None,
+            path: None,
+            saved: false,
+            hover: false,
+            size,
+            bright,
+        }
     }
 
     fn into_shot(self) -> Result<Shot, String> {
         match (self.shot, self.png) {
             (Some(shot), _) => Ok(shot),
-            (None, Some(png)) => platform::image::decode_image(&png).map(|shot| Shot { scale: self.scale, ..shot }),
+            (None, Some(png)) => platform::image::decode_image(&png).map(|shot| Shot {
+                scale: self.scale,
+                ..shot
+            }),
             (None, None) => Err("the capture is gone".into()),
         }
     }
@@ -64,7 +83,11 @@ impl Quick {
     }
 
     pub fn encoded(&mut self, id: u64, png: Arc<Vec<u8>>) -> bool {
-        self.items.iter_mut().find(|i| i.id == id).map(|item| item.png = Some(png)).is_some()
+        self.items
+            .iter_mut()
+            .find(|i| i.id == id)
+            .map(|item| item.png = Some(png))
+            .is_some()
     }
 
     pub fn written(&mut self, id: u64, path: PathBuf, saved: bool) {
@@ -79,7 +102,12 @@ impl Quick {
         if let Some(item) = self.items.iter_mut().find(|i| i.id == id && i.png.is_some()) {
             item.shot = None;
         }
-        crate::diag::trace::mark_with(|| format!("card {id}: pixels let go; {} card(s) still hold theirs", self.items.iter().filter(|i| i.shot.is_some()).count()));
+        crate::diag::trace::mark_with(|| {
+            format!(
+                "card {id}: pixels let go; {} card(s) still hold theirs",
+                self.items.iter().filter(|i| i.shot.is_some()).count()
+            )
+        });
     }
 
     fn take(&mut self, id: u64) -> Option<Item> {
@@ -106,9 +134,18 @@ fn discard(item: &Item) {
 
 fn copy(s: &mut Quick, id: u64) {
     if let Some(item) = s.take(id) {
-        let png = item.png.clone().ok_or(()).or_else(|()| item.shot.as_ref().ok_or(()).and_then(|shot| shot.png().map(Arc::new).map_err(|_| ())));
+        let png = item.png.clone().ok_or(()).or_else(|()| {
+            item.shot
+                .as_ref()
+                .ok_or(())
+                .and_then(|shot| shot.png().map(Arc::new).map_err(|_| ()))
+        });
         let ok = png.is_ok_and(|png| platform::copy_png(&png));
-        if ok { hub::toast_done("Copied to clipboard".into()) } else { hub::toast_error("Couldn't copy".into()) }
+        if ok {
+            hub::toast_done("Copied to clipboard".into())
+        } else {
+            hub::toast_error("Couldn't copy".into())
+        }
         discard(&item);
     }
 }
@@ -121,18 +158,32 @@ fn save(s: &mut Quick, id: u64) {
     }
     let prefs = hub::prefs();
     let _ = rune::task::spawn("glimp.save", move || {
-        let folder = prefs.save_dir.file_name().map_or_else(|| prefs.save_dir.display().to_string(), |n| n.to_string_lossy().into_owned());
+        let folder = prefs.save_dir.file_name().map_or_else(
+            || prefs.save_dir.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
         let saved = match item.path.clone() {
             Some(from) => {
-                let format = crate::capture::shot::Format::from_id(&from.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default());
+                let format = crate::capture::shot::Format::from_id(
+                    &from
+                        .extension()
+                        .map(|e| e.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                );
                 let to = crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, format);
-                let moved = std::fs::create_dir_all(&prefs.save_dir).and_then(|()| std::fs::rename(&from, &to).or_else(|_| std::fs::copy(&from, &to).map(|_| ())));
+                let moved = std::fs::create_dir_all(&prefs.save_dir)
+                    .and_then(|()| std::fs::rename(&from, &to).or_else(|_| std::fs::copy(&from, &to).map(|_| ())));
                 if moved.is_ok() {
                     let _ = std::fs::remove_file(&from);
                 }
                 moved.map_err(|e| e.to_string())
             }
-            None => item.into_shot().and_then(|shot| shot.save(&crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, prefs.format), prefs.format)),
+            None => item.into_shot().and_then(|shot| {
+                shot.save(
+                    &crate::capture::file::default_path(&prefs.save_dir, &prefs.file_prefix, prefs.format),
+                    prefs.format,
+                )
+            }),
         };
         match saved {
             Ok(()) => hub::toast_done(format!("Saved to {folder}")),
@@ -169,7 +220,11 @@ fn control_theme(t: &Theme, bright: bool) -> Theme {
     Theme::with_access(
         !bright,
         t.accent,
-        Access { reduce_transparency: t.reduce_transparency, increase_contrast: t.increase_contrast, reduce_motion: t.reduce_motion },
+        Access {
+            reduce_transparency: t.reduce_transparency,
+            increase_contrast: t.increase_contrast,
+            reduce_motion: t.reduce_motion,
+        },
     )
 }
 
@@ -178,7 +233,10 @@ fn glass_control(element: El, radius: f32, t: &Theme) -> El {
     let (hover, press) = if t.increase_contrast || t.reduce_transparency {
         (body, body)
     } else {
-        (body.alpha((body.a + 0.14).min(1.0)), body.alpha((body.a - 0.04).max(0.0)))
+        (
+            body.alpha((body.a + 0.14).min(1.0)),
+            body.alpha((body.a - 0.04).max(0.0)),
+        )
     };
     let enter = if t.reduce_motion {
         Transition::opacity()
@@ -193,15 +251,33 @@ fn glass_control(element: El, radius: f32, t: &Theme) -> El {
 }
 
 fn pill(key: String, label: &'static str, t: &Theme, on_press: impl Fn(&mut Quick) + 'static) -> El {
-    glass_control(row().key(key).label(label).size(PILL.0, PILL.1).center(), PILL.1 / 2.0, t)
-        .on_press(move |s: &mut Quick| on_press(s))
-        .child(text(label).font(type_::BODY_EMPHASIZED).color(t.label))
+    glass_control(
+        row().key(key).label(label).size(PILL.0, PILL.1).center(),
+        PILL.1 / 2.0,
+        t,
+    )
+    .on_press(move |s: &mut Quick| on_press(s))
+    .child(text(label).font(type_::BODY_EMPHASIZED).color(t.label))
 }
 
-fn corner(key: String, label: &'static str, glyph: &'static rune::Icon, t: &Theme, on_press: impl Fn(&mut Quick) + 'static) -> El {
-    glass_control(el().key(key).label(label).help(label).size(metric::HIT, metric::HIT).center(), metric::HIT / 2.0, t)
-        .on_press(move |s: &mut Quick| on_press(s))
-        .child(icon(glyph, 13.0).color(t.label))
+fn corner(
+    key: String,
+    label: &'static str,
+    glyph: &'static rune::Icon,
+    t: &Theme,
+    on_press: impl Fn(&mut Quick) + 'static,
+) -> El {
+    glass_control(
+        el().key(key)
+            .label(label)
+            .help(label)
+            .size(metric::HIT, metric::HIT)
+            .center(),
+        metric::HIT / 2.0,
+        t,
+    )
+    .on_press(move |s: &mut Quick| on_press(s))
+    .child(icon(glyph, 13.0).color(t.label))
 }
 
 fn card(item: &Item, t: &Theme) -> El {
@@ -215,13 +291,32 @@ fn card(item: &Item, t: &Theme) -> El {
         .continuous_corners()
         .clip_rounded(RADIUS)
         .fill(t.under_page)
-        .child(el().key("pixels").absolute(0.0, 0.0).size(w, h).pixels_fit(&item.thumb, SurfaceFit::Fill).inert());
+        .child(
+            el().key("pixels")
+                .absolute(0.0, 0.0)
+                .size(w, h)
+                .pixels_fit(&item.thumb, SurfaceFit::Fill)
+                .inert(),
+        );
     let edge = if t.increase_contrast {
         (1.0, t.contrast_border)
     } else {
-        (0.5, if t.dark { Color::WHITE.alpha(0.2) } else { Color::BLACK.alpha(0.14) })
+        (
+            0.5,
+            if t.dark {
+                Color::WHITE.alpha(0.2)
+            } else {
+                Color::BLACK.alpha(0.14)
+            },
+        )
     };
-    let hairline = el().absolute(0.0, 0.0).size(w, h).radius(RADIUS).continuous_corners().border(edge.0, edge.1).inert();
+    let hairline = el()
+        .absolute(0.0, 0.0)
+        .size(w, h)
+        .radius(RADIUS)
+        .continuous_corners()
+        .border(edge.0, edge.1)
+        .inert();
     let mut card = el()
         .key(format!("card-{id}"))
         .label("Screenshot")
@@ -229,8 +324,18 @@ fn card(item: &Item, t: &Theme) -> El {
         .size(w, h)
         .radius(RADIUS)
         .continuous_corners()
-        .box_shadow(Shadow::core_animation(0.0, 1.0, 1.5, Color::BLACK.alpha(if t.dark { 0.3 } else { 0.12 })))
-        .box_shadow(Shadow::core_animation(0.0, 8.0, 20.0, Color::BLACK.alpha(if t.dark { 0.36 } else { 0.2 })))
+        .box_shadow(Shadow::core_animation(
+            0.0,
+            1.0,
+            1.5,
+            Color::BLACK.alpha(if t.dark { 0.3 } else { 0.12 }),
+        ))
+        .box_shadow(Shadow::core_animation(
+            0.0,
+            8.0,
+            20.0,
+            Color::BLACK.alpha(if t.dark { 0.36 } else { 0.2 }),
+        ))
         .transition(if t.reduce_motion {
             Transition::opacity()
         } else {
@@ -241,18 +346,35 @@ fn card(item: &Item, t: &Theme) -> El {
                 item.hover = on;
             }
         })
-        .drag_out(move |s: &Quick| s.items.iter().find(|i| i.id == id).and_then(|i| i.path.clone()).map(|path| DragItem::new().file(path)))
+        .drag_out(move |s: &Quick| {
+            s.items
+                .iter()
+                .find(|i| i.id == id)
+                .and_then(|i| i.path.clone())
+                .map(|path| DragItem::new().file(path))
+        })
         .child(image)
         .child(hairline);
     if item.hover {
         let c = control_theme(t, item.bright);
-        let scrim = if item.bright { Color::BLACK.alpha(0.1) } else { Color::BLACK.alpha(0.2) };
+        let scrim = if item.bright {
+            Color::BLACK.alpha(0.1)
+        } else {
+            Color::BLACK.alpha(0.2)
+        };
         card = card.child(
             el().key("actions")
                 .absolute(0.0, 0.0)
                 .size(w, h)
                 .transition(Transition::opacity())
-                .child(el().absolute(0.0, 0.0).size(w, h).radius(RADIUS).continuous_corners().fill(scrim).inert())
+                .child(
+                    el().absolute(0.0, 0.0)
+                        .size(w, h)
+                        .radius(RADIUS)
+                        .continuous_corners()
+                        .fill(scrim)
+                        .inert(),
+                )
                 .child(
                     col()
                         .absolute(0.0, 0.0)
@@ -262,10 +384,15 @@ fn card(item: &Item, t: &Theme) -> El {
                         .child(pill(format!("copy-{id}"), "Copy", &c, move |s| copy(s, id)))
                         .child(pill(format!("save-{id}"), "Save", &c, move |s| save(s, id))),
                 )
-                .child(corner(format!("close-{id}"), "Close", &icons::CLOSE, &c, move |s| close(s, id)).absolute(CORNER_INSET, CORNER_INSET))
                 .child(
-                    corner(format!("edit-{id}"), "Annotate", &icons::PENCIL, &c, move |s| edit(s, id))
-                        .absolute(w - CORNER_INSET - metric::HIT, CORNER_INSET),
+                    corner(format!("close-{id}"), "Close", &icons::CLOSE, &c, move |s| close(s, id))
+                        .absolute(CORNER_INSET, CORNER_INSET),
+                )
+                .child(
+                    corner(format!("edit-{id}"), "Annotate", &icons::PENCIL, &c, move |s| {
+                        edit(s, id)
+                    })
+                    .absolute(w - CORNER_INSET - metric::HIT, CORNER_INSET),
                 ),
         );
     }
@@ -275,12 +402,15 @@ fn card(item: &Item, t: &Theme) -> El {
 fn card_size(width: u32, height: u32) -> (f32, f32) {
     let (w, h) = (width.max(1) as f32, height.max(1) as f32);
     let k = (CARD.0 / w).min(CARD.1 / h);
-    ((w * k).clamp(CARD_MIN.0, CARD.0).round(), (h * k).clamp(CARD_MIN.1, CARD.1).round())
+    (
+        (w * k).clamp(CARD_MIN.0, CARD.0).round(),
+        (h * k).clamp(CARD_MIN.1, CARD.1).round(),
+    )
 }
 
 fn is_bright(rgba: &[u8]) -> bool {
     let (mut sum, mut weight) = (0.0f64, 0.0f64);
-    for px in rgba.chunks_exact(4).step_by(4) {
+    for px in rgba.as_chunks::<4>().0.iter().step_by(4) {
         let a = px[3] as f64 / 255.0;
         let luma = (0.2126 * px[0] as f64 + 0.7152 * px[1] as f64 + 0.0722 * px[2] as f64) / 255.0;
         sum += luma * a;
@@ -299,7 +429,15 @@ pub fn demo(s: &mut Quick, shot: Shot) {
 
 pub fn view(s: &Quick, cx: &mut Cx<Quick>) -> El {
     let t = Theme::of(cx);
-    col().key("quick").w_full().h_full().justify_end().items_start().padding(MARGIN).gap(GAP).children(s.items.iter().map(|item| card(item, &t)))
+    col()
+        .key("quick")
+        .w_full()
+        .h_full()
+        .justify_end()
+        .items_start()
+        .padding(MARGIN)
+        .gap(GAP)
+        .children(s.items.iter().map(|item| card(item, &t)))
 }
 
 #[cfg(test)]
@@ -323,13 +461,23 @@ mod tests {
         let mut q = Quick::default();
         q.push(card(1));
         q.release_pixels(1);
-        assert!(q.items[0].shot.is_some(), "nothing else holds the capture yet, so the pixels stay");
+        assert!(
+            q.items[0].shot.is_some(),
+            "nothing else holds the capture yet, so the pixels stay"
+        );
         let png = Arc::new(q.items[0].shot.as_ref().unwrap().png().unwrap());
-        assert!(q.encoded(1, png) && !q.encoded(7, Arc::new(Vec::new())), "only a card that is still there takes it");
+        assert!(
+            q.encoded(1, png) && !q.encoded(7, Arc::new(Vec::new())),
+            "only a card that is still there takes it"
+        );
         q.release_pixels(1);
         assert!(q.items[0].shot.is_none() && q.items[0].png.is_some());
         let back = q.items.remove(0).into_shot().unwrap();
-        assert_eq!((back.width, back.height, back.scale), (8, 6, 2.0), "the PNG reads back as the same capture, at its scale");
+        assert_eq!(
+            (back.width, back.height, back.scale),
+            (8, 6, 2.0),
+            "the PNG reads back as the same capture, at its scale"
+        );
         assert!(back.rgba.iter().all(|&b| (b as i32 - 200).abs() <= 2));
     }
 
@@ -338,7 +486,10 @@ mod tests {
         let mut q = Quick::default();
         q.push(card(1));
         q.written(1, PathBuf::from("/nowhere/a.png"), true);
-        assert_eq!((q.items[0].path.clone(), q.items[0].saved), (Some(PathBuf::from("/nowhere/a.png")), true));
+        assert_eq!(
+            (q.items[0].path.clone(), q.items[0].saved),
+            (Some(PathBuf::from("/nowhere/a.png")), true)
+        );
         q.written(2, PathBuf::from("/nowhere/b.png"), true);
         assert_eq!(q.items.len(), 1, "no card appears for it");
     }

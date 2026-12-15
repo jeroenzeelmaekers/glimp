@@ -1,8 +1,10 @@
-use rune::{Color, El, FillRule, ImageFilter, LineCap, Shadow, Shape, TextStyle, Tx, canvas, col, el, icon, text, text_input};
+use rune::{
+    Color, El, FillRule, ImageFilter, LineCap, Shadow, Shape, TextStyle, Tx, canvas, col, el, icon, text, text_input,
+};
 
+use crate::ui;
 use crate::ui::icons;
 use crate::ui::theme::{Theme, type_};
-use crate::ui;
 
 use super::annot::{Annotation, Tool};
 use super::gestures::on_stage_drag;
@@ -50,7 +52,9 @@ fn shape<'a>(items: impl Iterator<Item = &'a Annotation> + Clone, m: Map, stage:
         match a.tool {
             Tool::Arrow => {
                 let (shaft_end, head) = annot::arrow(a.a, a.b, a.width);
-                shape.line(m.pt(a.a), m.pt(shaft_end), w, LineCap::Round, c).fill(m.all(&head), c)
+                shape
+                    .line(m.pt(a.a), m.pt(shaft_end), w, LineCap::Round, c)
+                    .fill(m.all(&head), c)
             }
             Tool::Line => shape.line(m.pt(a.a), m.pt(a.b), w, LineCap::Round, c),
             Tool::Pen => match a.points.as_slice() {
@@ -77,12 +81,23 @@ fn mark_el(a: &Annotation, i: usize, m: Map) -> Option<El> {
     match a.tool {
         Tool::Text => {
             let [x, y] = m.pt(a.a);
-            Some(text(a.text.as_str()).key(format!("text-{i}")).font(text_style(a, k)).color(rgb(a.color)).absolute(x, y).inert())
+            Some(
+                text(a.text.as_str())
+                    .key(format!("text-{i}"))
+                    .font(text_style(a, k))
+                    .color(rgb(a.color))
+                    .absolute(x, y)
+                    .inert(),
+            )
         }
         Tool::Counter => {
             let r = a.counter_radius() * k;
             let [x, y] = m.pt(a.a);
-            let ink = if render::counter_ink(a.color) > 0.5 { Color::WHITE } else { Color::BLACK };
+            let ink = if render::counter_ink(a.color) > 0.5 {
+                Color::WHITE
+            } else {
+                Color::BLACK
+            };
             Some(
                 el().key(format!("counter-{i}"))
                     .absolute(x - r, y - r)
@@ -91,7 +106,11 @@ fn mark_el(a: &Annotation, i: usize, m: Map) -> Option<El> {
                     .center()
                     .fill(rgb(a.color))
                     .inert()
-                    .child(text(a.number.to_string()).font(TextStyle::new(a.counter_radius() * 1.05 * k, 700.0)).color(ink)),
+                    .child(
+                        text(a.number.to_string())
+                            .font(TextStyle::new(a.counter_radius() * 1.05 * k, 700.0))
+                            .color(ink),
+                    ),
             )
         }
         _ => None,
@@ -100,8 +119,17 @@ fn mark_el(a: &Annotation, i: usize, m: Map) -> Option<El> {
 
 fn patch_el(p: &Patch, i: usize, m: Map) -> El {
     let [x, y, w, h] = m.rect(p.place);
-    let patch = el().key(format!("patch-{i}")).absolute(x, y).size(w, h).pixels(&p.pixels).inert();
-    if p.tool == Tool::Pixelate { patch.image_filter(ImageFilter::Nearest) } else { patch }
+    let patch = el()
+        .key(format!("patch-{i}"))
+        .absolute(x, y)
+        .size(w, h)
+        .pixels(&p.pixels)
+        .inert();
+    if p.tool == Tool::Pixelate {
+        patch.image_filter(ImageFilter::Nearest)
+    } else {
+        patch
+    }
 }
 
 fn handle(key: String, at: [f32; 2], t: &Theme, round: bool) -> El {
@@ -127,26 +155,60 @@ fn selection_chrome(a: &Annotation, m: Map, t: &Theme) -> Vec<El> {
             .border_dash(4.0, 3.0)
             .inert(),
     ];
-    out.extend(a.handles().into_iter().enumerate().map(|(i, p)| handle(format!("handle-{i}"), m.pt(p), t, true)));
+    out.extend(
+        a.handles()
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| handle(format!("handle-{i}"), m.pt(p), t, true)),
+    );
     out
 }
 
 fn crop_chrome(draft: [f32; 4], m: Map, stage: (f32, f32), scale: f32, t: &Theme) -> Vec<El> {
     let [x, y, w, h] = m.rect(draft);
     let scrim = Color::BLACK.alpha(if t.increase_contrast { 0.6 } else { 0.45 });
-    let dim = |key: &'static str, x: f32, y: f32, w: f32, h: f32| el().key(key).absolute(x, y).size(w.max(0.0), h.max(0.0)).fill(scrim).inert();
+    let dim = |key: &'static str, x: f32, y: f32, w: f32, h: f32| {
+        el().key(key)
+            .absolute(x, y)
+            .size(w.max(0.0), h.max(0.0))
+            .fill(scrim)
+            .inert()
+    };
     let mut out = vec![
         dim("crop-top", 0.0, 0.0, stage.0, y),
         dim("crop-bottom", 0.0, y + h, stage.0, stage.1 - y - h),
         dim("crop-left", 0.0, y, x, h),
         dim("crop-right", x + w, y, stage.0 - x - w, h),
-        el().key("crop-outline").absolute(x - 1.0, y - 1.0).size(w + 2.0, h + 2.0).border(1.0, Color::BLACK.alpha(0.35)).inert(),
-        el().key("crop").absolute(x, y).size(w, h).border(1.0, Color::WHITE).inert(),
+        el().key("crop-outline")
+            .absolute(x - 1.0, y - 1.0)
+            .size(w + 2.0, h + 2.0)
+            .border(1.0, Color::BLACK.alpha(0.35))
+            .inert(),
+        el().key("crop")
+            .absolute(x, y)
+            .size(w, h)
+            .border(1.0, Color::WHITE)
+            .inert(),
     ];
     let corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-    out.extend(corners.into_iter().enumerate().map(|(i, p)| handle(format!("crop-handle-{i}"), p, t, false)));
-    let edges = [[x, y + h / 2.0], [x + w, y + h / 2.0], [x + w / 2.0, y], [x + w / 2.0, y + h]];
-    out.extend(edges.into_iter().enumerate().map(|(i, p)| handle(format!("crop-edge-{i}"), p, t, false)));
+    out.extend(
+        corners
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| handle(format!("crop-handle-{i}"), p, t, false)),
+    );
+    let edges = [
+        [x, y + h / 2.0],
+        [x + w, y + h / 2.0],
+        [x + w / 2.0, y],
+        [x + w / 2.0, y + h],
+    ];
+    out.extend(
+        edges
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| handle(format!("crop-edge-{i}"), p, t, false)),
+    );
     let size = format!("{} × {}", (draft[2] * scale).round(), (draft[3] * scale).round());
     const READOUT: (f32, f32) = (104.0, 24.0);
     out.push(ui::glass(
@@ -180,7 +242,9 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
     let cropping = s.tool == Tool::Crop;
     let backdrop = s.doc.backdrop.filter(|_| !cropping);
     let pad = backdrop.map_or(0.0, |b| b.padding);
-    let k = s.zoom.unwrap_or_else(|| fit_scale((vw + 2.0 * pad, vh + 2.0 * pad), window));
+    let k = s
+        .zoom
+        .unwrap_or_else(|| fit_scale((vw + 2.0 * pad, vh + 2.0 * pad), window));
     let dw = (vw * k).round().max(1.0);
     let k = dw / vw;
     let dh = vh * k;
@@ -198,18 +262,43 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
         .clip_rounded(radius)
         .on_drag(on_stage_drag)
         .child({
-            let image = el().key("image").absolute(ix, iy).size(iw * k, ih * k).pixels(&s.pixels).inert();
+            let image = el()
+                .key("image")
+                .absolute(ix, iy)
+                .size(iw * k, ih * k)
+                .pixels(&s.pixels)
+                .inert();
             let px_per_pt = s.shot.as_ref().map_or(1.0, |shot| shot.scale);
-            if k / px_per_pt >= 2.0 { image.image_filter(ImageFilter::Nearest) } else { image }
+            if k / px_per_pt >= 2.0 {
+                image.image_filter(ImageFilter::Nearest)
+            } else {
+                image
+            }
         })
-        .children(patches.enumerate().filter_map(|(i, p)| p.as_ref().map(|p| patch_el(p, i, m))))
-        .child(canvas(shape(items.clone(), m, (dw, dh))).key("strokes").absolute(0.0, 0.0).size(dw, dh).inert())
+        .children(
+            patches
+                .enumerate()
+                .filter_map(|(i, p)| p.as_ref().map(|p| patch_el(p, i, m))),
+        )
+        .child(
+            canvas(shape(items.clone(), m, (dw, dh)))
+                .key("strokes")
+                .absolute(0.0, 0.0)
+                .size(dw, dh)
+                .inert(),
+        )
         .children(items.enumerate().filter_map(|(i, a)| mark_el(a, i, m)));
     if let Some(a) = s.selected.and_then(|i| s.doc.items.get(i)) {
         image = image.children(selection_chrome(a, m, t));
     }
     if let Some(draft) = s.crop_draft.filter(|_| cropping) {
-        image = image.children(crop_chrome(draft, m, (dw, dh), s.shot.as_ref().map_or(1.0, |shot| shot.scale), t));
+        image = image.children(crop_chrome(
+            draft,
+            m,
+            (dw, dh),
+            s.shot.as_ref().map_or(1.0, |shot| shot.scale),
+            t,
+        ));
     }
     if let Some(typing) = &s.typing {
         let [x, y] = m.pt(typing.a);
@@ -228,16 +317,40 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
 
     let (shadow_y, shadow_blur, shadow_alpha) = render::BACKDROP_SHADOW;
     let shadow = match backdrop {
-        Some(b) if b.shadow => el().box_shadow(Shadow::core_animation(0.0, shadow_y * k, shadow_blur * k, Color::BLACK.alpha(shadow_alpha))),
+        Some(b) if b.shadow => el().box_shadow(Shadow::core_animation(
+            0.0,
+            shadow_y * k,
+            shadow_blur * k,
+            Color::BLACK.alpha(shadow_alpha),
+        )),
         Some(_) => el(),
         None => el()
-            .box_shadow(Shadow::core_animation(0.0, 1.0, 3.0, Color::BLACK.alpha(if t.dark { 0.25 } else { 0.12 })))
-            .box_shadow(Shadow::core_animation(0.0, 10.0, 30.0, Color::BLACK.alpha(if t.dark { 0.3 } else { 0.16 }))),
+            .box_shadow(Shadow::core_animation(
+                0.0,
+                1.0,
+                3.0,
+                Color::BLACK.alpha(if t.dark { 0.25 } else { 0.12 }),
+            ))
+            .box_shadow(Shadow::core_animation(
+                0.0,
+                10.0,
+                30.0,
+                Color::BLACK.alpha(if t.dark { 0.3 } else { 0.16 }),
+            )),
     };
-    let shadow = shadow.key("shadow").absolute(pad * k, pad * k).size(dw, dh).radius(radius).fill(Color::BLACK).inert();
+    let shadow = shadow
+        .key("shadow")
+        .absolute(pad * k, pad * k)
+        .size(dw, dh)
+        .radius(radius)
+        .fill(Color::BLACK)
+        .inert();
     let mut frame = el().key("frame").size(dw + 2.0 * pad * k, dh + 2.0 * pad * k);
     if let Some(b) = backdrop {
-        let stops: Vec<(f32, Color)> = render::backdrop_stops(b.preset).into_iter().map(|(at, c)| (at, rgb(c))).collect();
+        let stops: Vec<(f32, Color)> = render::backdrop_stops(b.preset)
+            .into_iter()
+            .map(|(at, c)| (at, rgb(c)))
+            .collect();
         frame = frame.linear_gradient(render::BACKDROP_ANGLE, stops);
     }
     let pan = s.clamped_pan(s.pan, k);
@@ -264,5 +377,10 @@ pub(super) fn stage(s: &Editor, t: &Theme, window: (f32, f32)) -> El {
                 s.pan_by([w.dx, w.dy])
             }
         })
-        .child(frame.child(shadow).child(image.absolute(pad * k, pad * k)).offset(pan[0], pan[1] + TOOLBAR_H / 2.0))
+        .child(
+            frame
+                .child(shadow)
+                .child(image.absolute(pad * k, pad * k))
+                .offset(pan[0], pan[1] + TOOLBAR_H / 2.0),
+        )
 }

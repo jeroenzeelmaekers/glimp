@@ -5,7 +5,11 @@ use crate::platform;
 pub const AREA_PADDINGS: [f32; 6] = [0.0, 4.0, 8.0, 16.0, 24.0, 32.0];
 
 pub fn padding_label(points: f32) -> String {
-    if points <= 0.0 { "None".into() } else { format!("{} pt", points as i32) }
+    if points <= 0.0 {
+        "None".into()
+    } else {
+        format!("{} pt", points as i32)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -76,7 +80,9 @@ impl Prefs {
     }
 
     pub fn load() -> Prefs {
-        std::fs::read_to_string(Prefs::path()).map(|text| Prefs::parse(&text)).unwrap_or_default()
+        std::fs::read_to_string(Prefs::path())
+            .map(|text| Prefs::parse(&text))
+            .unwrap_or_default()
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -93,7 +99,9 @@ impl Prefs {
     pub fn parse(text: &str) -> Prefs {
         let mut p = Prefs::default();
         for line in text.lines() {
-            let Some((key, value)) = line.split_once('=') else { continue };
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
             let (key, value) = (key.trim(), value.trim());
             let flag = || matches!(value, "true" | "1" | "yes");
             match key {
@@ -104,7 +112,13 @@ impl Prefs {
                 "save_after_capture" => p.save_after_capture = flag(),
                 "show_quick_access" => p.show_quick_access = flag(),
                 "snap_area" => p.snap_area = flag(),
-                "area_padding" => p.area_padding = value.parse::<f32>().ok().filter(|v| v.is_finite()).map_or(0.0, |v| v.clamp(0.0, 64.0)),
+                "area_padding" => {
+                    p.area_padding = value
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|v| v.is_finite())
+                        .map_or(0.0, |v| v.clamp(0.0, 64.0))
+                }
                 "shortcut_area" => p.shortcut_area = value.into(),
                 "shortcut_window" => p.shortcut_window = value.into(),
                 "shortcut_fullscreen" => p.shortcut_fullscreen = value.into(),

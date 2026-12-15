@@ -8,14 +8,22 @@ use super::annot::{self, Annotation, Tool};
 use super::typeset::{Ctx, Line, line_height};
 use std::sync::Arc;
 
-use crate::platform::image::unpremultiply;
 use crate::capture::shot::Shot;
+use crate::platform::image::unpremultiply;
 
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
     fn CGColorSpaceCreateWithName(name: *const c_void) -> *mut c_void;
     fn CGColorSpaceRelease(space: *mut c_void);
-    fn CGBitmapContextCreate(data: *mut c_void, w: usize, h: usize, bpc: usize, bpr: usize, space: *mut c_void, info: u32) -> Ctx;
+    fn CGBitmapContextCreate(
+        data: *mut c_void,
+        w: usize,
+        h: usize,
+        bpc: usize,
+        bpr: usize,
+        space: *mut c_void,
+        info: u32,
+    ) -> Ctx;
     fn CGContextRelease(ctx: Ctx);
     fn CGContextTranslateCTM(ctx: Ctx, tx: f64, ty: f64);
     fn CGContextScaleCTM(ctx: Ctx, sx: f64, sy: f64);
@@ -41,7 +49,12 @@ unsafe extern "C" {
     fn CGContextAddArcToPoint(ctx: Ctx, x1: f64, y1: f64, x2: f64, y2: f64, radius: f64);
     fn CGContextDrawImage(ctx: Ctx, rect: CGRect, image: *const c_void);
     fn CGImageRelease(image: *const c_void);
-    fn CGDataProviderCreateWithData(info: *mut c_void, data: *const c_void, size: usize, release: *const c_void) -> *const c_void;
+    fn CGDataProviderCreateWithData(
+        info: *mut c_void,
+        data: *const c_void,
+        size: usize,
+        release: *const c_void,
+    ) -> *const c_void;
     fn CGDataProviderRelease(provider: *const c_void);
     fn CGImageCreate(
         width: usize,
@@ -56,7 +69,12 @@ unsafe extern "C" {
         should_interpolate: bool,
         intent: i32,
     ) -> *const c_void;
-    fn CGGradientCreateWithColorComponents(space: *mut c_void, components: *const f64, locations: *const f64, count: usize) -> *const c_void;
+    fn CGGradientCreateWithColorComponents(
+        space: *mut c_void,
+        components: *const f64,
+        locations: *const f64,
+        count: usize,
+    ) -> *const c_void;
     fn CGGradientRelease(gradient: *const c_void);
     fn CGContextDrawLinearGradient(ctx: Ctx, gradient: *const c_void, start: CGPoint, end: CGPoint, options: u32);
     fn CGColorCreateSRGB(r: f64, g: f64, b: f64, a: f64) -> *const c_void;
@@ -74,7 +92,16 @@ const JOIN_ROUND: i32 = 1;
 const JOIN_MITER: i32 = 0;
 
 fn cg_rect([x, y, w, h]: [f32; 4]) -> CGRect {
-    CGRect { origin: CGPoint { x: x as f64, y: y as f64 }, size: CGSize { width: w as f64, height: h as f64 } }
+    CGRect {
+        origin: CGPoint {
+            x: x as f64,
+            y: y as f64,
+        },
+        size: CGSize {
+            width: w as f64,
+            height: h as f64,
+        },
+    }
 }
 
 fn channels(c: [u8; 3]) -> (f64, f64, f64) {
@@ -126,12 +153,20 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
                 CGContextSetLineJoin(ctx, JOIN_MITER);
                 CGContextBeginPath(ctx);
                 CGContextAddRect(ctx, cg_rect(a.rect()));
-                if a.filled { CGContextFillPath(ctx) } else { CGContextStrokePath(ctx) }
+                if a.filled {
+                    CGContextFillPath(ctx)
+                } else {
+                    CGContextStrokePath(ctx)
+                }
             }
             Tool::Ellipse => {
                 CGContextBeginPath(ctx);
                 CGContextAddEllipseInRect(ctx, cg_rect(a.rect()));
-                if a.filled { CGContextFillPath(ctx) } else { CGContextStrokePath(ctx) }
+                if a.filled {
+                    CGContextFillPath(ctx)
+                } else {
+                    CGContextStrokePath(ctx)
+                }
             }
             Tool::Blur => {
                 if let Some(([x, y, w, h], pixels)) = annot::blurred(shot, a.rect()) {
@@ -153,7 +188,13 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
                 for row in 0..rows {
                     for col in 0..cols {
                         let c = &cells[((row * cols + col) * 4) as usize..];
-                        CGContextSetRGBFillColor(ctx, c[0] as f64 / 255.0, c[1] as f64 / 255.0, c[2] as f64 / 255.0, 1.0);
+                        CGContextSetRGBFillColor(
+                            ctx,
+                            c[0] as f64 / 255.0,
+                            c[1] as f64 / 255.0,
+                            c[2] as f64 / 255.0,
+                            1.0,
+                        );
                         let cell = annot::PIXEL_CELL;
                         CGContextFillRect(ctx, cg_rect([x + col as f32 * cell, y + row as f32 * cell, cell, cell]));
                     }
@@ -173,7 +214,10 @@ unsafe fn draw(ctx: Ctx, a: &Annotation, shot: &Shot, buf: *mut u8) {
             Tool::Counter => {
                 let radius = a.counter_radius();
                 CGContextBeginPath(ctx);
-                CGContextAddEllipseInRect(ctx, cg_rect([a.a[0] - radius, a.a[1] - radius, radius * 2.0, radius * 2.0]));
+                CGContextAddEllipseInRect(
+                    ctx,
+                    cg_rect([a.a[0] - radius, a.a[1] - radius, radius * 2.0, radius * 2.0]),
+                );
                 CGContextFillPath(ctx);
                 let ink = counter_ink(a.color);
                 CGContextSetRGBFillColor(ctx, ink, ink, ink, 1.0);
@@ -200,7 +244,15 @@ pub fn flatten(shot: &Shot, annotations: &[Annotation]) -> Result<Shot, String> 
     let pixels = Shot::pixels_mut(&mut buf);
     unsafe {
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        let ctx = CGBitmapContextCreate(pixels.as_mut_ptr().cast(), w, h, 8, w * 4, space, ALPHA_PREMULTIPLIED_LAST);
+        let ctx = CGBitmapContextCreate(
+            pixels.as_mut_ptr().cast(),
+            w,
+            h,
+            8,
+            w * 4,
+            space,
+            ALPHA_PREMULTIPLIED_LAST,
+        );
         CGColorSpaceRelease(space);
         if ctx.is_null() {
             return Err("could not allocate a bitmap for the export".into());
@@ -241,7 +293,12 @@ pub struct Backdrop {
 
 impl Default for Backdrop {
     fn default() -> Backdrop {
-        Backdrop { preset: 0, padding: PADDINGS[1], radius: 10.0, shadow: true }
+        Backdrop {
+            preset: 0,
+            padding: PADDINGS[1],
+            radius: 10.0,
+            shadow: true,
+        }
     }
 }
 
@@ -272,13 +329,16 @@ pub fn backdrop_stops(preset: usize) -> Vec<(f32, [u8; 3])> {
 pub fn gradient_line(angle: f32, w: f32, h: f32) -> ([f32; 2], [f32; 2]) {
     let (dx, dy) = (angle.sin(), -angle.cos());
     let half = ((w * dx).abs() + (h * dy).abs()) / 2.0;
-    ([w / 2.0 - dx * half, h / 2.0 - dy * half], [w / 2.0 + dx * half, h / 2.0 + dy * half])
+    (
+        [w / 2.0 - dx * half, h / 2.0 - dy * half],
+        [w / 2.0 + dx * half, h / 2.0 + dy * half],
+    )
 }
 
 fn premultiplied(shot: &Shot) -> Arc<[u8]> {
     let mut buf: Arc<[u8]> = Arc::from(&shot.rgba[..]);
     if !shot.opaque {
-        for px in Shot::pixels_mut(&mut buf).chunks_exact_mut(4) {
+        for px in Shot::pixels_mut(&mut buf).as_chunks_mut::<4>().0 {
             let a = px[3] as u32;
             if a != 255 {
                 px[0] = ((px[0] as u32 * a + 127) / 255) as u8;
@@ -321,9 +381,26 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
     unsafe {
         let ctx = bitmap(Shot::pixels_mut(&mut buf), w, h);
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        let provider = CGDataProviderCreateWithData(std::ptr::null_mut(), image.rgba.as_ptr().cast(), image.rgba.len(), std::ptr::null());
+        let provider = CGDataProviderCreateWithData(
+            std::ptr::null_mut(),
+            image.rgba.as_ptr().cast(),
+            image.rgba.len(),
+            std::ptr::null(),
+        );
         let alpha = if image.opaque { ALPHA_NONE_SKIP_LAST } else { ALPHA_LAST };
-        let picture = CGImageCreate(image.width as usize, image.height as usize, 8, 32, image.width as usize * 4, space, alpha, provider, std::ptr::null(), false, 0);
+        let picture = CGImageCreate(
+            image.width as usize,
+            image.height as usize,
+            8,
+            32,
+            image.width as usize * 4,
+            space,
+            alpha,
+            provider,
+            std::ptr::null(),
+            false,
+            0,
+        );
         CGDataProviderRelease(provider);
         CGColorSpaceRelease(space);
         if ctx.is_null() || picture.is_null() {
@@ -333,13 +410,19 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
         CGContextScaleCTM(ctx, 1.0, -1.0);
 
         let stops = backdrop_stops(backdrop.preset);
-        let components: Vec<f64> = stops.iter().flat_map(|(_, c)| [c[0] as f64 / 255.0, c[1] as f64 / 255.0, c[2] as f64 / 255.0, 1.0]).collect();
+        let components: Vec<f64> = stops
+            .iter()
+            .flat_map(|(_, c)| [c[0] as f64 / 255.0, c[1] as f64 / 255.0, c[2] as f64 / 255.0, 1.0])
+            .collect();
         let locations: Vec<f64> = stops.iter().map(|(t, _)| *t as f64).collect();
         let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
         let gradient = CGGradientCreateWithColorComponents(space, components.as_ptr(), locations.as_ptr(), stops.len());
         CGColorSpaceRelease(space);
         let (from, to) = gradient_line(BACKDROP_ANGLE, w as f32, h as f32);
-        let point = |p: [f32; 2]| CGPoint { x: p[0] as f64, y: p[1] as f64 };
+        let point = |p: [f32; 2]| CGPoint {
+            x: p[0] as f64,
+            y: p[1] as f64,
+        };
         CGContextDrawLinearGradient(ctx, gradient, point(from), point(to), 3);
         CGGradientRelease(gradient);
 
@@ -349,7 +432,15 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
             let (dy, blur, alpha) = BACKDROP_SHADOW;
             let color = CGColorCreateSRGB(0.0, 0.0, 0.0, alpha as f64);
             CGContextSaveGState(ctx);
-            CGContextSetShadowWithColor(ctx, CGSize { width: 0.0, height: -(dy as f64) * scale }, blur as f64 * 2.0 * scale, color);
+            CGContextSetShadowWithColor(
+                ctx,
+                CGSize {
+                    width: 0.0,
+                    height: -(dy as f64) * scale,
+                },
+                blur as f64 * 2.0 * scale,
+                color,
+            );
             CGContextSetRGBFillColor(ctx, 0.0, 0.0, 0.0, 1.0);
             rounded_rect(ctx, frame, radius);
             CGContextFillPath(ctx);
@@ -361,7 +452,14 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
         CGContextClip(ctx);
         CGContextTranslateCTM(ctx, pad, pad + ih);
         CGContextScaleCTM(ctx, 1.0, -1.0);
-        CGContextDrawImage(ctx, CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: iw, height: ih } }, picture);
+        CGContextDrawImage(
+            ctx,
+            CGRect {
+                origin: CGPoint { x: 0.0, y: 0.0 },
+                size: CGSize { width: iw, height: ih },
+            },
+            picture,
+        );
         CGContextRestoreGState(ctx);
 
         CGImageRelease(picture);
@@ -370,7 +468,12 @@ pub fn with_backdrop(image: &Shot, backdrop: &Backdrop) -> Result<Shot, String> 
     Ok(Shot::from_shared(w as u32, h as u32, buf, image.scale, true))
 }
 
-pub fn export(shot: &Shot, annotations: &[Annotation], crop: Option<[f32; 4]>, backdrop: Option<&Backdrop>) -> Result<Shot, String> {
+pub fn export(
+    shot: &Shot,
+    annotations: &[Annotation],
+    crop: Option<[f32; 4]>,
+    backdrop: Option<&Backdrop>,
+) -> Result<Shot, String> {
     let mut out = flatten(shot, annotations)?;
     if let Some(rect) = crop.and_then(|c| annot::pixel_rect(shot, c)) {
         out = out.crop(rect);
@@ -411,8 +514,16 @@ mod tests {
         let mut line = Annotation::new(Tool::Line, [10.0, 10.0], [255, 0, 0], 6.0);
         line.b = [90.0, 10.0];
         let out = flatten(&s, &[line]).unwrap();
-        assert!(close(pixel(&out, 50, 10), [255, 0, 0]), "on the line: {:?}", pixel(&out, 50, 10));
-        assert!(close(pixel(&out, 50, 50), [255, 255, 255]), "far below it: {:?}", pixel(&out, 50, 50));
+        assert!(
+            close(pixel(&out, 50, 10), [255, 0, 0]),
+            "on the line: {:?}",
+            pixel(&out, 50, 10)
+        );
+        assert!(
+            close(pixel(&out, 50, 50), [255, 255, 255]),
+            "far below it: {:?}",
+            pixel(&out, 50, 50)
+        );
     }
 
     #[test]
@@ -431,9 +542,17 @@ mod tests {
         let mut r = Annotation::new(Tool::Rect, [20.0, 20.0], [0, 128, 0], 4.0);
         r.b = [80.0, 80.0];
         let out = flatten(&s, &[r]).unwrap();
-        assert!(close(pixel(&out, 50, 20), [0, 128, 0]), "top edge: {:?}", pixel(&out, 50, 20));
+        assert!(
+            close(pixel(&out, 50, 20), [0, 128, 0]),
+            "top edge: {:?}",
+            pixel(&out, 50, 20)
+        );
         assert!(close(pixel(&out, 20, 50), [0, 128, 0]), "left edge");
-        assert!(pixel(&out, 50, 50)[0] > 200, "the middle stays clear: {:?}", pixel(&out, 50, 50));
+        assert!(
+            pixel(&out, 50, 50)[0] > 200,
+            "the middle stays clear: {:?}",
+            pixel(&out, 50, 50)
+        );
     }
 
     #[test]
@@ -443,7 +562,10 @@ mod tests {
         hl.b = [50.0, 50.0];
         let out = flatten(&s, &[hl]).unwrap();
         let p = pixel(&out, 30, 30);
-        assert!(p[0] > 240 && p[2] > 120 && p[2] < 200, "yellow over white, partly through: {p:?}");
+        assert!(
+            p[0] > 240 && p[2] > 120 && p[2] < 200,
+            "yellow over white, partly through: {p:?}"
+        );
     }
 
     #[test]
@@ -461,7 +583,11 @@ mod tests {
         let out = flatten(&s, &[p]).unwrap();
         let inside = pixel(&out, 5, 5);
         assert!((inside[0] as i32 - 127).abs() <= 3, "a cell is its average: {inside:?}");
-        assert_eq!(pixel(&out, 5, 5), pixel(&out, 6, 5), "neighbouring pixels in a cell match");
+        assert_eq!(
+            pixel(&out, 5, 5),
+            pixel(&out, 6, 5),
+            "neighbouring pixels in a cell match"
+        );
         assert_eq!(pixel(&out, 30, 30)[0], 0, "outside the region the stripes remain");
         assert_eq!(pixel(&out, 31, 30)[0], 255);
     }
@@ -479,7 +605,11 @@ mod tests {
             p[0] > 200 && p[1] < 80 && p[2] < 80
         });
         assert!(reddish.count() > 100, "the text drew red glyph pixels");
-        assert!(close(pixel(&out, 150, 40), [0, 122, 255]), "the badge is filled: {:?}", pixel(&out, 150, 40));
+        assert!(
+            close(pixel(&out, 150, 40), [0, 122, 255]),
+            "the badge is filled: {:?}",
+            pixel(&out, 150, 40)
+        );
     }
 
     fn boxed(tool: Tool, a: [f32; 2], b: [f32; 2], color: [u8; 3]) -> Annotation {
@@ -503,7 +633,10 @@ mod tests {
         let out = flatten(&s, &[boxed(Tool::Spotlight, [20.0, 20.0], [60.0, 60.0], [0, 0, 0])]).unwrap();
         assert_eq!(pixel(&out, 40, 40), [255, 255, 255, 255], "inside is untouched");
         let outside = pixel(&out, 80, 80)[0];
-        assert!((outside as f32 - 255.0 * (1.0 - annot::SPOTLIGHT_DIM)).abs() < 4.0, "outside is dimmed: {outside}");
+        assert!(
+            (outside as f32 - 255.0 * (1.0 - annot::SPOTLIGHT_DIM)).abs() < 4.0,
+            "outside is dimmed: {outside}"
+        );
     }
 
     #[test]
@@ -511,7 +644,11 @@ mod tests {
         let s = white(100, 100, 1.0);
         let mut line = boxed(Tool::Line, [70.0, 90.0], [95.0, 90.0], [255, 0, 0]);
         line.width = 6.0;
-        let out = flatten(&s, &[line, boxed(Tool::Spotlight, [10.0, 10.0], [50.0, 50.0], [0, 0, 0])]).unwrap();
+        let out = flatten(
+            &s,
+            &[line, boxed(Tool::Spotlight, [10.0, 10.0], [50.0, 50.0], [0, 0, 0])],
+        )
+        .unwrap();
         assert!(close(pixel(&out, 82, 90), [255, 0, 0]), "{:?}", pixel(&out, 82, 90));
     }
 
@@ -528,7 +665,11 @@ mod tests {
         let out = flatten(&s, &[boxed(Tool::Blur, [0.0, 0.0], [30.0, 60.0], [0, 0, 0])]).unwrap();
         let inside = pixel(&out, 12, 30)[0];
         assert!((inside as i32 - 127).abs() < 20, "stripes blur to grey: {inside}");
-        assert_eq!((pixel(&out, 50, 30)[0], pixel(&out, 51, 30)[0]), (0, 255), "outside they remain");
+        assert_eq!(
+            (pixel(&out, 50, 30)[0], pixel(&out, 51, 30)[0]),
+            (0, 255),
+            "outside they remain"
+        );
     }
 
     #[test]
@@ -541,23 +682,54 @@ mod tests {
     #[test]
     fn a_backdrop_pads_rounds_and_shades() {
         let s = white(100, 60, 2.0);
-        let b = Backdrop { preset: 2, padding: 20.0, radius: 8.0, shadow: true };
+        let b = Backdrop {
+            preset: 2,
+            padding: 20.0,
+            radius: 8.0,
+            shadow: true,
+        };
         let out = export(&s, &[], None, Some(&b)).unwrap();
-        assert_eq!((out.width, out.height), (100 + 80, 60 + 80), "20 pt of padding at 2× on each side");
-        assert_eq!(pixel(&out, 90, 70), [255, 255, 255, 255], "the capture sits in the middle");
+        assert_eq!(
+            (out.width, out.height),
+            (100 + 80, 60 + 80),
+            "20 pt of padding at 2× on each side"
+        );
+        assert_eq!(
+            pixel(&out, 90, 70),
+            [255, 255, 255, 255],
+            "the capture sits in the middle"
+        );
         let (_, from, to) = BACKDROPS[2];
-        assert!(close(pixel(&out, 1, 1), from), "top-left starts the gradient: {:?}", pixel(&out, 1, 1));
-        assert!(close(pixel(&out, 178, 138), to), "bottom-right ends it: {:?}", pixel(&out, 178, 138));
-        assert!(pixel(&out, 41, 41)[2] < 250, "the capture's corner is rounded away: {:?}", pixel(&out, 41, 41));
+        assert!(
+            close(pixel(&out, 1, 1), from),
+            "top-left starts the gradient: {:?}",
+            pixel(&out, 1, 1)
+        );
+        assert!(
+            close(pixel(&out, 178, 138), to),
+            "bottom-right ends it: {:?}",
+            pixel(&out, 178, 138)
+        );
+        assert!(
+            pixel(&out, 41, 41)[2] < 250,
+            "the capture's corner is rounded away: {:?}",
+            pixel(&out, 41, 41)
+        );
         let plain = export(&s, &[], None, Some(&Backdrop { shadow: false, ..b })).unwrap();
         let below = |shot: &Shot| pixel(shot, 90, 106).iter().take(3).map(|c| *c as u32).sum::<u32>();
-        assert!(below(&out) < below(&plain), "the shadow darkens the gradient under the capture");
+        assert!(
+            below(&out) < below(&plain),
+            "the shadow darkens the gradient under the capture"
+        );
     }
 
     #[test]
     fn the_gradient_line_runs_corner_to_corner_on_a_square() {
         let (from, to) = gradient_line(BACKDROP_ANGLE, 100.0, 100.0);
-        assert!(annot::dist(from, [0.0, 0.0]) < 0.01 && annot::dist(to, [100.0, 100.0]) < 0.01, "{from:?} {to:?}");
+        assert!(
+            annot::dist(from, [0.0, 0.0]) < 0.01 && annot::dist(to, [100.0, 100.0]) < 0.01,
+            "{from:?} {to:?}"
+        );
         assert_eq!(backdrop_stops(0).len(), 9);
         assert_eq!(backdrop_stops(0)[0].1, BACKDROPS[0].1);
         assert_eq!(backdrop_stops(0)[8].1, BACKDROPS[0].2);
