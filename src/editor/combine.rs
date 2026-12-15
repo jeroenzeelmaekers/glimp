@@ -84,7 +84,10 @@ mod tests {
     fn a_large_picture_is_fitted_into_the_middle_of_the_view() {
         let fitted = placement([0.0, 0.0, 400.0, 300.0], (800.0, 600.0));
         assert!(
-            fitted.iter().zip([80.0, 60.0, 240.0, 180.0]).all(|(a, b)| (a - b).abs() < 1e-3),
+            fitted
+                .iter()
+                .zip([80.0, 60.0, 240.0, 180.0])
+                .all(|(a, b)| (a - b).abs() < 1e-3),
             "{fitted:?}"
         );
         assert_eq!(

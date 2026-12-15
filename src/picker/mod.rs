@@ -406,7 +406,16 @@ fn drag(s: &mut Picker, d: &mut rune::Drag, tx: &mut Tx) {
                 Phase::Up => {
                     s.gesture = Gesture::None;
                     s.dragging = false;
-                    if d.cancelled() || rect[2] < MIN_SIDE || rect[3] < MIN_SIDE {
+                    if s.mode == Mode::Colour && !d.cancelled() {
+                        let spot = [anchor[0].floor(), anchor[1].floor(), 1.0, 1.0];
+                        let area = if rect[2] < MIN_SIDE || rect[3] < MIN_SIDE {
+                            spot
+                        } else {
+                            rect
+                        };
+                        s.clear();
+                        hub::finish_pick(s.global(area), s.mode);
+                    } else if d.cancelled() || rect[2] < MIN_SIDE || rect[3] < MIN_SIDE {
                         s.clear();
                     } else if s.adjust {
                         s.sel = Some(rect);
