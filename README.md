@@ -181,6 +181,7 @@ Captures stay on the Mac: Glimp has no network access and no telemetry.
 - [Performance](docs/performance.md): what keeps Glimp fast and small, and how to measure it.
 - [Development](docs/development.md): setup, `scripts/check`, headless snapshots and the source
   layout.
+- [Roadmap](docs/roadmap.md): the features still to come, in rough order.
 - [Releasing](docs/releasing.md): building a release, the Homebrew cask, signing and notarization.
 - [Security](SECURITY.md): reporting a vulnerability, and what Glimp can access.
 - [AGENTS.md](AGENTS.md): the rules for changing the code, for people and coding agents alike.
