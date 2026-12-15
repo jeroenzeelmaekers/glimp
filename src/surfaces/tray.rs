@@ -16,7 +16,7 @@ fn glyph() -> TrayIcon {
     }
 }
 
-const ITEMS: [(&str, &str, &str); 12] = [
+const ITEMS: [(&str, &str, &str); 13] = [
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
@@ -25,8 +25,11 @@ const ITEMS: [(&str, &str, &str); 12] = [
     ("settings", "Settings…", "gear"),
     ("quit", "Quit Glimp", "xmark.rectangle"),
     ("restore", "Restore Thumbnail", "arrow.uturn.backward.square"),
+    ("unlock-pins", "Unlock Pinned Captures", "lock.open"),
+    ("close-pins", "Close Pinned Captures", "pin.slash"),
     ("previous", "Capture Previous Area", "arrow.counterclockwise.square"),
     ("timed", "Capture with Timer", "timer"),
+    ("clipboard", "Open Clipboard Image", "doc.on.clipboard"),
     ("text", "Capture Text", "text.viewfinder"),
     ("colour", "Pick Colour", "eyedropper"),
 ];
@@ -62,7 +65,10 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("text", &prefs.shortcut_text),
         item("colour", &prefs.shortcut_colour),
         TrayItem::Separator,
+        item("clipboard", &prefs.shortcut_clipboard),
         item("restore", ""),
+        item("unlock-pins", ""),
+        item("close-pins", ""),
         TrayItem::Separator,
         item("settings", "cmd+,"),
         TrayItem::Separator,
@@ -98,7 +104,10 @@ pub fn install(prefs: &Prefs) {
                 "colour" => hub::start(Mode::Colour),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
+                "clipboard" => hub::open_clipboard(),
                 "restore" => crate::surfaces::quick::restore(),
+                "unlock-pins" => crate::surfaces::pin::unlock_all(),
+                "close-pins" => crate::surfaces::pin::close_all(),
                 _ => {}
             }
         }
