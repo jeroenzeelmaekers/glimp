@@ -315,6 +315,17 @@ fn main() {
             });
         }
 
+        for item in [
+            MenuItem::new("Open…", editor::project::open)
+                .menu("File")
+                .key_equivalent("cmd+o".parse().expect("a valid shortcut")),
+            MenuItem::new("Save Project…", editor::project::save_project)
+                .menu("File")
+                .key_equivalent("cmd+alt+s".parse().expect("a valid shortcut")),
+        ] {
+            editor = editor.menu_item(item);
+        }
+
         hub::install(Hub {
             root: app.handle(),
             editor: editor.handle(),

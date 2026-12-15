@@ -1,6 +1,7 @@
 pub mod annot;
 mod demo;
 mod gestures;
+pub mod project;
 pub mod render;
 mod stage;
 #[cfg(test)]
@@ -29,7 +30,7 @@ pub const TOOLBAR_H: f32 = 52.0;
 pub const MIN_SIZE: (f32, f32) = (900.0, 420.0);
 pub const DEFAULT_SIZE: (f32, f32) = (1040.0, 760.0);
 const STAGE_PAD: f32 = 24.0;
-#[derive(Clone, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Doc {
     pub items: Vec<Annotation>,
     pub crop: Option<[f32; 4]>,

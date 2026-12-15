@@ -336,13 +336,16 @@ pub fn open_image_at(path: std::path::PathBuf) {
     worker("glimp.open", move || {
         match std::fs::read(&path)
             .map_err(|e| e.to_string())
-            .and_then(|bytes| platform::image::decode_image(&bytes))
+            .and_then(|bytes| editor::project::read_any(&bytes))
         {
-            Ok(shot) => {
+            Ok((shot, doc)) => {
                 let name = path
                     .file_stem()
                     .map_or_else(|| "Image".to_string(), |n| n.to_string_lossy().into_owned());
-                open_editor_titled(shot, name)
+                open_editor_titled(shot, name);
+                if let (Some(doc), Some(hub)) = (doc, get()) {
+                    hub.editor.update(move |e, _| e.restore_doc(doc));
+                }
             }
             Err(err) => toast::show(
                 toast::Kind::Error,
