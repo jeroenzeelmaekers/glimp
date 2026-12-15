@@ -51,6 +51,7 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
   stays until closed, or closes on its own after a time set in **Settings › General**, but
   not while the pointer is on it.
+  **Restore Thumbnail** in the menu bar brings back the one closed last.
   Drag it against the screen edge to dismiss it.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
@@ -79,6 +80,7 @@ shell or rustup); the first build takes about six minutes.
 ```
 
 Glimp has no Dock icon. Look for the viewfinder in the menu bar; its menu has every capture,
+**Restore Thumbnail**,
 **Settings…** (<kbd>⌘</kbd> <kbd>,</kbd>) and **Quit Glimp** (<kbd>⌘</kbd> <kbd>Q</kbd>).
 
 Once a release is published it will install with Homebrew:

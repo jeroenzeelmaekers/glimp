@@ -16,7 +16,7 @@ fn glyph() -> TrayIcon {
     }
 }
 
-const ITEMS: [(&str, &str, &str); 9] = [
+const ITEMS: [(&str, &str, &str); 10] = [
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
@@ -24,6 +24,7 @@ const ITEMS: [(&str, &str, &str); 9] = [
     ("scrolling", "Capture Scrolling", "arrow.up.and.down.square"),
     ("settings", "Settings…", "gear"),
     ("quit", "Quit Glimp", "xmark.rectangle"),
+    ("restore", "Restore Thumbnail", "arrow.uturn.backward.square"),
     ("previous", "Capture Previous Area", "arrow.counterclockwise.square"),
     ("timed", "Capture with Timer", "timer"),
 ];
@@ -57,6 +58,8 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("previous", &prefs.shortcut_previous),
         item("timed", &prefs.shortcut_timed),
         TrayItem::Separator,
+        item("restore", ""),
+        TrayItem::Separator,
         item("settings", "cmd+,"),
         TrayItem::Separator,
         item("quit", "cmd+q"),
@@ -89,6 +92,7 @@ pub fn install(prefs: &Prefs) {
                 "timed" => hub::start(Mode::Timed),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
+                "restore" => crate::surfaces::quick::restore(),
                 _ => {}
             }
         }
