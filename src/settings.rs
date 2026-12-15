@@ -268,6 +268,14 @@ fn general(s: &Root, t: &Theme) -> El {
                     ui::switch("show-quick", "Show quick access thumbnail", p.show_quick_access, t).on_press(|s: &mut Root| change(s, |p| p.show_quick_access = !p.show_quick_access)),
                 ))
                 .child(ui::divider(t))
+                .child(ui::row("Close thumbnail after", t).child(segmented(
+                    "close-after",
+                    "Close thumbnail after",
+                    &crate::prefs::THUMBNAIL_CLOSE_AFTER.map(|v| (close_after_choice(v), v == p.thumbnail_close_after)),
+                    t,
+                    |s, i| change(s, |p| p.thumbnail_close_after = crate::prefs::THUMBNAIL_CLOSE_AFTER[i]),
+                )))
+                .child(ui::divider(t))
                 .child(ui::row("Copy to clipboard", t).child(
                     ui::switch("copy", "Copy to clipboard", p.copy_after_capture, t).on_press(|s: &mut Root| change(s, |p| p.copy_after_capture = !p.copy_after_capture)),
                 ))
@@ -334,6 +342,16 @@ fn padding_choice(points: f32) -> &'static str {
         16 => "16",
         24 => "24",
         _ => "32",
+    }
+}
+
+fn close_after_choice(seconds: u32) -> &'static str {
+    match seconds {
+        0 => "Never",
+        5 => "5 s",
+        10 => "10 s",
+        30 => "30 s",
+        _ => "1 min",
     }
 }
 
@@ -711,6 +729,16 @@ mod tests {
     }
 
     #[test]
+    fn a_thumbnail_can_be_set_to_close_on_its_own() {
+        let mut rt = runtime();
+        assert!(rt.find("close-after").is_some());
+        click(&mut rt, "30 s");
+        assert_eq!(rt.state.prefs.thumbnail_close_after, 30);
+        click(&mut rt, "Never");
+        assert_eq!(rt.state.prefs.thumbnail_close_after, 0);
+    }
+
+    #[test]
     fn the_self_timer_delay_is_chosen_in_general() {
         let env = rune::Env {
             system_dark: false,
@@ -719,7 +747,7 @@ mod tests {
         let mut rt = rune::Runtime::new(Root::new(Prefs::default(), true), view, (WIDTH, 900.0), env);
         rt.frame(0.0);
         assert_eq!(rt.state.prefs.timer_delay, 5);
-        click(&mut rt, "10 s");
+        click(&mut rt, "timer-delay/10 s");
         assert_eq!(rt.state.prefs.timer_delay, 10);
         assert_eq!(
             rt.state.recorders.len(),

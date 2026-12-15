@@ -43,7 +43,9 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Self-timer**: **Capture with Timer** counts down 3, 5 or 10 seconds, then captures the
   display under the pointer, so a menu or hover state can be set up first. Set the delay in
   **Settings › General**; <kbd>Esc</kbd> or **Cancel** stops it.
-- **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file.
+- **Thumbnail**: **Copy**, **Save**, **Annotate** or **Close**, or drag it out as a file. It
+  stays until closed, or closes on its own after a time set in **Settings › General**, but
+  not while the pointer is on it.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; zoom; full undo and redo. It also opens any image file
   (`--open`, or **Open With** in Finder).

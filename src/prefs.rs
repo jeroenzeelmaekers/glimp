@@ -4,6 +4,7 @@ use crate::platform;
 
 pub const AREA_PADDINGS: [f32; 6] = [0.0, 4.0, 8.0, 16.0, 24.0, 32.0];
 
+pub const THUMBNAIL_CLOSE_AFTER: [u32; 5] = [0, 5, 10, 30, 60];
 pub const TIMER_DELAYS: [u32; 3] = [3, 5, 10];
 
 pub fn padding_label(points: f32) -> String {
@@ -30,6 +31,7 @@ pub struct Prefs {
     pub shortcut_region: String,
     pub shortcut_scrolling: String,
     pub settings_pane: String,
+    pub thumbnail_close_after: u32,
     pub timer_delay: u32,
     pub shortcut_timed: String,
 }
@@ -51,6 +53,7 @@ impl Default for Prefs {
             shortcut_region: "ctrl+shift+2".into(),
             shortcut_scrolling: "ctrl+shift+6".into(),
             settings_pane: "general".into(),
+            thumbnail_close_after: 0,
             timer_delay: 5,
             shortcut_timed: String::new(),
         }
@@ -133,6 +136,7 @@ impl Prefs {
                 "shortcut_region" => p.shortcut_region = value.into(),
                 "shortcut_scrolling" => p.shortcut_scrolling = value.into(),
                 "settings_pane" if !value.is_empty() => p.settings_pane = value.into(),
+                "thumbnail_close_after" => p.thumbnail_close_after = value.parse::<u32>().map_or(0, |v| v.min(3600)),
                 "timer_delay" => p.timer_delay = value.parse::<u32>().map_or(5, |v| v.clamp(1, 60)),
                 "shortcut_timed" => p.shortcut_timed = value.into(),
                 _ => {}
@@ -143,7 +147,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\ntimer_delay = {}\nshortcut_timed = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\ntimer_delay = {}\nshortcut_timed = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -158,6 +162,7 @@ impl Prefs {
             self.shortcut_region,
             self.shortcut_scrolling,
             self.settings_pane,
+            self.thumbnail_close_after,
             self.timer_delay,
             self.shortcut_timed,
         )
@@ -185,6 +190,7 @@ mod tests {
             shortcut_region: "alt+r".into(),
             shortcut_scrolling: "alt+s".into(),
             settings_pane: "shortcuts".into(),
+            thumbnail_close_after: 10,
             timer_delay: 10,
             shortcut_timed: "alt+t".into(),
         };
@@ -196,6 +202,17 @@ mod tests {
         let p = Prefs::parse("nonsense\nfuture_key = 3\ncopy_after_capture = false\n = \n");
         assert!(!p.copy_after_capture);
         assert_eq!(p.file_prefix, "Glimp", "defaults fill the rest");
+    }
+
+    #[test]
+    fn a_thumbnail_stays_until_closed_unless_told_otherwise() {
+        assert_eq!(Prefs::default().thumbnail_close_after, 0);
+        assert_eq!(Prefs::parse("thumbnail_close_after = 30").thumbnail_close_after, 30);
+        assert_eq!(Prefs::parse("thumbnail_close_after = soon").thumbnail_close_after, 0);
+        assert_eq!(
+            Prefs::parse("thumbnail_close_after = 99999").thumbnail_close_after,
+            3600
+        );
     }
 
     #[test]
