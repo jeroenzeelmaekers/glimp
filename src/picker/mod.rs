@@ -63,6 +63,7 @@ pub struct Picker {
     pub padding: f32,
     pub pick_mode: Mode,
     pub scroll: Option<Scrolling>,
+    pub countdown: Option<u32>,
 }
 
 impl Picker {
@@ -90,6 +91,7 @@ impl Picker {
             padding: 0.0,
             pick_mode: Mode::Area,
             scroll: None,
+            countdown: None,
         }
     }
 
@@ -112,6 +114,7 @@ impl Picker {
         self.lit = [false; 4];
         self.hover = None;
         self.scroll = None;
+        self.countdown = None;
     }
 
     pub fn reset(&mut self) {
@@ -289,7 +292,13 @@ fn snapped_edges(s: &Picker) -> [bool; 4] {
     [left, right, top, bottom]
 }
 
-pub fn on_key(_: &mut Picker, ev: &KeyEvent, _: &mut Tx) -> bool {
+pub fn on_key(s: &mut Picker, ev: &KeyEvent, _: &mut Tx) -> bool {
+    if s.countdown.is_some() {
+        if ev.key == Key::Escape {
+            hub::cancel_pick();
+        }
+        return ev.key == Key::Escape;
+    }
     let step = if ev.mods.shift { 10.0 } else { 1.0 };
     match &ev.key {
         Key::Escape => hub::cancel_pick(),
