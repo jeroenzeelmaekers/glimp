@@ -1,6 +1,7 @@
 #![allow(unsafe_code)]
 
 pub mod appearance;
+pub mod apps;
 mod ffi;
 pub mod image;
 pub mod paths;

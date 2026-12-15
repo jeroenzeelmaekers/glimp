@@ -29,21 +29,59 @@ impl Shot {
     }
 }
 
-pub fn file_name(prefix: &str, stamp: &str, format: Format) -> String {
-    let prefix = prefix.trim();
-    if prefix.is_empty() {
-        format!("{stamp}.{}", format.extension())
+pub const TOKENS: [&str; 4] = ["{date}", "{time}", "{app}", "{counter}"];
+
+pub fn is_template(name: &str) -> bool {
+    TOKENS.iter().any(|token| name.contains(token))
+}
+
+pub fn stem(template: &str, stamp: &str, app: &str, counter: u32) -> String {
+    let template = template.trim();
+    if !is_template(template) {
+        return if template.is_empty() {
+            stamp.to_string()
+        } else {
+            format!("{template} {stamp}")
+        };
+    }
+    let (date, time) = stamp.split_once(" at ").unwrap_or((stamp, ""));
+    let filled = template
+        .replace("{date}", date)
+        .replace("{time}", time)
+        .replace("{app}", app.trim())
+        .replace("{counter}", &counter.to_string())
+        .replace(['/', ':'], "-");
+    let tidy = filled.split_whitespace().collect::<Vec<_>>().join(" ");
+    let tidy = tidy.trim_matches(|c: char| c == '-' || c == '_' || c == '.' || c.is_whitespace());
+    if tidy.is_empty() {
+        stamp.to_string()
     } else {
-        format!("{prefix} {stamp}.{}", format.extension())
+        tidy.to_string()
     }
 }
 
-pub fn default_path(dir: &Path, prefix: &str, format: Format) -> PathBuf {
-    let stamp = platform::timestamp();
-    let mut path = dir.join(file_name(prefix, &stamp, format));
+pub fn file_name(template: &str, stamp: &str, format: Format) -> String {
+    format!("{}.{}", stem(template, stamp, "", 1), format.extension())
+}
+
+pub fn default_path(dir: &Path, template: &str, format: Format) -> PathBuf {
+    let app = platform::apps::front_app_name().unwrap_or_default();
+    path_in(dir, template, &platform::timestamp(), &app, format)
+}
+
+pub fn path_in(dir: &Path, template: &str, stamp: &str, app: &str, format: Format) -> PathBuf {
+    let ext = format.extension();
+    let counts = is_template(template) && template.contains("{counter}");
+    let mut counter = 1;
+    let mut path = dir.join(format!("{}.{ext}", stem(template, stamp, app, counter)));
+    while counts && path.exists() && counter < 100_000 {
+        counter += 1;
+        path = dir.join(format!("{}.{ext}", stem(template, stamp, app, counter)));
+    }
+    let base = stem(template, stamp, app, counter);
     let mut n = 2;
     while path.exists() {
-        path = dir.join(file_name(prefix, &format!("{stamp} ({n})"), format));
+        path = dir.join(format!("{base} ({n}).{ext}"));
         n += 1;
     }
     path
@@ -64,6 +102,48 @@ mod tests {
             "2026-12-14 at 15.42.10.jpg"
         );
         assert_eq!(file_name("Shot", "x", Format::Heic), "Shot x.heic");
+    }
+
+    #[test]
+    fn a_template_fills_in_its_tokens() {
+        let stamp = "2026-12-14 at 15.42.10";
+        assert_eq!(
+            stem("{app} {date} {time} #{counter}", stamp, "Safari", 3),
+            "Safari 2026-12-14 15.42.10 #3"
+        );
+        assert_eq!(
+            stem("{app} - {date}", stamp, "", 1),
+            "2026-12-14",
+            "an empty app leaves no gap"
+        );
+        assert_eq!(
+            stem("{app}/{time}", stamp, "A:B", 1),
+            "A-B-15.42.10",
+            "no path separators"
+        );
+        assert_eq!(stem("{app}", stamp, "", 1), stamp, "a name never ends up empty");
+    }
+
+    #[test]
+    fn the_counter_takes_the_first_free_number() {
+        let dir = std::env::temp_dir().join(format!("glimp-counter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let stamp = "2026-12-14 at 15.42.10";
+        let first = path_in(&dir, "Shot {counter}", stamp, "", Format::Png);
+        assert_eq!(first.file_name().unwrap(), "Shot 1.png");
+        std::fs::write(&first, b"").unwrap();
+        std::fs::write(dir.join("Shot 2.png"), b"").unwrap();
+        let third = path_in(&dir, "Shot {counter}", stamp, "", Format::Png);
+        assert_eq!(third.file_name().unwrap(), "Shot 3.png");
+        let legacy = path_in(&dir, "Glimp", stamp, "", Format::Png);
+        std::fs::write(&legacy, b"").unwrap();
+        assert_eq!(
+            path_in(&dir, "Glimp", stamp, "", Format::Png).file_name().unwrap(),
+            "Glimp 2026-12-14 at 15.42.10 (2).png",
+            "a plain prefix is named and numbered as before"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

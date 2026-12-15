@@ -213,7 +213,7 @@ fn what_was_just_drawn_is_adjusted_without_changing_tool() {
     );
     assert!(rt.find("handle-1").is_some());
     drag(&mut rt, [200.0, 100.0], [260.0, 160.0]);
-    drag(&mut rt, [180.0, 130.0], [180.0, 170.0]);
+    drag(&mut rt, [140.0, 115.0], [140.0, 155.0]);
     assert_eq!(rt.state.doc.items.len(), 1, "neither drag drew a second arrow");
     let arrow = &rt.state.doc.items[0];
     assert!(
@@ -649,6 +649,48 @@ fn the_capture_fits_the_stage_and_never_scales_up() {
         (k - (DEFAULT_SIZE.0 - 2.0 * STAGE_PAD) / 2000.0).abs() < 1e-5,
         "limited by width: {k}"
     );
+}
+
+#[test]
+fn text_takes_a_style_preset_from_the_style_popover() {
+    let mut e = loaded();
+    e.set_tool(Tool::Text);
+    let mut rt = runtime(e);
+    click(&mut rt, "style-button");
+    click(&mut rt, "Label");
+    assert_eq!(rt.state.look, annot::Look::Label);
+    rt.state.popover = None;
+    rt.invalidate();
+    rt.frame(0.0);
+    press(&mut rt, [100.0, 100.0]);
+    rt.state.field = TextEdit::new("Boxed");
+    rt.state.commit_text();
+    assert_eq!(rt.state.doc.items[0].look, annot::Look::Label);
+    rt.invalidate();
+    rt.frame(0.0);
+    assert!(rt.find("text-box-0").is_some(), "the label draws its box");
+    click(&mut rt, "style-button");
+    click(&mut rt, "Card");
+    assert_eq!(
+        rt.state.doc.items[0].look,
+        annot::Look::Card,
+        "the selected text restyles"
+    );
+    rt.state.undo();
+    assert_eq!(rt.state.doc.items[0].look, annot::Look::Label);
+}
+
+#[test]
+fn an_arrow_is_bent_by_its_middle_handle() {
+    let mut rt = runtime(loaded());
+    drag(&mut rt, [100.0, 100.0], [300.0, 100.0]);
+    assert!(rt.find("handle-2").is_some(), "a new arrow shows its bend handle");
+    drag(&mut rt, [200.0, 100.0], [200.0, 160.0]);
+    let arrow = &rt.state.doc.items[0];
+    assert_eq!((arrow.a, arrow.b), ([100.0, 100.0], [300.0, 100.0]), "the ends stay");
+    assert!(annot::dist(arrow.midpoint(), [200.0, 160.0]) < 1.0, "{:?}", arrow.bend);
+    rt.state.undo();
+    assert_eq!(rt.state.doc.items[0].bend, None);
 }
 
 #[test]

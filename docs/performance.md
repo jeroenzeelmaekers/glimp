@@ -69,7 +69,7 @@ GLIMP_TRACE=1 GLIMP_AUTO=area,w1500,release,w1500,fullscreen target/release/glim
 
 | Step | Does |
 | --- | --- |
-| `area`, `region`, `window`, `fullscreen`, `scrolling`, `previous` | Start a capture |
+| `area`, `region`, `window`, `fullscreen`, `scrolling`, `previous`, `timed` | Start a capture |
 | `release`, `release-all` | Let go of a selection: a part of the main display, or all of it |
 | `cancel` | Dismiss the picker |
 | `confirm` | Return: starts a scrolling capture, and a second time ends it |

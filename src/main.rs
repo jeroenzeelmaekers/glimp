@@ -205,6 +205,7 @@ fn main() {
                             p.windows = vec![(1, [220.0, 150.0, 640.0, 420.0])];
                             p.over = Some(0);
                         }),
+                        ("countdown", |p| p.countdown = Some(3)),
                     ]),
                 Picker::new(rect),
             );
@@ -389,6 +390,7 @@ fn main() {
                             "fullscreen" => hub::start(Mode::Fullscreen),
                             "scrolling" => hub::start(Mode::Scrolling),
                             "previous" => hub::start(Mode::Previous),
+                            "timed" => hub::start(Mode::Timed),
                             "cancel" => hub::cancel_pick(),
                             "release" => hub::finish_pick([200.0, 150.0, 640.0, 420.0], Mode::Area),
                             "release-all" => hub::finish_pick(platform::screen::main_display_bounds(), Mode::Area),

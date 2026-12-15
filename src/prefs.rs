@@ -5,6 +5,7 @@ use crate::platform;
 pub const AREA_PADDINGS: [f32; 6] = [0.0, 4.0, 8.0, 16.0, 24.0, 32.0];
 
 pub const THUMBNAIL_CLOSE_AFTER: [u32; 5] = [0, 5, 10, 30, 60];
+pub const TIMER_DELAYS: [u32; 3] = [3, 5, 10];
 
 pub fn padding_label(points: f32) -> String {
     if points <= 0.0 {
@@ -34,6 +35,8 @@ pub struct Prefs {
     pub area_lock: String,
     pub last_area: Option<[f64; 4]>,
     pub shortcut_previous: String,
+    pub timer_delay: u32,
+    pub shortcut_timed: String,
 }
 
 impl Default for Prefs {
@@ -57,6 +60,8 @@ impl Default for Prefs {
             area_lock: "free".into(),
             last_area: None,
             shortcut_previous: String::new(),
+            timer_delay: 5,
+            shortcut_timed: String::new(),
         }
     }
 }
@@ -72,6 +77,7 @@ impl Prefs {
             Mode::Region => &self.shortcut_region,
             Mode::Scrolling => &self.shortcut_scrolling,
             Mode::Previous => &self.shortcut_previous,
+            Mode::Timed => &self.shortcut_timed,
         }
     }
 
@@ -84,6 +90,7 @@ impl Prefs {
             Mode::Region => &mut self.shortcut_region,
             Mode::Scrolling => &mut self.shortcut_scrolling,
             Mode::Previous => &mut self.shortcut_previous,
+            Mode::Timed => &mut self.shortcut_timed,
         }
     }
 
@@ -141,6 +148,8 @@ impl Prefs {
                 "area_lock" if !value.is_empty() => p.area_lock = value.into(),
                 "last_area" => p.last_area = parse_area(value),
                 "shortcut_previous" => p.shortcut_previous = value.into(),
+                "timer_delay" => p.timer_delay = value.parse::<u32>().map_or(5, |v| v.clamp(1, 60)),
+                "shortcut_timed" => p.shortcut_timed = value.into(),
                 _ => {}
             }
         }
@@ -149,7 +158,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\ntimer_delay = {}\nshortcut_timed = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -170,6 +179,8 @@ impl Prefs {
                 .map(|a| a.map(|v| v.to_string()).join(","))
                 .unwrap_or_default(),
             self.shortcut_previous,
+            self.timer_delay,
+            self.shortcut_timed,
         )
     }
 }
@@ -207,6 +218,8 @@ mod tests {
             area_lock: "16:9".into(),
             last_area: Some([-1440.0, 25.5, 640.0, 400.0]),
             shortcut_previous: "alt+p".into(),
+            timer_delay: 10,
+            shortcut_timed: "alt+t".into(),
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
     }
@@ -237,5 +250,12 @@ mod tests {
             Prefs::parse("last_area = 1,2,30,40").last_area,
             Some([1.0, 2.0, 30.0, 40.0])
         );
+    }
+
+    #[test]
+    fn the_timer_delay_is_kept_within_a_minute() {
+        assert_eq!(Prefs::parse("timer_delay = 0").timer_delay, 1);
+        assert_eq!(Prefs::parse("timer_delay = 600").timer_delay, 60);
+        assert_eq!(Prefs::parse("timer_delay = soon").timer_delay, 5);
     }
 }

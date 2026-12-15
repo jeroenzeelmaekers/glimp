@@ -406,9 +406,62 @@ fn scrolling_view(scroll: Scrolling, [x, y, w, h]: [f32; 4], (sw, sh): (f32, f32
         .child(scroll_bar(scroll, [x, y, w, h], (sw, sh), t))
 }
 
+const DIAL: f32 = 132.0;
+const DIAL_NUMBER: TextStyle = TextStyle::new(64.0, 600.0).lh(72.0).features("'tnum' 1");
+
+fn countdown_view(left: u32, (sw, sh): (f32, f32), t: &Theme) -> El {
+    let bar_h = metric::BAR_H;
+    let item_radius = metric::concentric(bar_h / 2.0, metric::BAR_INSET);
+    let (x, y) = ((sw - DIAL) / 2.0, (sh - DIAL) / 2.0);
+    let dial = surface(
+        el().key("countdown")
+            .role("timer")
+            .label(format!("Capturing in {left}"))
+            .absolute(x, y)
+            .size(DIAL, DIAL)
+            .center(),
+        DIAL / 2.0,
+        t,
+    )
+    .inert()
+    .child(text(format!("{left}")).font(DIAL_NUMBER).color(t.label));
+    let cancel = surface(
+        row()
+            .key("countdown-cancel-group")
+            .h(bar_h)
+            .px(metric::BAR_INSET)
+            .items_center(),
+        bar_h / 2.0,
+        t,
+    )
+    .hit()
+    .cursor(Cursor::Default)
+    .child(
+        ui::bar_slot("countdown-cancel", "Cancel (Escape)".into(), false, t)
+            .label("Cancel")
+            .w_fit()
+            .px(12.0)
+            .radius(item_radius)
+            .on_press(|_: &mut Picker| hub::cancel_pick())
+            .child(text("Cancel").font(type_::BODY).color(t.label)),
+    );
+    el().key("picker").w_full().h_full().child(dial).child(
+        row()
+            .key("countdown-bar")
+            .absolute(0.0, y + DIAL + BAR_OFFSET)
+            .w(sw)
+            .h(bar_h)
+            .justify_center()
+            .child(cancel),
+    )
+}
+
 pub fn view(s: &Picker, cx: &mut Cx<Picker>) -> El {
     let (sw, sh) = cx.window_size();
     let t = Theme::of(cx);
+    if let Some(left) = s.countdown {
+        return countdown_view(left, (sw, sh), &t);
+    }
     if let (Some(scroll), Some(sel)) = (s.scroll, s.sel) {
         return scrolling_view(scroll, s.padded(sel), (sw, sh), &t);
     }

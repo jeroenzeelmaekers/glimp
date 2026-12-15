@@ -609,3 +609,17 @@ fn locks_round_trip_through_their_ids_and_refit_the_selection() {
     p.set_lock(Lock::Ratio(4.0, 3.0));
     assert_eq!(p.sel, Some([100.0, 100.0, 400.0, 300.0]));
 }
+
+#[test]
+fn a_countdown_shows_the_seconds_left_and_lets_clicks_through() {
+    let mut rt = runtime();
+    rt.update(|p, _| p.countdown = Some(3));
+    rt.frame(0.0);
+    assert!(rt.find("countdown").is_some(), "the seconds left are shown");
+    let (x, y) = rt.find("countdown-cancel").expect("with a way to cancel");
+    assert!(y > 300.0 && (0.0..=800.0).contains(&x), "below the dial");
+    drag(&mut rt, (100.0, 100.0), (300.0, 250.0));
+    assert_eq!(rt.state.sel, None, "a drag doesn't start a selection");
+    rt.state.reset();
+    assert_eq!(rt.state.countdown, None, "ending it clears the countdown");
+}
