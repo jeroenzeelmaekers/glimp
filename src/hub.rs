@@ -713,6 +713,12 @@ pub fn quick_emptied() {
     }
 }
 
+pub fn pin(shot: Shot) {
+    if let Some(hub) = get() {
+        hub.root.update(move |_, _| crate::surfaces::pin::open(shot));
+    }
+}
+
 pub fn open_editor(shot: Shot) {
     open_editor_titled(shot, format!("Capture {}", platform::clock_time()));
 }

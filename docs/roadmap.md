@@ -22,7 +22,7 @@ permission beyond Screen Recording and Accessibility.
 - [ ] **Precision picker**: a magnifier and crosshair at the pointer, and a frozen screen while
   selecting, for menus, hover states and moving content.
   ([#11](https://github.com/jeroenzeelmaekers/glimp/issues/11))
-- [ ] **Pin a screenshot**: keep a capture floating above other windows, with resize, opacity and a
+- [x] **Pin a screenshot**: keep a capture floating above other windows, with resize, opacity and a
   lock mode that lets clicks through to the app underneath.
   ([#12](https://github.com/jeroenzeelmaekers/glimp/issues/12))
 - [ ] **Capture history**: reopen recent captures, with their annotations still editable. Needs a

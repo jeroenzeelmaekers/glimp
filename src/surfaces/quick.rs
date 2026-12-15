@@ -270,6 +270,15 @@ fn edit(s: &mut Quick, id: u64) {
     }
 }
 
+fn pin(s: &mut Quick, id: u64) {
+    let Some(item) = s.take(id) else { return };
+    discard(&item);
+    let _ = rune::task::spawn("glimp.pin", move || match item.into_shot() {
+        Ok(shot) => hub::pin(shot),
+        Err(err) => hub::toast_error(format!("Couldn't pin the capture: {err}")),
+    });
+}
+
 fn close(s: &mut Quick, id: u64) {
     if let Some(item) = s.take(id) {
         discard(&item);
@@ -461,6 +470,10 @@ fn card(item: &Item, t: &Theme) -> El {
                         edit(s, id)
                     })
                     .absolute(w - CORNER_INSET - metric::HIT, CORNER_INSET),
+                )
+                .child(
+                    corner(format!("pin-{id}"), "Pin", &icons::PIN, &c, move |s| pin(s, id))
+                        .absolute(w - CORNER_INSET - metric::HIT, h - CORNER_INSET - metric::HIT),
                 ),
         );
     }

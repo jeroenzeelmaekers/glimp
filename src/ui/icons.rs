@@ -52,4 +52,5 @@ icons! {
     ROTATE_LEFT = stroke!(r#"<path d="M5 12a7 7 0 1 0 2.05-4.95M5 4v4h4"/>"#);
     FLIP_H = stroke!(r#"<path d="M12 3.5v17M9 6.5L4 17h5zM15 6.5L20 17h-5z"/>"#);
     FLIP_V = stroke!(r#"<path d="M3.5 12h17M6.5 9L17 4v5zM6.5 15L17 20v-5z"/>"#);
+    LOCK = stroke!(r#"<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>"#);
 }

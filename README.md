@@ -52,6 +52,10 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   stays until closed, or closes on its own after a time set in **Settings › General**, but
   not while the pointer is on it.
   Drag it against the screen edge to dismiss it.
+- **Pin**: the pin on a thumbnail keeps the capture floating above other windows. Drag it to
+  move it and pull its edges to resize it; on hover, the droplet steps its opacity (100, 75, 50,
+  25 %), the lock lets clicks through to the app underneath, and <kbd>Esc</kbd> or the cross
+  closes it. **Unlock Pinned Captures** and **Close Pinned Captures** are in the menu bar.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
   opens any image file (`--open`, or **Open With** in Finder). Rectangles and ellipses can be
@@ -65,7 +69,7 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   is a prefix before the date and time, or a template built from `{date}`, `{time}`, `{app}`
   (the app in front) and `{counter}` (the first number not yet in the save folder).
 
-Not built yet: screen recording, pinning a screenshot, a magnifier in the picker, capture
+Not built yet: screen recording, a magnifier in the picker, capture
 history, cloud upload, notarization and an Intel build.
 
 ## Install

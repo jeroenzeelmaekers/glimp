@@ -100,7 +100,7 @@ when the design changes.
 | `src/capture/` | The capture `Mode`; `shot.rs`, the captured image; `file.rs`, encoding, naming and writing it; `watch.rs`, the live look at the displays while an area is picked; `scroll.rs`, joining the frames of a scrolling capture into one image |
 | `src/picker/` | The area and window picker overlay: its state and gestures (`mod.rs`), `geometry.rs`, `view.rs`, and `snap.rs`, its snapping to edges |
 | `src/editor/` | The editor: its state and commands (`mod.rs`), `stage.rs`, `gestures.rs`, `toolbar.rs`, `demo.rs`; `annot.rs`, the annotation model and geometry; `transform.rs`, rotating, flipping and resizing; `redact.rs`, finding text and sensitive strings to cover; `typeset.rs`, measuring and drawing text with CoreText; `render.rs`, full-resolution export with CoreGraphics |
-| `src/surfaces/` | `tray.rs`, the menu bar item; `quick.rs`, the floating thumbnail; `toast.rs`, the confirmation toast |
+| `src/surfaces/` | `tray.rs`, the menu bar item; `quick.rs`, the floating thumbnail; `pin.rs`, a capture pinned above other windows; `toast.rs`, the confirmation toast |
 | `src/ui/` | Controls; `theme.rs`, HIG colours, type and metrics; `icons.rs` |
 | `src/diag/` | `trace.rs`, `GLIMP_TRACE` timing marks; `bench.rs`, `--bench` |
 
