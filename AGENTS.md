@@ -4,7 +4,8 @@ The engineering contract for Glimp. `README.md` describes what users see; `docs/
 
 ## Verification
 
-- Run `scripts/check` before merging and say so in the PR; CI runs the same script on every PR and push to `main`.
+- Run `scripts/check` before merging and say so in the PR; CI runs its steps as parallel jobs. Name steps to run a
+  slice (`scripts/check clippy test`); add a new check as a step there, never only in `ci.yml`.
 - The toolchain is pinned once, in `rust-toolchain.toml`; the `flake.nix` dev shell (loaded by direnv) and rustup both
   read it. Run cargo inside that shell (`nix develop -c …` when direnv hasn't loaded it), not with a global cargo.
 - The dev shell links with Xcode's `/usr/bin/clang`, not Nix's clang: a binary linked against `/nix/store` won't run

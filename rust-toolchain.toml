@@ -1,5 +1,3 @@
-# The toolchain Rune is pinned to. rustup installs it on first use; CI and the release
-# workflow read it from here.
 [toolchain]
 channel = "1.99.1"
 components = ["clippy", "rustfmt"]

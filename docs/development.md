@@ -19,13 +19,19 @@ The first build compiles Rune and takes about six minutes; later builds take sec
 ## Checks
 
 ```sh
-scripts/check        # fmt, file sizes, clippy, tests, the export path, cargo-audit, whitespace
+scripts/check                  # fmt, size, clippy, test (with the export path), audit, diff
+scripts/check clippy test      # only the steps named
 ```
 
-Run it before merging; CI runs the same script on every pull request and push to `main`.
-Outside the Nix shell, the audit is skipped when `cargo-audit` isn't installed
-(`cargo install cargo-audit`). Formatting follows `rustfmt.toml`, and `scripts/file-size.sh`
-warns when a Rust file passes 800 non-test lines and fails it past 1,500.
+Run it before merging. Outside the Nix shell, the audit is skipped when `cargo-audit` isn't
+installed (`cargo install cargo-audit`). Formatting follows `rustfmt.toml`, and
+`scripts/file-size.sh` warns when a Rust file passes 800 non-test lines and fails it past 1,500.
+
+CI runs the same steps on every pull request and push to `main`, skipping changes that only
+touch docs. They run as three parallel jobs: fmt, size and audit on Linux, with clippy and the
+tests each on macOS. CI sets `GLIMP_CHECK_PROFILE=ci`, which builds with `[profile.ci]` from
+`Cargo.toml`: no optimization and no debug info, so a cold build is quicker. The tests take
+seconds either way.
 
 ## Running
 

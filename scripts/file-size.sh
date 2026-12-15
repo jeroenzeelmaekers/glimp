@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Checks Rust file sizes. Counts non-test lines per tracked .rs file
-# (inline #[cfg(test)] items are excluded; test-only files are measured separately).
-#   warn  > 800 non-test lines       error > 1500 non-test lines unless listed in
-#   warn  > 1000 lines in a test file or inline test module   scripts/file-size-exceptions.txt ("<path> <ceiling>")
-# Usage: scripts/file-size.sh [--warn-only] [--update-exceptions [--allow-raise]]
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -43,7 +38,7 @@ measure() {
         prod++; next
       }
       test++; cur++
-      if (st == 1) {                      # attribute seen, find the item head
+      if (st == 1) {
         if ($0 ~ /^[ \t]*#\[/) next
         d = braces($0)
         if (d > 0 || $0 ~ /\{/) { depth = d; st = (depth > 0) ? 2 : 0 }

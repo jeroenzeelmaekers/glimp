@@ -33,10 +33,12 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Install Rust
-        run: rustup toolchain install # the channel in rust-toolchain.toml
+        run: rustup toolchain install
 
       - name: Test
-        run: cargo test --locked
+        run: scripts/check test
+        env:
+          GLIMP_CHECK_PROFILE: ci
 
       - name: Import the signing certificate
         env:
