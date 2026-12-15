@@ -23,7 +23,7 @@ const ITEMS: [(&str, &str, &str); 7] = [
     ("fullscreen", "Capture Fullscreen", "display"),
     ("scrolling", "Capture Scrolling", "arrow.up.and.down.square"),
     ("settings", "Settings…", "gear"),
-    ("quit", "Quit Glimp", "xmark.interface.window"),
+    ("quit", "Quit Glimp", "xmark.rectangle"),
 ];
 
 fn symbol(title: &str) -> Option<&'static str> {
