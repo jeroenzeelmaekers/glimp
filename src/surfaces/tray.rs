@@ -25,6 +25,8 @@ const ITEMS: [(&str, &str, &str); 13] = [
     ("settings", "Settings…", "gear"),
     ("quit", "Quit Glimp", "xmark.rectangle"),
     ("restore", "Restore Thumbnail", "arrow.uturn.backward.square"),
+    ("unlock-pins", "Unlock Pinned Captures", "lock.open"),
+    ("close-pins", "Close Pinned Captures", "pin.slash"),
     ("previous", "Capture Previous Area", "arrow.counterclockwise.square"),
     ("timed", "Capture with Timer", "timer"),
     ("clipboard", "Open Clipboard Image", "doc.on.clipboard"),
@@ -65,6 +67,8 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         TrayItem::Separator,
         item("clipboard", &prefs.shortcut_clipboard),
         item("restore", ""),
+        item("unlock-pins", ""),
+        item("close-pins", ""),
         TrayItem::Separator,
         item("settings", "cmd+,"),
         TrayItem::Separator,
@@ -102,6 +106,8 @@ pub fn install(prefs: &Prefs) {
                 "quit" => hub::quit(),
                 "clipboard" => hub::open_clipboard(),
                 "restore" => crate::surfaces::quick::restore(),
+                "unlock-pins" => crate::surfaces::pin::unlock_all(),
+                "close-pins" => crate::surfaces::pin::close_all(),
                 _ => {}
             }
         }
