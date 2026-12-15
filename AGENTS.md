@@ -13,6 +13,8 @@ The engineering contract for Glimp. `README.md` describes what users see; `docs/
 - Snapshot interface changes before and after ([docs/development.md › Headless
   snapshots](docs/development.md#headless-snapshots)).
 - Code shape: when a Rust file nears 800 non-test lines, split a module out (`scripts/file-size.sh` fails it at 1,500).
+- Write code, scripts, workflows and config comment-free: carry the reason in names, tests or `docs/`. The Claude
+  hook `.claude/hooks/strip_comments.py` removes whole-line comments Claude adds.
 
 ## Architecture
 
@@ -31,6 +33,15 @@ The engineering contract for Glimp. `README.md` describes what users see; `docs/
 - Captures stay on the machine: Glimp has no network access and no telemetry. Images are written only to the user's
   save folder, the clipboard, a drag destination, or `~/Library/Caches/Glimp`.
 - The only permissions are Screen Recording, and Accessibility for Auto-Scroll. Glimp uses public APIs only.
+
+## Commits and pull requests
+
+- Commit subjects and PR titles are Conventional Commits: `type(scope): summary`, at most 72 characters, lower
+  case, imperative, no full stop. The scope is the module the change is in (`editor`, `picker`, `platform`, …), or
+  none when it spans several. `scripts/commit-title` is the rule; the Claude hook and `.github/workflows/pr.yml` run it.
+- `main` is protected and squash-merged, so the PR title becomes the commit on `main`. Branch as `type/short-topic`.
+- Write the body from `.github/pull_request_template.md` and tick only what was done. The type label is applied by
+  `pr.yml`; add `accessibility` yourself when it applies.
 
 ## Docs and releases
 
