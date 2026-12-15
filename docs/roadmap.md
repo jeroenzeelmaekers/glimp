@@ -27,7 +27,7 @@ permission beyond Screen Recording and Accessibility.
   ([#12](https://github.com/jeroenzeelmaekers/glimp/issues/12))
 - [ ] **Capture history**: reopen recent captures, with their annotations still editable. Needs a
   retention setting. ([#13](https://github.com/jeroenzeelmaekers/glimp/issues/13))
-- [ ] **Self-timer**: capture after a delay.
+- [x] **Self-timer**: capture after a delay.
   ([#14](https://github.com/jeroenzeelmaekers/glimp/issues/14))
 - [ ] **Retake last selection**: capture the same region again, and lock a region to a fixed size or
   aspect ratio. ([#15](https://github.com/jeroenzeelmaekers/glimp/issues/15))

@@ -10,15 +10,17 @@ pub enum Mode {
     Window,
     Fullscreen,
     Scrolling,
+    Timed,
 }
 
 impl Mode {
-    pub const SHORTCUT_ORDER: [Mode; 5] = [
+    pub const SHORTCUT_ORDER: [Mode; 6] = [
         Mode::Area,
         Mode::Region,
         Mode::Window,
         Mode::Fullscreen,
         Mode::Scrolling,
+        Mode::Timed,
     ];
 
     pub fn title(self) -> &'static str {
@@ -28,6 +30,7 @@ impl Mode {
             Mode::Window => "Capture window",
             Mode::Fullscreen => "Capture fullscreen",
             Mode::Scrolling => "Capture scrolling",
+            Mode::Timed => "Capture with timer",
         }
     }
 }

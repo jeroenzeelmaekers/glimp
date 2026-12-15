@@ -16,7 +16,7 @@ fn glyph() -> TrayIcon {
     }
 }
 
-const ITEMS: [(&str, &str, &str); 7] = [
+const ITEMS: [(&str, &str, &str); 8] = [
     ("area", "Capture Area", "plus.viewfinder"),
     ("region", "Capture Region", "rectangle.dashed"),
     ("window", "Capture Window", "macwindow"),
@@ -24,6 +24,7 @@ const ITEMS: [(&str, &str, &str); 7] = [
     ("scrolling", "Capture Scrolling", "arrow.up.and.down.square"),
     ("settings", "Settings…", "gear"),
     ("quit", "Quit Glimp", "xmark.rectangle"),
+    ("timed", "Capture with Timer", "timer"),
 ];
 
 fn symbol(title: &str) -> Option<&'static str> {
@@ -52,6 +53,7 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         item("window", &prefs.shortcut_window),
         item("fullscreen", &prefs.shortcut_fullscreen),
         item("scrolling", &prefs.shortcut_scrolling),
+        item("timed", &prefs.shortcut_timed),
         TrayItem::Separator,
         item("settings", "cmd+,"),
         TrayItem::Separator,
@@ -81,6 +83,7 @@ pub fn install(prefs: &Prefs) {
                 "fullscreen" => hub::start(Mode::Fullscreen),
                 "region" => hub::start(Mode::Region),
                 "scrolling" => hub::start(Mode::Scrolling),
+                "timed" => hub::start(Mode::Timed),
                 "settings" => hub::open_settings(),
                 "quit" => hub::quit(),
                 _ => {}
