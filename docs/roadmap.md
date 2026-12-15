@@ -67,7 +67,7 @@ permission beyond Screen Recording and Accessibility.
 
 - [x] File name template with date, app name and counter
   ([#28](https://github.com/jeroenzeelmaekers/glimp/issues/28))
-- [ ] Capture from the command line (`--capture area`) and a URL scheme
+- [x] Capture from the command line (`--capture area`) and a URL scheme
   ([#29](https://github.com/jeroenzeelmaekers/glimp/issues/29))
 - [x] Global shortcut to open the clipboard image in the editor
   ([#30](https://github.com/jeroenzeelmaekers/glimp/issues/30))
