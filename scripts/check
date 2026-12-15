@@ -19,7 +19,7 @@ for s in "${steps[@]}"; do
       step audit
       if cargo audit --version >/dev/null 2>&1; then cargo audit; else echo "cargo-audit isn't installed here; skipped (CI runs it)"; fi
       ;;
-    diff) step diff; git diff --check ;;
+    diff) step diff; git diff --check "$(git hash-object -t tree /dev/null)" ;;
     *) echo "unknown step: $s (fmt, size, clippy, test, audit, diff)" >&2; exit 2 ;;
   esac
 done
