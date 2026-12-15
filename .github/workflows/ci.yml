@@ -21,7 +21,7 @@ env:
 
 jobs:
   lint:
-    name: fmt, file size, audit
+    name: fmt, file size, audit, diff
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,7 +32,7 @@ jobs:
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02
         with:
           tool: cargo-audit
-      - run: scripts/check fmt size audit
+      - run: scripts/check fmt size audit diff
 
   clippy:
     runs-on: macos-26
