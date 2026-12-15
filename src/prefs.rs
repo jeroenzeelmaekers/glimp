@@ -28,6 +28,9 @@ pub struct Prefs {
     pub shortcut_region: String,
     pub shortcut_scrolling: String,
     pub settings_pane: String,
+    pub area_lock: String,
+    pub last_area: Option<[f64; 4]>,
+    pub shortcut_previous: String,
 }
 
 impl Default for Prefs {
@@ -47,6 +50,9 @@ impl Default for Prefs {
             shortcut_region: "ctrl+shift+2".into(),
             shortcut_scrolling: "ctrl+shift+6".into(),
             settings_pane: "general".into(),
+            area_lock: "free".into(),
+            last_area: None,
+            shortcut_previous: String::new(),
         }
     }
 }
@@ -61,6 +67,7 @@ impl Prefs {
             Mode::Fullscreen => &self.shortcut_fullscreen,
             Mode::Region => &self.shortcut_region,
             Mode::Scrolling => &self.shortcut_scrolling,
+            Mode::Previous => &self.shortcut_previous,
         }
     }
 
@@ -72,6 +79,7 @@ impl Prefs {
             Mode::Fullscreen => &mut self.shortcut_fullscreen,
             Mode::Region => &mut self.shortcut_region,
             Mode::Scrolling => &mut self.shortcut_scrolling,
+            Mode::Previous => &mut self.shortcut_previous,
         }
     }
 
@@ -125,6 +133,9 @@ impl Prefs {
                 "shortcut_region" => p.shortcut_region = value.into(),
                 "shortcut_scrolling" => p.shortcut_scrolling = value.into(),
                 "settings_pane" if !value.is_empty() => p.settings_pane = value.into(),
+                "area_lock" if !value.is_empty() => p.area_lock = value.into(),
+                "last_area" => p.last_area = parse_area(value),
+                "shortcut_previous" => p.shortcut_previous = value.into(),
                 _ => {}
             }
         }
@@ -133,7 +144,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -148,7 +159,20 @@ impl Prefs {
             self.shortcut_region,
             self.shortcut_scrolling,
             self.settings_pane,
+            self.area_lock,
+            self.last_area
+                .map(|a| a.map(|v| v.to_string()).join(","))
+                .unwrap_or_default(),
+            self.shortcut_previous,
         )
+    }
+}
+
+fn parse_area(value: &str) -> Option<[f64; 4]> {
+    let n: Vec<f64> = value.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+    match n.as_slice() {
+        &[x, y, w, h] if [x, y, w, h].iter().all(|v| v.is_finite()) && w >= 1.0 && h >= 1.0 => Some([x, y, w, h]),
+        _ => None,
     }
 }
 
@@ -173,6 +197,9 @@ mod tests {
             shortcut_region: "alt+r".into(),
             shortcut_scrolling: "alt+s".into(),
             settings_pane: "shortcuts".into(),
+            area_lock: "16:9".into(),
+            last_area: Some([-1440.0, 25.5, 640.0, 400.0]),
+            shortcut_previous: "alt+p".into(),
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
     }
@@ -182,5 +209,15 @@ mod tests {
         let p = Prefs::parse("nonsense\nfuture_key = 3\ncopy_after_capture = false\n = \n");
         assert!(!p.copy_after_capture);
         assert_eq!(p.file_prefix, "Glimp", "defaults fill the rest");
+    }
+
+    #[test]
+    fn a_broken_previous_area_is_forgotten() {
+        assert_eq!(Prefs::parse("last_area = 1,2,3").last_area, None);
+        assert_eq!(Prefs::parse("last_area = 1,2,0,4").last_area, None);
+        assert_eq!(
+            Prefs::parse("last_area = 1,2,30,40").last_area,
+            Some([1.0, 2.0, 30.0, 40.0])
+        );
     }
 }

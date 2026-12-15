@@ -79,7 +79,7 @@ pub struct Root {
     pub prefs: Prefs,
     pub permission: bool,
     pub pane: Pane,
-    pub recorders: [ShortcutRecorderState; 5],
+    pub recorders: [ShortcutRecorderState; Mode::SHORTCUT_ORDER.len()],
     pub prefix: TextEdit,
     pub focused: bool,
 }
