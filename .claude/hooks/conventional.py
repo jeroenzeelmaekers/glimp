@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 
+START = r"(?:^|&&|\|\||;|\n|\(|\bthen|\bdo)\s*"
 QUOTED = r"""(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s"']+))"""
 
 
@@ -20,13 +21,13 @@ def subject(message):
 
 def titles(command):
     found = []
-    for pr in re.finditer(r"\bgh\s+pr\s+(create|edit)\b(.*)", command, re.S):
+    for pr in re.finditer(START + r"gh\s+pr\s+(create|edit)\b(.*)", command, re.S):
         title = re.search(r"(?:^|\s)(?:--title|-t)(?:\s+|=)" + QUOTED, pr.group(2))
         if title:
             found.append(("PR title", quoted(title)))
         elif pr.group(1) == "create":
             found.append(("PR title", None))
-    for commit in re.finditer(r"\bgit\s+commit\b(.*)", command, re.S):
+    for commit in re.finditer(START + r"git\s+commit\b(.*)", command, re.S):
         message = re.search(r"(?:^|\s)(?:-[a-zA-Z]*m|--message)(?:\s+|=)?" + QUOTED, commit.group(1))
         if message:
             found.append(("commit message", subject(quoted(message))))
