@@ -190,11 +190,12 @@ Click **Annotate** on a thumbnail to open it in the editor.
 
 ## Command line
 
-The app binary takes a few flags, for opening an image and checking capture without the menu
-bar:
+The app binary takes a few flags, for starting a capture, opening an image and checking capture
+without the menu bar:
 
 | Flag | Does |
 | --- | --- |
+| `--capture <mode>` | Start a capture: `area`, `region`, `window`, `fullscreen`, `scrolling`, `timed` or `previous` (the last area again). When Glimp is already running, the running app takes it |
 | `--open <image>` | Open an image file in the editor |
 | `--self-test [out.png]` | Check the Screen Recording permission, capture a corner of the screen and the front window, and write the first to `out.png` |
 | `--bench [image]` | Time each step of the capture pipeline, on a real capture or on an image ([Performance](docs/performance.md)) |
@@ -203,6 +204,17 @@ bar:
 From a source checkout, pass them after `--`, as in `cargo run -- --open shot.png`. Debug-only
 flags (`--settings`, `--snap`, `--scene`) and the `GLIMP_*` environment variables are in
 [Development](docs/development.md#running) and [Performance](docs/performance.md).
+
+Other apps and scripts can start a capture with a `glimp://capture/<mode>` link, with the same
+modes:
+
+```sh
+open glimp://capture/area
+/Applications/Glimp.app/Contents/MacOS/glimp --capture window
+```
+
+The link works once Glimp is installed as an app (`./scripts/install.sh`), which registers the
+`glimp` scheme; a link Glimp doesn't know shows an error and does nothing.
 
 ## Files
 

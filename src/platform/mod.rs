@@ -4,6 +4,7 @@ pub mod appearance;
 pub mod apps;
 mod ffi;
 pub mod image;
+pub mod launch;
 pub mod paths;
 pub mod permission;
 pub mod pointer;
