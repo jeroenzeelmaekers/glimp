@@ -50,6 +50,7 @@ pub struct Prefs {
     pub window_backdrop: bool,
     pub window_backdrop_preset: usize,
     pub window_padding: f32,
+    pub hide_desktop_icons: bool,
 }
 
 impl Default for Prefs {
@@ -86,6 +87,7 @@ impl Default for Prefs {
             window_backdrop: false,
             window_backdrop_preset: 0,
             window_padding: WINDOW_PADDINGS[1],
+            hide_desktop_icons: false,
         }
     }
 }
@@ -191,6 +193,7 @@ impl Prefs {
                 "window_backdrop" => p.window_backdrop = flag(),
                 "window_backdrop_preset" => p.window_backdrop_preset = value.parse::<usize>().map_or(0, |v| v.min(64)),
                 "window_padding" => p.window_padding = window_padding(value),
+                "hide_desktop_icons" => p.hide_desktop_icons = flag(),
                 _ => {}
             }
         }
@@ -199,7 +202,7 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\nmagnifier = {}\ncrosshair = {}\nfreeze_screen = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_clipboard = {}\nshortcut_text = {}\nshortcut_colour = {}\nshortcut_ruler = {}\n",
+            "save_dir = {}\nfile_prefix = {}\nformat = {}\ncopy_after_capture = {}\nsave_after_capture = {}\nshow_quick_access = {}\nsnap_area = {}\narea_padding = {}\nshortcut_area = {}\nshortcut_window = {}\nshortcut_fullscreen = {}\nshortcut_region = {}\nshortcut_scrolling = {}\nsettings_pane = {}\nthumbnail_close_after = {}\nmagnifier = {}\ncrosshair = {}\nfreeze_screen = {}\narea_lock = {}\nlast_area = {}\nshortcut_previous = {}\ntimer_delay = {}\nshortcut_timed = {}\nshortcut_clipboard = {}\nshortcut_text = {}\nshortcut_colour = {}\nshortcut_ruler = {}\nhide_desktop_icons = {}\n",
             self.save_dir.display(),
             self.file_prefix,
             self.format.id(),
@@ -229,6 +232,7 @@ impl Prefs {
             self.shortcut_text,
             self.shortcut_colour,
             self.shortcut_ruler,
+            self.hide_desktop_icons,
         ) + &format!(
             "window_shadow = {}\nwindow_backdrop = {}\nwindow_backdrop_preset = {}\nwindow_padding = {}\n",
             self.window_shadow, self.window_backdrop, self.window_backdrop_preset, self.window_padding,
@@ -295,6 +299,7 @@ mod tests {
             window_backdrop: true,
             window_backdrop_preset: 3,
             window_padding: 80.0,
+            hide_desktop_icons: true,
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
     }

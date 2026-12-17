@@ -46,6 +46,9 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Precision**: a magnifier and a crosshair at the pointer, and a frozen screen while picking
   an area or region, so menus, hover states and moving content hold still. Each is turned on
   in **Settings › General › Precision**.
+- **Hide desktop icons**: captures leave out the icons and files on the desktop and show the
+  wallpaper behind them, without touching the desktop itself. Turn it on in
+  **Settings › General › Desktop**.
 - **Previous area**: **Capture Previous Area** captures the same part of the screen as the last
   area or region, at once.
 - **Aspect ratio and fixed size**: while adjusting a region, the **Aspect ratio** menu in its

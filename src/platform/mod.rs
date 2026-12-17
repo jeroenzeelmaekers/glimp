@@ -2,6 +2,7 @@
 
 pub mod appearance;
 pub mod apps;
+pub mod desktop;
 mod ffi;
 pub mod image;
 pub mod launch;

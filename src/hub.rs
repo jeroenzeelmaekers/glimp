@@ -183,6 +183,7 @@ pub fn start(mode: Mode) {
         cancel_pick();
     }
     TIMER.store(0, Ordering::Relaxed);
+    platform::desktop::hide_icons(prefs().hide_desktop_icons);
     match mode {
         Mode::Fullscreen => {
             let point = platform::pointer::pointer_location();

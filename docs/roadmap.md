@@ -42,7 +42,7 @@ permission beyond Screen Recording and Accessibility.
   ([#17](https://github.com/jeroenzeelmaekers/glimp/issues/17))
 - [x] Window capture options: transparent background with a shadow toggle, or a padded backdrop
   ([#18](https://github.com/jeroenzeelmaekers/glimp/issues/18))
-- [ ] Hide desktop icons during a capture
+- [x] Hide desktop icons during a capture
   ([#19](https://github.com/jeroenzeelmaekers/glimp/issues/19))
 
 ### Editor
