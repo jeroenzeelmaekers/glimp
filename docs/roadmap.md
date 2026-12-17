@@ -40,7 +40,7 @@ permission beyond Screen Recording and Accessibility.
   ([#16](https://github.com/jeroenzeelmaekers/glimp/issues/16))
 - [x] Screen ruler: measure the distance between elements and stamp it on the image
   ([#17](https://github.com/jeroenzeelmaekers/glimp/issues/17))
-- [ ] Window capture options: transparent background with a shadow toggle, or a padded backdrop
+- [x] Window capture options: transparent background with a shadow toggle, or a padded backdrop
   ([#18](https://github.com/jeroenzeelmaekers/glimp/issues/18))
 - [ ] Hide desktop icons during a capture
   ([#19](https://github.com/jeroenzeelmaekers/glimp/issues/19))

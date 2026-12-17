@@ -36,6 +36,9 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   and lines inside apps; hold <kbd>⌘</kbd> to place freely.
 - **Window**: click the window to capture. While picking an area or region, <kbd>Space</kbd>
   switches to picking a window and back.
+  The window comes on a transparent background with its rounded corners clear, with or without
+  its shadow, or on a gradient backdrop padded by 24, 48 or 80 pt, ready to share without the
+  editor. Choose in **Settings › General › Window**.
 - **Fullscreen**: the display under the pointer.
 - **Scrolling**: pick a region, press **Start**, scroll, press **Done**. **Auto-Scroll**
   (<kbd>Space</kbd>) does the scrolling for you and stops where the content ends; it needs
@@ -80,7 +83,8 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
 - **Redaction**: pixelate and blur can cover only the text in an area (**Style › Text Only**),
   and one action finds emails, keys, tokens and card numbers and covers them all. Text is read
   on the Mac with Vision.
-- **Settings**: what happens after a capture, snapping and padding, the save folder, the format
+- **Settings**: what happens after a capture, snapping and padding, the window shadow and
+  backdrop, the save folder, the format
   (PNG, JPEG, HEIC, WebP or AVIF), the file name and recordable global shortcuts. The file name
   is a prefix before the date and time, or a template built from `{date}`, `{time}`, `{app}`
   (the app in front) and `{counter}` (the first number not yet in the save folder).

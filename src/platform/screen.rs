@@ -282,7 +282,7 @@ fn each_window_on_screen(mut f: impl FnMut(u32, i64, i64, f64, CGRect)) {
     }
 }
 
-pub fn capture_window(id: u32) -> Result<Shot, String> {
+pub fn capture_window(id: u32, shadow: bool) -> Result<Shot, String> {
     let find = |content: &SCShareableContent| {
         unsafe { content.windows() }
             .iter()
@@ -300,6 +300,8 @@ pub fn capture_window(id: u32) -> Result<Shot, String> {
         config.setWidth((size.width * scale).round().max(1.0) as usize);
         config.setHeight((size.height * scale).round().max(1.0) as usize);
         config.setShowsCursor(false);
+        config.setIgnoreShadowsSingleWindow(!shadow);
+        config.setShouldBeOpaque(false);
         config.setCaptureResolution(SCCaptureResolutionType::Best);
         in_srgb(&config);
         config

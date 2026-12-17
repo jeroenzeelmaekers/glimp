@@ -15,6 +15,8 @@ use crate::settings::Root;
 use crate::surfaces::quick::{Item, Quick};
 use crate::surfaces::toast::{self, Toast};
 
+pub mod window;
+
 pub struct Hub {
     pub root: AppHandle<Root>,
     pub editor: AppHandle<Editor>,
@@ -468,7 +470,8 @@ pub fn toggle_window_mode() {
 
 pub fn finish_window(id: u32) {
     cancel_pick();
-    worker("glimp.capture", move || match platform::screen::capture_window(id) {
+    let look = window::Look::from(&prefs());
+    worker("glimp.capture", move || match look.capture(id) {
         Ok(shot) => deliver(shot),
         Err(err) => capture_failed(format!("Couldn't capture the window: {err}")),
     });

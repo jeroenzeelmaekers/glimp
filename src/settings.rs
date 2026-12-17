@@ -11,6 +11,8 @@ use crate::ui::theme::{Theme, metric, type_};
 use crate::ui::{self, icons};
 use crate::{hub, platform};
 
+mod window;
+
 pub const SIDEBAR_W: f32 = 200.0;
 const ROW_H: f32 = 32.0;
 const ROW_INSET: f32 = 10.0;
@@ -310,6 +312,7 @@ fn general(s: &Root, t: &Theme) -> El {
                 t,
             )),
     )
+    .child(window::window_capture(p, t))
     .child(precision(p, t))
     .child(self_timer(p, t))
 }
