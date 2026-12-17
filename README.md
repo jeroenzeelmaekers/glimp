@@ -4,7 +4,7 @@
 
 <h1 align="center">Glimp</h1>
 
-<p align="center">A menu bar screenshot tool for macOS, written in Rust on <a href="https://github.com/anomalyco/rune">Rune</a>.</p>
+<p align="center">A menu bar screenshot tool for macOS, written in Rust.</p>
 
 <p align="center">
   <a href="#install">Install</a> ·
@@ -17,7 +17,7 @@
 Glimp captures an area, a window, a whole display or a scrolling page, and shows the result as
 a floating thumbnail you can copy, save, drag into another app or annotate.
 
-Rune draws the interface on the GPU; everything else is the system's own: `NSStatusItem`,
+The interface is drawn on the GPU; everything else is the system's own: `NSStatusItem`,
 non-activating `NSPanel` overlays, Liquid Glass toolbars, ScreenCaptureKit for capture, and
 CoreGraphics and CoreText for export. Colours are AppKit's dynamic system colours, and Reduce
 Transparency, Increase Contrast and Reduce Motion are honoured.

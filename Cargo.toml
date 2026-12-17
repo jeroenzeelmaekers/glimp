@@ -2,7 +2,7 @@
 name = "glimp"
 version = "0.1.0"
 edition = "2024"
-description = "A native macOS menu bar screenshot tool built with Rust and Rune"
+description = "A native macOS menu bar screenshot tool built with Rust"
 license = "MIT"
 repository = "https://github.com/jeroenzeelmaekers/glimp"
 publish = false
