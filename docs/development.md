@@ -93,10 +93,10 @@ when the design changes.
 | Path | What it holds |
 | --- | --- |
 | `src/main.rs` | Start-up: the windows, overlays, shortcuts and menu bar item |
-| `src/hub.rs` | Runs a capture from the shortcut to the thumbnail |
+| `src/hub.rs` | Runs a capture from the shortcut to the thumbnail; `hub/window.rs`, a window capture's shadow and backdrop |
 | `src/automation.rs` | `--capture` and `glimp://capture/<mode>` links |
 | `src/prefs.rs` | The preferences file |
-| `src/settings.rs` | The Settings window |
+| `src/settings.rs` | The Settings window; `settings/window.rs`, its Window section |
 | `src/platform/` | Everything that calls macOS directly, one file per thing asked of it: `screen.rs` (ScreenCaptureKit, displays, windows), `permission.rs`, `image.rs` (ImageIO), `pointer.rs`, `appearance.rs` (system colours, menu symbols), `apps.rs` (the app in front, for file names), `launch.rs` (a running Glimp, opening a link), `paths.rs`, `text.rs` (Vision, reading text and QR codes or barcodes on-device); `ffi.rs` holds the C declarations they share |
 | `src/capture/` | The capture `Mode`; `shot.rs`, the captured image; `file.rs`, encoding, naming and writing it; `watch.rs`, the live look at the displays while an area is picked; `scroll.rs`, joining the frames of a scrolling capture into one image; `colour.rs`, the average colour of a capture as hex |
 | `src/picker/` | The area and window picker overlay: its state and gestures (`mod.rs`), `geometry.rs`, `view.rs`, `snap.rs`, its snapping to edges, `precision.rs`, the magnifier, crosshair and frozen screen, and `ruler.rs`, the screen ruler |

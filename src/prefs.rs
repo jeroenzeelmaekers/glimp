@@ -7,6 +7,8 @@ pub const AREA_PADDINGS: [f32; 6] = [0.0, 4.0, 8.0, 16.0, 24.0, 32.0];
 pub const THUMBNAIL_CLOSE_AFTER: [u32; 5] = [0, 5, 10, 30, 60];
 pub const TIMER_DELAYS: [u32; 3] = [3, 5, 10];
 
+pub const WINDOW_PADDINGS: [f32; 3] = [24.0, 48.0, 80.0];
+
 pub fn padding_label(points: f32) -> String {
     if points <= 0.0 {
         "None".into()
@@ -44,6 +46,10 @@ pub struct Prefs {
     pub shortcut_text: String,
     pub shortcut_colour: String,
     pub shortcut_ruler: String,
+    pub window_shadow: bool,
+    pub window_backdrop: bool,
+    pub window_backdrop_preset: usize,
+    pub window_padding: f32,
 }
 
 impl Default for Prefs {
@@ -76,6 +82,10 @@ impl Default for Prefs {
             shortcut_text: String::new(),
             shortcut_colour: String::new(),
             shortcut_ruler: String::new(),
+            window_shadow: true,
+            window_backdrop: false,
+            window_backdrop_preset: 0,
+            window_padding: WINDOW_PADDINGS[1],
         }
     }
 }
@@ -177,6 +187,10 @@ impl Prefs {
                 "shortcut_text" => p.shortcut_text = value.into(),
                 "shortcut_colour" => p.shortcut_colour = value.into(),
                 "shortcut_ruler" => p.shortcut_ruler = value.into(),
+                "window_shadow" => p.window_shadow = flag(),
+                "window_backdrop" => p.window_backdrop = flag(),
+                "window_backdrop_preset" => p.window_backdrop_preset = value.parse::<usize>().map_or(0, |v| v.min(64)),
+                "window_padding" => p.window_padding = window_padding(value),
                 _ => {}
             }
         }
@@ -215,8 +229,24 @@ impl Prefs {
             self.shortcut_text,
             self.shortcut_colour,
             self.shortcut_ruler,
+        ) + &format!(
+            "window_shadow = {}\nwindow_backdrop = {}\nwindow_backdrop_preset = {}\nwindow_padding = {}\n",
+            self.window_shadow, self.window_backdrop, self.window_backdrop_preset, self.window_padding,
         )
     }
+}
+
+fn window_padding(value: &str) -> f32 {
+    value
+        .parse::<f32>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .map_or(WINDOW_PADDINGS[1], |v| {
+            WINDOW_PADDINGS
+                .into_iter()
+                .min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()))
+                .unwrap_or(WINDOW_PADDINGS[1])
+        })
 }
 
 fn parse_area(value: &str) -> Option<[f64; 4]> {
@@ -261,6 +291,10 @@ mod tests {
             shortcut_text: "alt+shift+t".into(),
             shortcut_colour: "alt+shift+c".into(),
             shortcut_ruler: "alt+shift+r".into(),
+            window_shadow: false,
+            window_backdrop: true,
+            window_backdrop_preset: 3,
+            window_padding: 80.0,
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
     }
@@ -298,5 +332,16 @@ mod tests {
         assert_eq!(Prefs::parse("timer_delay = 0").timer_delay, 1);
         assert_eq!(Prefs::parse("timer_delay = 600").timer_delay, 60);
         assert_eq!(Prefs::parse("timer_delay = soon").timer_delay, 5);
+    }
+
+    #[test]
+    fn a_window_keeps_its_shadow_on_a_clear_background_unless_told_otherwise() {
+        let p = Prefs::default();
+        assert!(p.window_shadow && !p.window_backdrop);
+        assert_eq!(p.window_padding, WINDOW_PADDINGS[1]);
+        assert_eq!(Prefs::parse("window_padding = wide").window_padding, WINDOW_PADDINGS[1]);
+        assert_eq!(Prefs::parse("window_padding = 9000").window_padding, 80.0);
+        assert_eq!(Prefs::parse("window_padding = 30").window_padding, 24.0);
+        assert_eq!(Prefs::parse("window_backdrop_preset = lots").window_backdrop_preset, 0);
     }
 }

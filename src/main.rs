@@ -70,7 +70,7 @@ fn self_test(out: &str) -> i32 {
             println!("saved {out}");
             match platform::screen::window_list()
                 .first()
-                .map(|w| platform::screen::capture_window(w.id))
+                .map(|w| platform::screen::capture_window(w.id, true))
             {
                 Some(Ok(window)) => println!("captured the front window: {}×{} px", window.width, window.height),
                 Some(Err(err)) => {
