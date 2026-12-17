@@ -37,6 +37,8 @@ M2 MacBook Air driving one 1920 × 1200 display.
   definition gives, and a test holds it to that.
 - **Only what is used is built.** Rune's default features (video, a spell checker, more image
   decoders, a bundled font, a second GPU backend) are off; the app is 27 MB rather than 37.
+  That is the Apple silicon build; a release also carries the Intel binary beside it, which
+  makes the download about 57 MB, but only the slice for the Mac's own processor is loaded.
 
 At rest Glimp draws nothing and wakes for nothing: 0 % CPU, no idle wake-ups, about 27 MB.
 After seven full-display captures with four thumbnails still up it settles at about 40 MB

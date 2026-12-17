@@ -13,7 +13,7 @@ permission beyond Screen Recording and Accessibility.
 - [ ] Verify Auto-Scroll on a real screen
   ([#7](https://github.com/jeroenzeelmaekers/glimp/issues/7))
 - [ ] Notarization ([#8](https://github.com/jeroenzeelmaekers/glimp/issues/8))
-- [ ] Intel build ([#9](https://github.com/jeroenzeelmaekers/glimp/issues/9))
+- [x] Intel build ([#9](https://github.com/jeroenzeelmaekers/glimp/issues/9))
 
 ## Next
 

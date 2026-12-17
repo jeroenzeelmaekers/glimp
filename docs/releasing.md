@@ -11,7 +11,8 @@ git push origin main v0.2.0
 ```
 
 The [release workflow](../.github/workflows/release.yml) checks that the tag matches the version
-in `Cargo.toml`, runs the tests, builds `Glimp.app` with `scripts/release.sh`, and creates the
+in `Cargo.toml`, runs the tests, builds `Glimp.app` with `scripts/release.sh` as a universal app
+for Apple silicon and Intel, and creates the
 GitHub release with `Glimp-<version>.zip` and the Homebrew cask `glimp.rb` attached. A failed
 run can be re-run from the Actions tab; it replaces the files of a release that already exists.
 
@@ -48,6 +49,11 @@ a personal tap has no such requirement.
 ./scripts/make-icon.sh   # only when the icon's design changes: writes assets/AppIcon.icns
 ./scripts/release.sh     # dist/Glimp-<version>.zip and dist/glimp.rb, the Homebrew cask
 ```
+
+`scripts/release.sh` runs `scripts/bundle.sh --universal`, which builds for
+`aarch64-apple-darwin` and `x86_64-apple-darwin` and joins the two with `lipo`; it stops if the
+app lacks either. Both targets are named in `rust-toolchain.toml`, so the Nix shell and rustup
+already have them. The first universal build compiles Rune twice, once for each architecture.
 
 To sign and notarize a local build, set `GLIMP_SIGN_IDENTITY` and `GLIMP_NOTARY_PROFILE` (see
 `scripts/release.sh`).

@@ -31,6 +31,7 @@
           CC = "/usr/bin/clang";
           CXX = "/usr/bin/clang++";
           CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "/usr/bin/clang";
+          CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "/usr/bin/clang";
 
           packages = [
             ((pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml).override {
