@@ -315,6 +315,7 @@ fn general(s: &Root, t: &Theme) -> El {
     .child(window::window_capture(p, t))
     .child(precision(p, t))
     .child(self_timer(p, t))
+    .child(desktop(p, t))
 }
 
 fn precision(p: &Prefs, t: &Theme) -> El {
@@ -354,6 +355,18 @@ fn self_timer(p: &Prefs, t: &Theme) -> El {
         ))))
         .child(footnote(
             "Capture with Timer counts down, then captures the display under the pointer, so you can open a menu or hover over something first. Escape or Cancel stops it.",
+            t,
+        ))
+}
+
+fn desktop(p: &Prefs, t: &Theme) -> El {
+    ui::section("Desktop", t)
+        .child(ui::group(t).child(ui::row("Hide desktop icons in captures", t).child(
+            ui::switch("hide-icons", "Hide desktop icons in captures", p.hide_desktop_icons, t)
+                .on_press(|s: &mut Root| change(s, |p| p.hide_desktop_icons = !p.hide_desktop_icons)),
+        )))
+        .child(footnote(
+            "Captures of an area, region or display leave out the icons and files on the desktop, showing the wallpaper behind them. The desktop itself stays as it is.",
             t,
         ))
 }
@@ -913,6 +926,19 @@ mod tests {
             Mode::SHORTCUT_ORDER.len(),
             "and it has a shortcut"
         );
+    }
+
+    #[test]
+    fn desktop_icons_are_hidden_from_general() {
+        let env = rune::Env {
+            system_dark: false,
+            scale: 2.0,
+        };
+        let mut rt = rune::Runtime::new(Root::new(Prefs::default(), true), view, (WIDTH, 1400.0), env);
+        rt.frame(0.0);
+        assert!(!rt.state.prefs.hide_desktop_icons);
+        click(&mut rt, "hide-icons");
+        assert!(rt.state.prefs.hide_desktop_icons);
     }
 
     #[test]

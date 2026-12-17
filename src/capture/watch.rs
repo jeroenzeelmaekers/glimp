@@ -213,6 +213,7 @@ pub fn begin(session: u64) {
         own = overlays(&content);
     }
     let excluded_ids: Vec<u32> = own.iter().map(|w| unsafe { w.windowID() }).collect();
+    own.extend(platform::desktop::icons_to_leave_out(&content));
     let excluded = NSArray::from_retained_slice(&own);
     let mut eyes = Vec::new();
     for display in unsafe { content.displays() }.iter() {

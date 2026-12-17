@@ -166,6 +166,7 @@ impl Plan {
                 is_own || is_dot
             })
             .collect();
+        let excluded = [excluded, super::desktop::icons_to_leave_out(content)].concat();
         (own == census.own.len() && (lenient || dots == indicators.len())).then_some(Plan {
             display,
             frame,

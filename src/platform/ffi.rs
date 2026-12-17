@@ -71,6 +71,7 @@ unsafe extern "C" {
     pub(super) static kCGColorSpaceSRGB: *const c_void;
     pub(super) fn CGEventCreate(source: *const c_void) -> *mut c_void;
     pub(super) fn CGEventGetLocation(event: *const c_void) -> CGPoint;
+    pub(super) fn CGWindowLevelForKey(key: i32) -> i32;
     pub(super) fn CGWindowListCopyWindowInfo(option: u32, relative_to: u32) -> *const c_void;
     pub(super) fn CGRectMakeWithDictionaryRepresentation(dict: *const c_void, rect: *mut CGRect) -> bool;
     pub(super) static kCGWindowNumber: *const c_void;
