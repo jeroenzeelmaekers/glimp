@@ -2,13 +2,29 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build --release
-
 APP="target/Glimp.app"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp target/release/glimp "$APP/Contents/MacOS/glimp"
+
+case "${1-}" in
+    --universal)
+        SLICES=()
+        for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --target "$target"
+            SLICES+=("target/$target/release/glimp")
+        done
+        lipo -create -output "$APP/Contents/MacOS/glimp" "${SLICES[@]}"
+        ;;
+    "")
+        cargo build --release
+        cp target/release/glimp "$APP/Contents/MacOS/glimp"
+        ;;
+    *)
+        echo "usage: scripts/bundle.sh [--universal]" >&2
+        exit 2
+        ;;
+esac
 [ -f assets/AppIcon.icns ] || ./scripts/make-icon.sh
 
 ICON_NAME=""
@@ -44,7 +60,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key><string>${VERSION}</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
-    <key>LSArchitecturePriority</key><array><string>arm64</string></array>
+    <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
     <key>NSHumanReadableCopyright</key><string>© 2026 Jeroen Zeelmaekers</string>
     <key>LSUIElement</key><true/>
     <!-- The system allocator keeps freed blocks of megabytes ready for reuse, still counted

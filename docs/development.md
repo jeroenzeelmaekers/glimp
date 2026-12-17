@@ -52,6 +52,7 @@ read with confidence. Comments that were already there, like those in `Cargo.tom
 cargo run                      # debug build, runs from the terminal
 cargo run -- --settings        # the same, opening Settings on launch (debug builds only)
 ./scripts/bundle.sh            # release build as target/Glimp.app
+./scripts/bundle.sh --universal  # the same for Apple silicon and Intel in one app, as releases are
 ./scripts/install.sh           # builds, copies to /Applications/Glimp.app and opens it
 ```
 

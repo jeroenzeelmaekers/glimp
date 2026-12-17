@@ -7,8 +7,9 @@ ZIP="dist/Glimp-$VERSION.zip"
 mkdir -p dist
 rm -f "$ZIP"
 
-./scripts/bundle.sh
+./scripts/bundle.sh --universal
 APP="target/Glimp.app"
+lipo "$APP/Contents/MacOS/glimp" -verify_arch arm64 x86_64
 
 NOTARY_AUTH=()
 if [ -n "${GLIMP_NOTARY_PROFILE:-}" ]; then

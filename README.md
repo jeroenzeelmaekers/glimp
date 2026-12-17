@@ -97,12 +97,12 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   date and time, or a template built from `{date}`, `{time}`, `{app}` (the app in front) and
   `{counter}` (the first number not yet in the save folder).
 
-Not built yet: screen recording, cloud upload, notarization and an Intel build.
+Not built yet: screen recording, cloud upload and notarization.
 
 ## Install
 
-Glimp needs macOS 14 or later on Apple silicon. There is no packaged release yet, so build it
-from source. [Development › Setup](docs/development.md#setup) covers the toolchain (a Nix dev
+Glimp needs macOS 14 or later, on Apple silicon or Intel: a release is one universal app for
+both. There is no packaged release yet, so build it from source. [Development › Setup](docs/development.md#setup) covers the toolchain (a Nix dev
 shell or rustup); the first build takes about six minutes.
 
 ```sh
