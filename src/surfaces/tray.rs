@@ -35,11 +35,60 @@ const ITEMS: &[(&str, &str, &str)] = &[
     ("ruler", "Measure", "ruler"),
 ];
 
+const HISTORY_ITEMS: &[(&str, &str, &str)] = &[
+    ("open", "Annotate", "pencil"),
+    ("copy", "Copy", "doc.on.doc"),
+    ("save", "Save", "square.and.arrow.down"),
+    ("delete", "Delete", "trash"),
+];
+const CLEAR_HISTORY: (&str, &str) = ("Clear History", "clock.badge.xmark");
+
 fn symbol(title: &str) -> Option<&'static str> {
     ITEMS
         .iter()
+        .chain(HISTORY_ITEMS)
         .find(|(_, label, _)| *label == title)
         .map(|(_, _, symbol)| *symbol)
+        .or((title == CLEAR_HISTORY.0).then_some(CLEAR_HISTORY.1))
+}
+
+fn history_menu(prefs: &Prefs) -> TrayItem {
+    let entries = crate::history::entries();
+    if prefs.history_days == 0 || entries.is_empty() {
+        return TrayItem::submenu("Recent Captures", []).enabled(false);
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
+    let captures = entries.iter().map(|entry| {
+        TrayItem::submenu(
+            crate::history::label(entry.millis, now),
+            HISTORY_ITEMS
+                .iter()
+                .map(|(verb, label, _)| TrayItem::action(format!("history-{verb}:{}", entry.id()), *label)),
+        )
+    });
+    TrayItem::submenu(
+        "Recent Captures",
+        captures.chain([TrayItem::Separator, TrayItem::action("history-clear", CLEAR_HISTORY.0)]),
+    )
+}
+
+fn history_pick(id: &str) -> Option<(&str, &str)> {
+    let rest = id.strip_prefix("history-")?;
+    Some(rest.split_once(':').unwrap_or((rest, "")))
+}
+
+fn pick_history(id: &str) {
+    let Some((verb, entry)) = history_pick(id) else { return };
+    match verb {
+        "clear" => crate::history::clear(),
+        "open" => crate::history::open(entry),
+        "copy" => crate::history::copy(entry),
+        "save" => crate::history::save(entry),
+        "delete" => crate::history::delete(entry),
+        _ => {}
+    }
 }
 
 fn item(id: &str, shortcut: &str) -> TrayItem {
@@ -69,6 +118,7 @@ fn menu(prefs: &Prefs) -> Vec<TrayItem> {
         TrayItem::Separator,
         item("clipboard", &prefs.shortcut_clipboard),
         item("restore", ""),
+        history_menu(prefs),
         item("unlock-pins", ""),
         item("close-pins", ""),
         TrayItem::Separator,
@@ -93,6 +143,9 @@ pub fn install(prefs: &Prefs) {
         .menu(menu(prefs))
         .menu_on_primary_click(true);
     match Tray::new(spec, |event| {
+        if event == TrayEvent::MenuOpened {
+            refresh(&hub::prefs());
+        }
         if let TrayEvent::Menu(id) = event {
             match id.as_str() {
                 "area" => hub::start(Mode::Area),
@@ -111,7 +164,7 @@ pub fn install(prefs: &Prefs) {
                 "restore" => crate::surfaces::quick::restore(),
                 "unlock-pins" => crate::surfaces::pin::unlock_all(),
                 "close-pins" => crate::surfaces::pin::close_all(),
-                _ => {}
+                other => pick_history(other),
             }
         }
     }) {
@@ -143,6 +196,49 @@ mod tests {
             );
             assert!(image.is_some(), "{name} is an SF Symbol on this macOS");
         }
+    }
+
+    #[test]
+    fn the_history_menu_items_have_system_symbols() {
+        let names = HISTORY_ITEMS
+            .iter()
+            .map(|(_, label, name)| (*label, *name))
+            .chain([CLEAR_HISTORY]);
+        for (label, name) in names {
+            assert_eq!(symbol(label), Some(name));
+            assert!(
+                ITEMS.iter().all(|(_, _, other)| *other != name),
+                "{name} is also a capture item"
+            );
+            let image = objc2_app_kit::NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                &objc2_foundation::NSString::from_str(name),
+                None,
+            );
+            assert!(image.is_some(), "{name} is an SF Symbol on this macOS");
+        }
+    }
+
+    #[test]
+    fn recent_captures_are_dimmed_while_history_is_off() {
+        let off = Prefs {
+            history_days: 0,
+            ..Prefs::default()
+        };
+        let listed = menu(&off).into_iter().find_map(|i| match i {
+            TrayItem::Submenu { label, enabled, items } if label == "Recent Captures" => Some((enabled, items.len())),
+            _ => None,
+        });
+        assert_eq!(listed, Some((false, 0)));
+    }
+
+    #[test]
+    fn a_history_pick_names_its_action_and_capture() {
+        assert_eq!(
+            history_pick("history-copy:1765725730123"),
+            Some(("copy", "1765725730123"))
+        );
+        assert_eq!(history_pick("history-clear"), Some(("clear", "")));
+        assert_eq!(history_pick("area"), None);
     }
 
     #[test]

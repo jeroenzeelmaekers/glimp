@@ -96,7 +96,8 @@ when the design changes.
 | `src/hub.rs` | Runs a capture from the shortcut to the thumbnail; `hub/window.rs`, a window capture's shadow and backdrop |
 | `src/automation.rs` | `--capture` and `glimp://capture/<mode>` links |
 | `src/prefs.rs` | The preferences file |
-| `src/settings.rs` | The Settings window; `settings/window.rs`, its Window section |
+| `src/settings.rs` | The Settings window; `settings/window.rs`, its Window section; `settings/retention.rs`, its History section |
+| `src/history.rs` | Recent captures: kept as `.glimp` projects in `~/Library/Caches/Glimp/History`, pruned to the retention set in Settings, and reopened, copied, saved or deleted from the menu bar |
 | `src/platform/` | Everything that calls macOS directly, one file per thing asked of it: `screen.rs` (ScreenCaptureKit, displays, windows), `permission.rs`, `image.rs` (ImageIO), `pointer.rs`, `appearance.rs` (system colours, menu symbols), `apps.rs` (the app in front, for file names), `desktop.rs` (Finder's desktop icons, left out of captures), `launch.rs` (a running Glimp, opening a link), `paths.rs`, `text.rs` (Vision, reading text and QR codes or barcodes on-device); `ffi.rs` holds the C declarations they share |
 | `src/capture/` | The capture `Mode`; `shot.rs`, the captured image; `file.rs`, encoding, naming and writing it; `watch.rs`, the live look at the displays while an area is picked; `scroll.rs`, joining the frames of a scrolling capture into one image; `colour.rs`, the average colour of a capture as hex |
 | `src/picker/` | The area and window picker overlay: its state and gestures (`mod.rs`), `geometry.rs`, `view.rs`, `snap.rs`, its snapping to edges, `precision.rs`, the magnifier, crosshair and frozen screen, and `ruler.rs`, the screen ruler |
@@ -107,7 +108,8 @@ when the design changes.
 
 Dependencies point one way: `platform` and `capture` know nothing of the interface, and `ui`
 knows only `platform`. The picker, editor, settings and surfaces build on those, and ask `hub`
-for anything that spans more than one of them.
+for anything that spans more than one of them. `history` sits beside `hub`: it reads prefs
+through `hub` and opens the editor, and the menu bar, thumbnail and settings call it directly.
 
 ## Rune
 

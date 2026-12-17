@@ -2,6 +2,7 @@ mod automation;
 mod capture;
 mod diag;
 mod editor;
+mod history;
 mod hub;
 mod picker;
 mod platform;
@@ -301,6 +302,7 @@ fn main() {
         .keep_running()
         .titlebar(Titlebar::new(editor::TOOLBAR_H))
         .on_close(|editor, _| {
+            history::keep(editor);
             editor.unload();
             hub::editor_closed();
         })
@@ -383,6 +385,7 @@ fn main() {
         });
         if !headless {
             tray::install(&prefs);
+            history::load();
             if let Some(hub) = hub::get() {
                 hub.root.update(|s, _| {
                     for (mode, err) in hub::register_shortcuts() {

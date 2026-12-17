@@ -65,24 +65,29 @@ pub fn pasted_image() -> Option<Vec<u8>> {
         .map(|data| data.to_vec())
 }
 
-pub fn timestamp() -> String {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs()) as libc::time_t;
+pub fn local_time(secs: u64) -> [i32; 6] {
+    let secs = secs as libc::time_t;
     let tm = unsafe {
         let mut tm: libc::tm = std::mem::zeroed();
         libc::localtime_r(&secs, &mut tm);
         tm
     };
-    format!(
-        "{:04}-{:02}-{:02} at {:02}.{:02}.{:02}",
+    [
         tm.tm_year + 1900,
         tm.tm_mon + 1,
         tm.tm_mday,
         tm.tm_hour,
         tm.tm_min,
-        tm.tm_sec
-    )
+        tm.tm_sec,
+    ]
+}
+
+pub fn timestamp() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let [year, month, day, hour, minute, second] = local_time(secs);
+    format!("{year:04}-{month:02}-{day:02} at {hour:02}.{minute:02}.{second:02}")
 }
 
 pub fn clock_time() -> String {

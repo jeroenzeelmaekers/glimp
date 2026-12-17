@@ -11,6 +11,7 @@ use crate::ui::theme::{Theme, metric, type_};
 use crate::ui::{self, icons};
 use crate::{hub, platform};
 
+mod retention;
 mod window;
 
 pub const SIDEBAR_W: f32 = 200.0;
@@ -552,6 +553,7 @@ fn saving(s: &Root, t: &Theme) -> El {
             t,
         )),
     )
+    .child(retention::capture_history(p, t))
 }
 
 fn recorder_lens(i: usize) -> impl for<'a> Fn(&'a mut Root) -> &'a mut ShortcutRecorderState + 'static {
@@ -960,6 +962,17 @@ mod tests {
         click(&mut rt, "clear-clipboard");
         assert_eq!(rt.state.clipboard.shortcut(), None);
         assert_eq!(rt.state.prefs.shortcut_clipboard, "");
+    }
+
+    #[test]
+    fn the_history_retention_is_chosen_in_saving() {
+        let mut rt = runtime();
+        click(&mut rt, "saving");
+        assert_eq!(rt.state.prefs.history_days, 7);
+        click(&mut rt, "keep-history/Off");
+        assert_eq!(rt.state.prefs.history_days, 0);
+        click(&mut rt, "keep-history/1 month");
+        assert_eq!(rt.state.prefs.history_days, 30);
     }
 
     #[test]

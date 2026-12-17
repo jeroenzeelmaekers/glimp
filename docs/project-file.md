@@ -5,7 +5,10 @@ the editor with every mark still movable, restylable and deletable. Save one wit
 Project…** (<kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>S</kbd>) in the editor; open it with **File › Open…**
 (<kbd>⌘</kbd> <kbd>O</kbd>), `--open`, or a double-click in Finder.
 
-The code is `src/editor/project.rs`.
+The code is `src/editor/project.rs`. Capture history (`src/history.rs`) keeps each recent
+capture in the same format under `~/Library/Caches/Glimp/History`, named by the time it was
+taken in milliseconds (`1765725730123.glimp`), and rewrites it with the marks when the editor
+closes.
 
 ## Layout
 

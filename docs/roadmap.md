@@ -25,7 +25,7 @@ permission beyond Screen Recording and Accessibility.
 - [x] **Pin a screenshot**: keep a capture floating above other windows, with resize, opacity and a
   lock mode that lets clicks through to the app underneath.
   ([#12](https://github.com/jeroenzeelmaekers/glimp/issues/12))
-- [ ] **Capture history**: reopen recent captures, with their annotations still editable. Needs a
+- [x] **Capture history**: reopen recent captures, with their annotations still editable. Needs a
   retention setting. ([#13](https://github.com/jeroenzeelmaekers/glimp/issues/13))
 - [x] **Self-timer**: capture after a delay.
   ([#14](https://github.com/jeroenzeelmaekers/glimp/issues/14))
