@@ -168,6 +168,10 @@ pub fn shortcuts_changed(prefs: &Prefs) {
     crate::surfaces::tray::refresh(prefs);
 }
 
+pub fn history_changed() {
+    crate::surfaces::tray::refresh(&prefs());
+}
+
 pub fn start(mode: Mode) {
     let Some(hub) = get() else { return };
     crate::diag::trace::mark_with(|| format!("start {mode:?}"));
@@ -780,11 +784,14 @@ fn stamp(shot: Shot) {
         return deliver(shot);
     };
     let Some(hub) = get() else { return };
+    let kept = crate::history::reserve();
+    crate::history::record(shot.clone(), kept.clone());
     open_editor(shot);
     hub.editor.update(move |e, _| {
         for ann in measurement_marks(line, label) {
             e.place(ann);
         }
+        e.history = kept;
     });
 }
 
@@ -811,8 +818,10 @@ fn deliver(shot: Shot) {
     let prefs = prefs();
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let quick = prefs.show_quick_access;
+    let kept = crate::history::reserve();
     if quick {
-        let item = Item::new(id, shot.clone());
+        let mut item = Item::new(id, shot.clone());
+        item.history = kept.clone();
         hub.quick.update_urgent(move |q, tx| {
             q.push(item);
             tx.animated();
@@ -892,7 +901,7 @@ fn deliver(shot: Shot) {
             }
         }
     });
-    drop(shot);
+    crate::history::record(shot, kept);
     if quick {
         let _ = rune::task::spawn_after("glimp.release-pixels", crate::surfaces::quick::KEEP_PIXELS, move || {
             if let Some(hub) = get() {
@@ -945,6 +954,7 @@ pub fn open_editor_titled(shot: Shot, title: String) {
     hub.editor.open();
     hub.editor.update(move |e, tx| {
         tx.set_title(title.clone());
+        crate::history::keep(e);
         e.load_titled(shot, title);
         tx.resize_window(size);
     });

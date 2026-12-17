@@ -35,6 +35,7 @@ pub struct Item {
     pub bright: bool,
     pub swiping: bool,
     pub expired: bool,
+    pub history: Option<PathBuf>,
     scale: f32,
 }
 
@@ -61,6 +62,7 @@ impl Item {
             bright,
             swiping: false,
             expired: false,
+            history: None,
         }
     }
 
@@ -284,11 +286,18 @@ fn save(s: &mut Quick, id: u64) {
 fn edit(s: &mut Quick, id: u64) {
     let Some(item) = s.take(id) else { return };
     discard(&item);
+    let kept = item.history.clone();
     match item.shot {
-        Some(shot) => hub::open_editor(shot),
+        Some(shot) => {
+            hub::open_editor(shot);
+            crate::history::attach(kept);
+        }
         None => {
             let _ = rune::task::spawn("glimp.reopen", move || match item.into_shot() {
-                Ok(shot) => hub::open_editor(shot),
+                Ok(shot) => {
+                    hub::open_editor(shot);
+                    crate::history::attach(kept);
+                }
                 Err(err) => hub::toast_error(format!("Couldn't open the capture: {err}")),
             });
         }

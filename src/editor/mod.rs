@@ -130,6 +130,7 @@ pub struct Editor {
     size_h: TextEdit,
     pub text_only: bool,
     scanning: bool,
+    pub history: Option<std::path::PathBuf>,
 }
 
 pub fn init() -> Editor {
@@ -161,6 +162,7 @@ pub fn init() -> Editor {
         size_h: TextEdit::new(""),
         text_only: false,
         scanning: false,
+        history: None,
     }
 }
 

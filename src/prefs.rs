@@ -6,6 +6,7 @@ pub const AREA_PADDINGS: [f32; 6] = [0.0, 4.0, 8.0, 16.0, 24.0, 32.0];
 
 pub const THUMBNAIL_CLOSE_AFTER: [u32; 5] = [0, 5, 10, 30, 60];
 pub const TIMER_DELAYS: [u32; 3] = [3, 5, 10];
+pub const HISTORY_DAYS: [u32; 4] = [0, 1, 7, 30];
 
 pub const WINDOW_PADDINGS: [f32; 3] = [24.0, 48.0, 80.0];
 
@@ -51,6 +52,7 @@ pub struct Prefs {
     pub window_backdrop_preset: usize,
     pub window_padding: f32,
     pub hide_desktop_icons: bool,
+    pub history_days: u32,
 }
 
 impl Default for Prefs {
@@ -88,6 +90,7 @@ impl Default for Prefs {
             window_backdrop_preset: 0,
             window_padding: WINDOW_PADDINGS[1],
             hide_desktop_icons: false,
+            history_days: 7,
         }
     }
 }
@@ -194,6 +197,7 @@ impl Prefs {
                 "window_backdrop_preset" => p.window_backdrop_preset = value.parse::<usize>().map_or(0, |v| v.min(64)),
                 "window_padding" => p.window_padding = window_padding(value),
                 "hide_desktop_icons" => p.hide_desktop_icons = flag(),
+                "history_days" => p.history_days = value.parse::<u32>().map_or(7, |v| v.min(365)),
                 _ => {}
             }
         }
@@ -236,7 +240,7 @@ impl Prefs {
         ) + &format!(
             "window_shadow = {}\nwindow_backdrop = {}\nwindow_backdrop_preset = {}\nwindow_padding = {}\n",
             self.window_shadow, self.window_backdrop, self.window_backdrop_preset, self.window_padding,
-        )
+        ) + &format!("history_days = {}\n", self.history_days)
     }
 }
 
@@ -300,6 +304,7 @@ mod tests {
             window_backdrop_preset: 3,
             window_padding: 80.0,
             hide_desktop_icons: true,
+            history_days: 30,
         };
         assert_eq!(Prefs::parse(&p.serialize()), p);
     }
@@ -330,6 +335,14 @@ mod tests {
             Prefs::parse("last_area = 1,2,30,40").last_area,
             Some([1.0, 2.0, 30.0, 40.0])
         );
+    }
+
+    #[test]
+    fn captures_are_kept_a_week_unless_told_otherwise() {
+        assert_eq!(Prefs::default().history_days, 7);
+        assert_eq!(Prefs::parse("history_days = 0").history_days, 0);
+        assert_eq!(Prefs::parse("history_days = soon").history_days, 7);
+        assert_eq!(Prefs::parse("history_days = 9999").history_days, 365);
     }
 
     #[test]

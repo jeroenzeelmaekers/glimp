@@ -74,6 +74,11 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   move it and pull its edges to resize it; on hover, the droplet steps its opacity (100, 75, 50,
   25 %), the lock lets clicks through to the app underneath, and <kbd>Esc</kbd> or the cross
   closes it. **Unlock Pinned Captures** and **Close Pinned Captures** are in the menu bar.
+- **Capture history**: **Recent Captures** in the menu bar lists the last ten captures, by
+  time. Each one can be reopened with **Annotate**, its marks still editable, or copied, saved
+  or deleted; **Clear History** deletes them all. Marks made in the editor are kept when it
+  closes. Set how long captures are kept (1 day, 1 week or 1 month, or **Off**) in
+  **Settings › Saving › History**; history stays on the Mac, in `~/Library/Caches/Glimp`.
 - **Editor**: arrow, line, rectangle, ellipse, pen, highlighter, text, counter, pixelate, blur
   and spotlight; crop and backgrounds; rotate, flip and resize; zoom; full undo and redo. It also
   opens any image file (`--open`, or **Open With** in Finder), and the image on the clipboard
@@ -87,13 +92,12 @@ Transparency, Increase Contrast and Reduce Motion are honoured.
   and one action finds emails, keys, tokens and card numbers and covers them all. Text is read
   on the Mac with Vision.
 - **Settings**: what happens after a capture, snapping and padding, the window shadow and
-  backdrop, the save folder, the format
-  (PNG, JPEG, HEIC, WebP or AVIF), the file name and recordable global shortcuts. The file name
-  is a prefix before the date and time, or a template built from `{date}`, `{time}`, `{app}`
-  (the app in front) and `{counter}` (the first number not yet in the save folder).
+  backdrop, the save folder, the format (PNG, JPEG, HEIC, WebP or AVIF), the file name, how long
+  capture history is kept and recordable global shortcuts. The file name is a prefix before the
+  date and time, or a template built from `{date}`, `{time}`, `{app}` (the app in front) and
+  `{counter}` (the first number not yet in the save folder).
 
-Not built yet: screen recording, capture history, cloud upload, notarization and an Intel
-build.
+Not built yet: screen recording, cloud upload, notarization and an Intel build.
 
 ## Install
 
@@ -106,7 +110,7 @@ shell or rustup); the first build takes about six minutes.
 ```
 
 Glimp has no Dock icon. Look for the viewfinder in the menu bar; its menu has every capture,
-**Restore Thumbnail**,
+**Restore Thumbnail**, **Recent Captures**,
 **Settings…** (<kbd>⌘</kbd> <kbd>,</kbd>) and **Quit Glimp** (<kbd>⌘</kbd> <kbd>Q</kbd>).
 
 Once a release is published it will install with Homebrew:
@@ -241,6 +245,7 @@ The link works once Glimp is installed as an app (`./scripts/install.sh`), which
 | `~/Desktop` | Screenshots, until you choose another folder in **Settings › Saving** |
 | `~/Library/Application Support/Glimp/prefs.conf` | Preferences |
 | `~/Library/Caches/Glimp` | A thumbnail's file while **Save automatically** is off, for dragging out; removed after a day |
+| `~/Library/Caches/Glimp/History` | Recent captures as [`.glimp` projects](docs/project-file.md), kept as long as **Settings › Saving › History** says (a week unless changed), at most ten |
 
 Captures stay on the Mac: Glimp has no network access and no telemetry.
 
